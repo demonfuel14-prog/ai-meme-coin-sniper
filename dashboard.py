@@ -1,0 +1,725 @@
+from flask import Flask, jsonify, render_template_string
+from pathlib import Path
+import json
+
+app = Flask(__name__)
+
+BASE_DIR = Path(__file__).parent
+SCANNER_STATE = BASE_DIR / "python" / "scanner_state.json"
+PAPER_HISTORY = BASE_DIR / "python" / "paper_trade_history.json"
+
+
+def load_json(path):
+    try:
+        if path.exists():
+            with path.open("r", encoding="utf-8") as file:
+                return json.load(file)
+    except (OSError, json.JSONDecodeError):
+        pass
+    return {}
+
+
+@app.route("/api/data")
+def api_data():
+    scanner = load_json(SCANNER_STATE)
+    portfolio = load_json(PAPER_HISTORY)
+
+    return jsonify({
+        "scanner": scanner,
+        "portfolio": portfolio,
+    })
+
+
+@app.route("/")
+def dashboard():
+    return render_template_string(DASHBOARD_HTML)
+
+
+DASHBOARD_HTML = """
+<!DOCTYPE html>
+<html>
+<head>
+    <title>AI Meme Coin Sniper</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #090d14;
+            color: #e8edf5;
+        }
+
+        header {
+            padding: 25px;
+            background: #111722;
+            border-bottom: 1px solid #263142;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 28px;
+        }
+
+        header p {
+            color: #8d9bad;
+            margin-bottom: 0;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: auto;
+            padding: 20px;
+        }
+
+        .notice {
+            background: #111722;
+            border: 1px solid #263142;
+            padding: 12px 16px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .card {
+            background: #111722;
+            border: 1px solid #263142;
+            border-radius: 12px;
+            padding: 18px;
+        }
+
+        .label {
+            color: #8d9bad;
+            font-size: 13px;
+            margin-bottom: 8px;
+        }
+
+        .value {
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        section {
+            background: #111722;
+            border: 1px solid #263142;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+
+        section h2 {
+            margin: 0;
+            padding: 18px;
+            border-bottom: 1px solid #263142;
+            font-size: 18px;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 900px;
+        }
+
+        th, td {
+            padding: 12px;
+            border-bottom: 1px solid #202938;
+            text-align: left;
+            white-space: nowrap;
+        }
+
+        th {
+            color: #8d9bad;
+            font-size: 12px;
+            text-transform: uppercase;
+        }
+
+        .pass {
+            color: #48d597;
+            font-weight: bold;
+        }
+
+        .fail {
+            color: #ff6b6b;
+            font-weight: bold;
+        }
+
+        .positive {
+            color: #48d597;
+        }
+
+        .negative {
+            color: #ff6b6b;
+        }
+
+        .muted {
+            color: #8d9bad;
+        }
+
+        .score {
+            font-weight: bold;
+        }
+
+        footer {
+            text-align: center;
+            color: #657387;
+            padding: 20px;
+        }
+
+        @media (max-width: 600px) {
+            header h1 {
+                font-size: 22px;
+            }
+
+            .container {
+                padding: 10px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>🚀 AI MEME COIN SNIPER</h1>
+    <p>Live Solana Scanner • Paper Trading • Simulation Only</p>
+</header>
+
+<div class="container">
+
+    <div class="notice">
+        🔄 Dashboard refreshes every 60 seconds.
+        Scanner data is read from your simulation files.
+    </div>
+
+    <div class="cards">
+
+        <div class="card">
+            <div class="label">STARTING BALANCE</div>
+            <div class="value" id="startingBalance">$0.00</div>
+        </div>
+
+        <div class="card">
+            <div class="label">VIRTUAL CASH</div>
+            <div class="value" id="virtualBalance">$0.00</div>
+        </div>
+
+        <div class="card">
+            <div class="label">OPEN POSITION VALUE</div>
+            <div class="value" id="openValue">$0.00</div>
+        </div>
+
+        <div class="card">
+            <div class="label">PORTFOLIO VALUE</div>
+            <div class="value" id="portfolioValue">$0.00</div>
+        </div>
+
+        <div class="card">
+            <div class="label">TOTAL P/L</div>
+            <div class="value" id="totalPnl">$0.00</div>
+        </div>
+
+        <div class="card">
+            <div class="label">WIN RATE</div>
+            <div class="value" id="winRate">0.00%</div>
+        </div>
+
+        <div class="card">
+    <div class="label">REALIZED P/L</div>
+    <div class="value" id="realizedPnl">$0.00</div>
+</div>
+
+<div class="card">
+    <div class="label">UNREALIZED P/L</div>
+    <div class="value" id="unrealizedPnl">$0.00</div>
+</div>
+
+<div class="card">
+    <div class="label">WINNING TRADES</div>
+    <div class="value" id="winningTrades">0</div>
+</div>
+
+<div class="card">
+    <div class="label">AVERAGE WIN</div>
+    <div class="value" id="averageWin">$0.00</div>
+</div>
+
+<div class="card">
+    <div class="label">LOSING TRADES</div>
+    <div class="value" id="losingTrades">0</div>
+</div>
+
+<div class="card">
+    <div class="label">AVERAGE LOSS</div>
+    <div class="value" id="averageLoss">$0.00</div>
+</div>
+
+<div class="card">
+    <div class="label">PROFIT FACTOR</div>
+    <div class="value" id="profitFactor">0.00</div>
+</div>
+
+<div class="card">
+    <div class="label">TOTAL RETURN</div>
+    <div class="value" id="totalReturn">0.00%</div>
+</div>
+
+<div class="card">
+    <div class="label">CLOSED TRADES</div>
+    <div class="value" id="closedTrades">0</div>
+</div>
+
+    </div>
+
+    <section>
+        <h2>🔎 Live Token Scanner</h2>
+
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Token</th>
+                        <th>Symbol</th>
+                        <th>Price</th>
+                        <th>Liquidity</th>
+                        <th>24h Volume</th>
+                        <th>Buys</th>
+                        <th>Sells</th>
+                        <th>Transactions</th>
+                        <th>Score</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+
+                <tbody id="tokenTable"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <section>
+        <h2>📈 Open Paper Positions</h2>
+
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Token</th>
+                        <th>Symbol</th>
+                        <th>Entry</th>
+                        <th>Current</th>
+                        <th>Value</th>
+                        <th>P/L</th>
+                        <th>P/L %</th>
+                        <th>Entry Score</th>
+                    </tr>
+                </thead>
+
+                <tbody id="positionTable"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <section>
+        <h2>📋 Closed Paper Trades</h2>
+
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Token</th>
+                        <th>Symbol</th>
+                        <th>Entry</th>
+                        <th>Exit</th>
+                        <th>P/L</th>
+                        <th>P/L %</th>
+                        <th>Reason</th>
+                    </tr>
+                </thead>
+
+                <tbody id="closedTable"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <section>
+        <h2>⚡ Scanner Status</h2>
+
+        <div style="padding:18px">
+            <p>Last Scan: <span id="lastScan">N/A</span></p>
+            <p>Tokens Scanned: <span id="scanned">0</span></p>
+            <p>Passing: <span id="passing">0</span></p>
+            <p>Failing: <span id="failing">0</span></p>
+        </div>
+    </section>
+
+</div>
+
+<footer>
+    Simulation only • No wallet • No real trades
+</footer>
+
+
+<script>
+
+function money(value) {
+    const number = Number(value || 0);
+
+    return "$" + number.toLocaleString(undefined, {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    });
+}
+
+
+function price(value) {
+
+    if (value === null || value === undefined) {
+        return "N/A";
+    }
+
+    const number = Number(value);
+
+    if (!Number.isFinite(number)) {
+        return "N/A";
+    }
+
+    return "$" + number.toLocaleString(undefined, {
+        maximumFractionDigits: 10
+    });
+}
+
+
+function pnlClass(value) {
+    return Number(value) >= 0 ? "positive" : "negative";
+}
+
+
+async function updateDashboard() {
+
+    try {
+
+        const response = await fetch("/api/data");
+        const data = await response.json();
+
+        const scanner = data.scanner || {};
+        const portfolio = data.portfolio || {};
+
+        const positions = portfolio.open_positions || [];
+        const closed = portfolio.closed_trades || [];
+
+        let openValue = 0;
+
+        positions.forEach(position => {
+            openValue += Number(position.current_value_usd || 0);
+        });
+
+        const startingBalance =
+            Number(portfolio.starting_balance || 0);
+
+        const virtualBalance =
+            Number(portfolio.virtual_balance || 0);
+
+        const portfolioValue =
+            virtualBalance + openValue;
+
+        const totalPnl =
+            portfolioValue - startingBalance;
+
+        const wins = closed.filter(
+            trade => Number(trade.realized_pnl_usd || 0) > 0
+        ).length;
+
+        const winRate =
+            closed.length
+            ? (wins / closed.length) * 100
+            : 0;
+
+            const losses = closed.filter(
+    trade => Number(trade.realized_pnl_usd || 0) < 0
+).length;
+
+const winningPnl = closed
+    .filter(trade => Number(trade.realized_pnl_usd || 0) > 0)
+    .reduce(
+        (total, trade) =>
+            total + Number(trade.realized_pnl_usd || 0),
+        0
+    );
+
+    const losingPnl = closed
+    .filter(trade => Number(trade.realized_pnl_usd || 0) < 0)
+    .reduce(
+        (total, trade) =>
+            total + Number(trade.realized_pnl_usd || 0),
+        0
+    );
+
+    const averageWin =
+    wins > 0
+    ? winningPnl / wins
+    : 0;
+
+    const averageLoss =
+    losses > 0
+    ? losingPnl / losses
+    : 0;
+
+    const profitFactor =
+    losingPnl !== 0
+    ? winningPnl / Math.abs(losingPnl)
+    : 0;
+
+const realizedPnl = closed.reduce(
+    (total, trade) =>
+        total + Number(trade.realized_pnl_usd || 0),
+    0
+);
+
+const unrealizedPnl = positions.reduce(
+    (total, position) =>
+        total + Number(position.pnl_usd || 0),
+    0
+);
+
+const totalReturn =
+    startingBalance > 0
+    ? (totalPnl / startingBalance) * 100
+    : 0;
+
+
+        document.getElementById("startingBalance").textContent =
+            money(startingBalance);
+
+        document.getElementById("virtualBalance").textContent =
+            money(virtualBalance);
+
+        document.getElementById("openValue").textContent =
+            money(openValue);
+
+        document.getElementById("portfolioValue").textContent =
+            money(portfolioValue);
+
+        const pnlElement =
+            document.getElementById("totalPnl");
+
+        pnlElement.textContent =
+            (totalPnl >= 0 ? "+" : "") + money(totalPnl);
+
+        pnlElement.className =
+            "value " + pnlClass(totalPnl);
+
+        document.getElementById("winRate").textContent =
+            winRate.toFixed(2) + "%";
+
+            document.getElementById("averageWin").textContent =
+    "+" + money(averageWin);
+
+document.getElementById("averageWin").className =
+    "value " + pnlClass(averageWin);
+
+    document.getElementById("averageLoss").textContent =
+    money(averageLoss);
+
+    document.getElementById("profitFactor").textContent =
+    profitFactor.toFixed(2);
+
+document.getElementById("averageLoss").className =
+    "value " + pnlClass(averageLoss);
+
+            document.getElementById("realizedPnl").textContent =
+    (realizedPnl >= 0 ? "+" : "") + money(realizedPnl);
+
+    document.getElementById("realizedPnl").className =
+    "value " + pnlClass(realizedPnl);
+
+    document.getElementById("unrealizedPnl").textContent =
+    (unrealizedPnl >= 0 ? "+" : "") + money(unrealizedPnl);
+
+    document.getElementById("unrealizedPnl").className =
+    "value " + pnlClass(unrealizedPnl);
+
+    document.getElementById("winningTrades").textContent =
+    wins;
+
+    document.getElementById("losingTrades").textContent =
+    losses;
+
+    document.getElementById("closedTrades").textContent =
+    closed.length;
+
+    document.getElementById("totalReturn").textContent =
+    (totalReturn >= 0 ? "+" : "") +
+    totalReturn.toFixed(2) + "%";
+
+    document.getElementById("totalReturn").className =
+    "value " + pnlClass(totalReturn);
+
+
+        // TOKEN SCANNER
+
+        const tokenTable =
+            document.getElementById("tokenTable");
+
+        tokenTable.innerHTML = "";
+
+        const tokens = scanner.tokens || [];
+
+        tokens.forEach(token => {
+
+            const row =
+                document.createElement("tr");
+
+            const status =
+                token.passed
+                ? '<span class="pass">● PASS</span>'
+                : '<span class="fail">● FAIL</span>';
+
+            row.innerHTML = `
+                <td>${token.name || "Unknown"}</td>
+                <td>${token.symbol || "Unknown"}</td>
+                <td>${price(token.price)}</td>
+                <td>${money(token.liquidityUsd)}</td>
+                <td>${money(token.volume24hUsd)}</td>
+                <td>${token.buys24h || 0}</td>
+                <td>${token.sells24h || 0}</td>
+                <td>${token.transactions24h || 0}</td>
+                <td class="score">${token.score || 0}/80</td>
+                <td>${status}</td>
+            `;
+
+            tokenTable.appendChild(row);
+        });
+
+
+        // OPEN POSITIONS
+
+        const positionTable =
+            document.getElementById("positionTable");
+
+        positionTable.innerHTML = "";
+
+        positions.forEach(position => {
+
+            const row =
+                document.createElement("tr");
+
+            row.innerHTML = `
+                <td>${position.name || "Unknown"}</td>
+                <td>${position.symbol || "Unknown"}</td>
+                <td>${price(position.entry_price)}</td>
+                <td>${price(position.current_price)}</td>
+                <td>${money(position.current_value_usd)}</td>
+
+                <td class="${pnlClass(position.pnl_usd)}">
+                    ${money(position.pnl_usd)}
+                </td>
+
+                <td class="${pnlClass(position.pnl_pct)}">
+                    ${Number(position.pnl_pct || 0).toFixed(2)}%
+                </td>
+
+                <td>${position.score_at_entry || 0}/80</td>
+            `;
+
+            positionTable.appendChild(row);
+        });
+
+
+        // CLOSED TRADES
+
+        const closedTable =
+            document.getElementById("closedTable");
+
+        closedTable.innerHTML = "";
+
+        closed.forEach(trade => {
+
+            const row =
+                document.createElement("tr");
+
+            row.innerHTML = `
+                <td>${trade.name || "Unknown"}</td>
+                <td>${trade.symbol || "Unknown"}</td>
+                <td>${price(trade.entry_price)}</td>
+                <td>${price(trade.exit_price)}</td>
+
+                <td class="${pnlClass(trade.realized_pnl_usd)}">
+                    ${money(trade.realized_pnl_usd)}
+                </td>
+
+                <td class="${pnlClass(trade.realized_pnl_pct)}">
+                    ${Number(
+                        trade.realized_pnl_pct || 0
+                    ).toFixed(2)}%
+                </td>
+
+                <td>${trade.exit_reason || "N/A"}</td>
+            `;
+
+            closedTable.appendChild(row);
+        });
+
+
+        // STATUS
+
+        document.getElementById("lastScan").textContent =
+            scanner.last_scan_at || "N/A";
+
+        document.getElementById("scanned").textContent =
+            scanner.tokens_scanned || 0;
+
+        document.getElementById("passing").textContent =
+            scanner.tokens_passing || 0;
+
+        document.getElementById("failing").textContent =
+            Math.max(
+                0,
+                Number(scanner.tokens_scanned || 0) -
+                Number(scanner.tokens_passing || 0)
+            );
+
+    }
+
+    catch (error) {
+
+        console.error(
+            "Dashboard update failed:",
+            error
+        );
+    }
+}
+
+
+updateDashboard();
+
+setInterval(
+    updateDashboard,
+    60000
+);
+
+</script>
+
+</body>
+</html>
+"""
+
+
+if __name__ == "__main__":
+    app.run(
+        host="0.0.0.0",
+        port=5000,
+        debug=False,
+    )
