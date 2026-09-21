@@ -177,7 +177,16 @@ class PaperTrader:
             if reason is None:
                 remaining_positions.append(position)
                 continue
-
+            if reason == "simulated stop-loss":
+                current_price = position["entry_price"] * (
+                    1 - self.stop_loss_pct / 100
+                )
+                self._mark_position(position, current_price)
+            if reason == "simulated take-profit":
+                current_price = position["entry_price"] * (
+                    1 + self.take_profit_pct / 100
+                )
+                self._mark_position(position, current_price)
             exit_value = position["current_value_usd"]
             realized_pnl = position["pnl_usd"]
 

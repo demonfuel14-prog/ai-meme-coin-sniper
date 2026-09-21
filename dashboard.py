@@ -273,6 +273,16 @@ DASHBOARD_HTML = """
 </div>
 
 <div class="card">
+    <div class="label">BEST TRADE</div>
+    <div class="value" id="bestTrade">$0.00</div>
+</div>
+
+<div class="card">
+    <div class="label">WORST TRADE</div>
+    <div class="value" id="worstTrade">$0.00</div>
+</div>
+
+<div class="card">
     <div class="label">TOTAL RETURN</div>
     <div class="value" id="totalReturn">0.00%</div>
 </div>
@@ -482,6 +492,24 @@ const winningPnl = closed
     ? winningPnl / Math.abs(losingPnl)
     : 0;
 
+    const bestTrade =
+    closed.length > 0
+    ? Math.max(
+        ...closed.map(
+            trade => Number(trade.realized_pnl_usd || 0)
+        )
+    )
+    : 0;
+
+    const worstTrade =
+    closed.length > 0
+    ? Math.min(
+        ...closed.map(
+            trade => Number(trade.realized_pnl_usd || 0)
+        )
+    )
+    : 0;
+
 const realizedPnl = closed.reduce(
     (total, trade) =>
         total + Number(trade.realized_pnl_usd || 0),
@@ -535,6 +563,18 @@ document.getElementById("averageWin").className =
 
     document.getElementById("profitFactor").textContent =
     profitFactor.toFixed(2);
+
+    document.getElementById("bestTrade").textContent =
+    (bestTrade >= 0 ? "+" : "") + money(bestTrade);
+
+document.getElementById("bestTrade").className =
+    "value " + pnlClass(bestTrade);
+
+    document.getElementById("worstTrade").textContent =
+    money(worstTrade);
+
+document.getElementById("worstTrade").className =
+    "value " + pnlClass(worstTrade);
 
 document.getElementById("averageLoss").className =
     "value " + pnlClass(averageLoss);
