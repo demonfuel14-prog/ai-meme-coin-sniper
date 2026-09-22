@@ -30,22 +30,27 @@ def calculate_score(
     liquidity = _as_float(liquidity_usd)
     volume = _as_float(volume_24h_usd)
     transactions = _as_int(buys_24h) + _as_int(sells_24h)
+    buys = _as_int(buys_24h)
+    sells = _as_int(sells_24h)
     score = 0
 
-    if liquidity >= 30_000:
+    if liquidity >= 50_000:
         score += 30
     elif liquidity >= 10_000:
         score += 15
 
-    if volume >= 20_000:
+    if volume >= 50_000:
         score += 30
     elif volume >= 10_000:
         score += 15
 
-    if transactions >= 100:
+    if transactions >= 250:
         score += 20
     elif transactions >= 50:
         score += 10
+
+    if sells > 0 and buys < sells * 1.10:
+        return 0
 
     return score
 

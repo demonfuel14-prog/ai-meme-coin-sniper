@@ -17,12 +17,12 @@ except ModuleNotFoundError:
 # ---------------- SETTINGS ----------------
 
 MAX_TOKENS = 10
-SCORE_THRESHOLD = 60
+SCORE_THRESHOLD = 65
 
 STARTING_BALANCE = 1_000.0
 SIMULATED_POSITION_SIZE_USD = 100.0
-DEFAULT_STOP_LOSS_PCT = 10.0
-DEFAULT_TAKE_PROFIT_PCT = 20.0
+DEFAULT_STOP_LOSS_PCT = 7.5
+DEFAULT_TAKE_PROFIT_PCT = 15.0
 
 PAPER_HISTORY_PATH = Path(__file__).with_name("paper_trade_history.json")
 SCANNER_STATE_PATH = Path(__file__).with_name("scanner_state.json")
@@ -250,7 +250,11 @@ print(
     "recent Solana tokens",
 )
 print()
-
+if paper_trader is not None:
+    for position in paper_trader.state.get("open_positions", []):
+        address = position.get("address")
+        if address and address not in solana_tokens:
+            solana_tokens.append(address)
 
 # ---------------- ANALYZE ----------------
 

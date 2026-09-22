@@ -68,10 +68,19 @@ class PaperTrader:
                 "created_at": _now(),
                 "updated_at": _now(),
             }
-
+        # Empty history files should start a fresh portfolio.
         try:
             with self.history_path.open("r", encoding="utf-8") as history_file:
                 state = json.load(history_file)
+                if not state:
+                    return {
+                        "starting_balance": starting_balance,
+                        "virtual_balance": starting_balance,
+                        "open_positions": [],
+                        "closed_trades": [],
+                        "created_at": _now(),
+                        "updated_at": _now(),
+                    }
         except (OSError, json.JSONDecodeError) as exc:
             raise PaperTradingError(
                 f"Could not read paper-trade history at {self.history_path}: {exc}"
@@ -271,6 +280,11 @@ class PaperTrader:
                 "pnl_usd": 0.0,
                 "pnl_pct": 0.0,
                 "score_at_entry": token.get("score", 0),
+                "liquidity_at_entry": token.get("liquidity", 0),
+                "volume_at_entry": token.get("volume_24h", 0),
+                "buys_at_entry": token.get("buys", 0),
+                "sells_at_entry": token.get("sells", 0),
+                "transactions_at_entry": token.get("transactions", 0),
                 "opened_at": _now(),
                 "status": "open",
             }
