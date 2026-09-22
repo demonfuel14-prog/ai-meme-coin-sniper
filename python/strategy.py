@@ -1,3 +1,6 @@
+# Strategy 8 - experimental paper-trading strategy
+# Built from Strategy 7 simulation analysis
+
 """Shared scanner scoring and simulation exit rules."""
 
 from __future__ import annotations
@@ -34,7 +37,8 @@ def calculate_score(
     sells = _as_int(sells_24h)
     score = 0
 
-    if liquidity >= 50_000:
+
+    if 15_000 <= liquidity < 25_000:
         score += 30
     elif liquidity >= 10_000:
         score += 15
