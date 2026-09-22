@@ -56,6 +56,11 @@ def calculate_score(
     if sells > 0 and buys < sells * 1.10:
         return 0
 
+    if sells > 0:
+        buy_sell_ratio = buys / sells
+        if 1.20 <= buy_sell_ratio < 1.30:
+            score += 10
+
     return score
 
 

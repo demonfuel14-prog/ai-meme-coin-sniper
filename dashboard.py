@@ -201,7 +201,7 @@ DASHBOARD_HTML = """
 <div class="container">
 
     <div class="notice">
-        🔄 Dashboard refreshes every 30 seconds.
+        🔄 Dashboard refreshes every 60 seconds.
         Scanner data is read from your simulation files.
     </div>
 
@@ -747,7 +747,7 @@ updateDashboard();
 
 setInterval(
     updateDashboard,
-    30000
+    60000
 );
 
 </script>
