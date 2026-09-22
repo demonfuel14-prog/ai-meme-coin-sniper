@@ -6,7 +6,7 @@ import time
 from dashboard import app
 
 
-SCAN_INTERVAL_SECONDS = 60
+SCAN_INTERVAL_SECONDS = 30
 
 
 def run_scanner():
