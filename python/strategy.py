@@ -43,7 +43,7 @@ def calculate_score(
     elif liquidity >= 10_000:
         score += 15
 
-    if volume >= 50_000:
+    if 500_000 <= volume < 1_000_000:
         score += 30
     elif volume >= 10_000:
         score += 15
