@@ -56,6 +56,9 @@ def calculate_score(
     if transactions > 20_000:
         return 0
 
+    if 100_000 <= volume < 250_000:
+        return 0
+
     if sells > 0 and buys < sells * 1.10:
         return 0
 
