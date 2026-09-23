@@ -1,2 +1,4 @@
 requests
-Flask
+Flaskpython-dotenv
+python-dotenv
+python-dotenv
