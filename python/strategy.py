@@ -53,13 +53,11 @@ def calculate_score(
     elif transactions >= 50:
         score += 10
 
-    if sells > 0 and buys < sells * 1.10:
+    if transactions > 20_000:
         return 0
 
-    if sells > 0:
-        buy_sell_ratio = buys / sells
-        if 1.20 <= buy_sell_ratio < 1.30:
-            score += 10
+    if sells > 0 and buys < sells * 1.10:
+        return 0
 
     return score
 
