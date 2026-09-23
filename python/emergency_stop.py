@@ -56,4 +56,10 @@ def deactivate_emergency_stop():
     with STOP_STATE_PATH.open("w", encoding="utf-8") as state_file:
         json.dump(state, state_file, indent=2)
 
+    send_discord_alert(
+        "🟢 **TRADING RESUMED**\n"
+        "Emergency stop has been deactivated.\n"
+        "🟢 New simulated entries are allowed again."
+)
+
     return True

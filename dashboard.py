@@ -1,6 +1,18 @@
-from flask import Flask, jsonify, render_template_string
+from flask import Flask, jsonify, render_template_string, request
 from pathlib import Path
 import json
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+
+CONTROL_PASSWORD = os.getenv("CONTROL_PASSWORD")
+
+from python.emergency_stop import (
+    activate_emergency_stop,
+    deactivate_emergency_stop,
+    is_emergency_stop_active,
+)
 
 app = Flask(__name__)
 
@@ -33,6 +45,46 @@ def api_data():
 @app.route("/")
 def dashboard():
     return render_template_string(DASHBOARD_HTML)
+
+@app.route("/api/emergency-stop/status")
+def emergency_stop_status():
+    return jsonify({
+        "emergency_stop": is_emergency_stop_active()
+    })
+
+@app.route("/api/emergency-stop/activate", methods=["POST"])
+def emergency_stop_activate():
+    data = request.get_json(silent=True) or {}
+
+    if not CONTROL_PASSWORD or data.get("password") != CONTROL_PASSWORD:
+        return jsonify({
+            "success": False,
+            "error": "Unauthorized"
+        }), 401
+
+    activate_emergency_stop()
+
+    return jsonify({
+        "success": True,
+        "emergency_stop": True
+    })
+
+@app.route("/api/emergency-stop/resume", methods=["POST"])
+def emergency_stop_resume():
+    data = request.get_json(silent=True) or {}
+
+    if not CONTROL_PASSWORD or data.get("password") != CONTROL_PASSWORD:
+        return jsonify({
+            "success": False,
+            "error": "Unauthorized"
+        }), 401
+
+    deactivate_emergency_stop()
+
+    return jsonify({
+        "success": True,
+        "emergency_stop": False
+    })
 
 
 DASHBOARD_HTML = """
@@ -152,6 +204,11 @@ DASHBOARD_HTML = """
             font-weight: bold;
         }
 
+        .blocked {
+            color: #fbbf24;
+            font-weight: bold;
+        }
+
         .fail {
             color: #ff6b6b;
             font-weight: bold;
@@ -203,6 +260,21 @@ DASHBOARD_HTML = """
     <div class="notice">
         🔄 Dashboard refreshes every 60 seconds.
         Scanner data is read from your simulation files.
+    </div>
+
+    <div class="notice">
+        🛡️ Trading Control:
+        <strong id="emergencyStopStatus">Checking...</strong>
+
+        <br><br>
+
+        <button id="emergencyStopButton">
+            🔴 EMERGENCY STOP
+        </button>
+
+        <button id="resumeTradingButton">
+            🟢 RESUME TRADING
+        </button>
     </div>
 
     <div class="cards">
@@ -384,6 +456,92 @@ DASHBOARD_HTML = """
 
 <script>
 
+async function updateEmergencyStopStatus() {
+    try {
+        const response = await fetch("/api/emergency-stop/status");
+        const data = await response.json();
+
+        const status =
+            document.getElementById("emergencyStopStatus");
+
+        if (data.emergency_stop) {
+            status.textContent = "🔴 EMERGENCY STOP";
+            status.className = "negative";
+        } else {
+            status.textContent = "🟢 ACTIVE";
+            status.className = "positive";
+        }
+    } catch (error) {
+        console.error("Emergency stop status check failed:", error);
+    }
+}
+
+document.getElementById("emergencyStopButton").addEventListener("click", async () => {
+    const password = prompt("Enter your control password:");
+
+    if (!password) {
+        return;
+    }
+
+    const confirmed = confirm(
+        "Activate EMERGENCY STOP and block all new simulated entries?"
+    );
+
+    if (!confirmed) {
+        return;
+    }
+
+    const response = await fetch("/api/emergency-stop/activate", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            password: password
+        })
+    });
+
+    if (response.ok) {
+        await updateEmergencyStopStatus();
+        alert("Emergency Stop activated.");
+    } else {
+        alert("Emergency Stop failed. Check your password.");
+    }
+});
+
+document.getElementById("resumeTradingButton").addEventListener("click", async () => {
+    const password = prompt("Enter your control password:");
+
+    if (!password) {
+        return;
+    }
+
+    const confirmed = confirm(
+        "Resume simulated trading and allow new entries again?"
+    );
+
+    if (!confirmed) {
+        return;
+    }
+
+    const response = await fetch("/api/emergency-stop/resume", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            password: password
+        })
+    });
+
+    if (response.ok) {
+        await updateEmergencyStopStatus();
+        alert("Simulated trading resumed.");
+    } else {
+        alert("Resume failed. Check your password.");
+    }
+});
+
 function money(value) {
     const number = Number(value || 0);
 
@@ -426,6 +584,10 @@ async function updateDashboard() {
 
         const scanner = data.scanner || {};
         const portfolio = data.portfolio || {};
+
+        const stopResponse = await fetch("/api/emergency-stop/status");
+        const stopData = await stopResponse.json();
+        const emergencyStopActive = stopData.emergency_stop === true;
 
         const positions = portfolio.open_positions || [];
         const closed = portfolio.closed_trades || [];
@@ -624,8 +786,12 @@ document.getElementById("averageLoss").className =
 
             const status =
                 token.passed
-                ? '<span class="pass">● PASS</span>'
-                : '<span class="fail">● FAIL</span>';
+                    ? (
+                        emergencyStopActive
+                            ? '<span class="blocked">● QUALIFIED • ENTRY BLOCKED</span>'
+                            : '<span class="pass">● PASS</span>'
+                        )
+                    : '<span class="fail">● FAIL</span>';
 
             row.innerHTML = `
                 <td>${token.name || "Unknown"}</td>
@@ -742,7 +908,7 @@ document.getElementById("averageLoss").className =
     }
 }
 
-
+updateEmergencyStopStatus();
 updateDashboard();
 
 setInterval(

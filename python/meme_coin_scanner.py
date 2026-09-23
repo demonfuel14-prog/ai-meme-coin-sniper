@@ -17,6 +17,7 @@ except ModuleNotFoundError:
 # ---------------- SETTINGS ----------------
 
 MAX_TOKENS = 10
+MAX_CANDIDATES = 30
 SCORE_THRESHOLD = 65
 
 STARTING_BALANCE = 1_000.0
@@ -239,7 +240,7 @@ for profile in profiles:
 
     solana_tokens.append(token_address)
 
-    if len(solana_tokens) >= MAX_TOKENS:
+    if len(solana_tokens) >= MAX_CANDIDATES:
         break
 
 
@@ -250,6 +251,9 @@ print(
     "recent Solana tokens",
 )
 print()
+
+candidate_scan_addresses = set(solana_tokens)
+
 if paper_trader is not None:
     for position in paper_trader.state.get("open_positions", []):
         address = position.get("address")
@@ -515,9 +519,17 @@ for token_address in solana_tokens:
 
 # ---------------- SAVE SCANNER STATE ----------------
 
+new_dashboard_tokens = [
+    token
+    for token in dashboard_tokens
+    if token.get("address") in candidate_scan_addresses
+    and token.get("price") is not None
+    and token.get("liquidityUsd") is not None
+][:MAX_TOKENS]
+
 save_scanner_state(
-    dashboard_tokens,
-    tokens_scanned=len(solana_tokens),
+    new_dashboard_tokens,
+    tokens_scanned=len(new_dashboard_tokens),
     errors=scan_errors,
 )
 
