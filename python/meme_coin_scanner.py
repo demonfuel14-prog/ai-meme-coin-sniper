@@ -23,7 +23,7 @@ SCORE_THRESHOLD = 65
 STARTING_BALANCE = 1_000.0
 SIMULATED_POSITION_SIZE_USD = 100.0
 DEFAULT_STOP_LOSS_PCT = 7.5
-DEFAULT_TAKE_PROFIT_PCT = 15.0
+DEFAULT_TAKE_PROFIT_PCT = 20.0
 
 PAPER_HISTORY_PATH = Path(__file__).with_name("paper_trade_history.json")
 SCANNER_STATE_PATH = Path(__file__).with_name("scanner_state.json")
