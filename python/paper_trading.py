@@ -15,6 +15,11 @@ try:
 except ModuleNotFoundError:
     from strategy import exit_reason
 
+try:
+    from python.emergency_stop import is_emergency_stop_active
+except ModuleNotFoundError:
+    from emergency_stop import is_emergency_stop_active
+
 
 class PaperTradingError(RuntimeError):
     """Raised when paper-trading state cannot be safely loaded or saved."""
@@ -235,6 +240,13 @@ class PaperTrader:
         }
 
         activity = self._update_open_positions(observations)
+
+        if is_emergency_stop_active():
+            activity.append(
+                "EMERGENCY STOP ACTIVE: new simulated entries are blocked."
+            )
+            self._save_state()
+            return activity
 
         for token in tokens:
             address = token.get("address")
