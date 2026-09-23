@@ -4,6 +4,7 @@ import threading
 import time
 
 from dashboard import app
+from python.notifications import send_discord_alert
 
 
 SCAN_INTERVAL_SECONDS = 60
@@ -28,9 +29,23 @@ def run_scanner():
                 f"{result.returncode}."
             )
 
+            send_discord_alert(
+                "🚨 **SCANNER ERROR**\n"
+                "A scheduled scan failed.\n"
+                f"Exit code: {result.returncode}\n"
+                "⚠️ Check the bot."
+        )
+
     except Exception as error:
         print("❌ Scanner error:")
         print(error)
+
+        send_discord_alert(
+            "🚨 **SCANNER EXCEPTION**\n"
+            "The scanner encountered an unexpected error.\n"
+            f"Error: {error}\n"
+            "⚠️ Check the bot."
+        )
 
 
 def scanner_loop():
@@ -48,6 +63,12 @@ def scanner_loop():
 
 
 if __name__ == "__main__":
+
+    send_discord_alert(
+        "🟢 **BOT STARTED**\n"
+        "AI Meme Coin Sniper simulation is now running.\n"
+        f"Scanner interval: {SCAN_INTERVAL_SECONDS} seconds"
+    )
 
     print("🚀 AI MEME COIN SNIPER")
     print("======================")
@@ -67,9 +88,19 @@ if __name__ == "__main__":
 
     scanner_thread.start()
 
-    app.run(
-        host="0.0.0.0",
-        port=5000,
-        debug=False,
-        use_reloader=False,
-    )
+    try:
+        app.run(
+            host="0.0.0.0",
+            port=5000,
+            debug=False,
+            use_reloader=False,
+        )
+
+    except Exception as error:
+        send_discord_alert(
+            "🚨 **BOT CRASHED**\n"
+            "AI Meme Coin Sniper stopped unexpectedly.\n"
+            f"Error: {error}\n"
+            "🔴 Check the bot immediately."
+        )
+        raise
