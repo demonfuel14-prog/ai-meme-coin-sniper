@@ -14,6 +14,12 @@ from python.emergency_stop import (
     is_emergency_stop_active,
 )
 
+from python.daily_limits import (
+    calculate_daily_realized_pnl,
+    check_daily_limit,
+    get_daily_limits,
+)
+
 app = Flask(__name__)
 
 BASE_DIR = Path(__file__).parent
@@ -39,6 +45,22 @@ def api_data():
     return jsonify({
         "scanner": scanner,
         "portfolio": portfolio,
+    })
+
+@app.route("/api/daily-limits")
+def daily_limits_status():
+    portfolio = load_json(PAPER_HISTORY)
+    closed_trades = portfolio.get("closed_trades", [])
+
+    limits = get_daily_limits()
+    daily_pnl = calculate_daily_realized_pnl(closed_trades)
+    active_limit = check_daily_limit(closed_trades)
+
+    return jsonify({
+        "daily_pnl": daily_pnl,
+        "take_profit": limits["take_profit"],
+        "stop_loss": limits["stop_loss"],
+        "active_limit": active_limit,
     })
 
 
@@ -277,6 +299,26 @@ DASHBOARD_HTML = """
         </button>
     </div>
 
+    <div class="notice">
+        📊 <strong>Daily Simulation Limits</strong>
+        <br><br>
+
+        Today's Realized P/L:
+        <strong id="dailyPnl">$0.00</strong>
+
+        <br>
+        Take Profit:
+        <strong id="dailyTakeProfit">+$0.00</strong>
+
+        <br>
+        Stop Loss:
+        <strong id="dailyStopLoss">$0.00</strong>
+
+        <br><br>
+        Status:
+        <strong id="dailyLimitStatus">Checking...</strong>
+    </div>
+
     <div class="cards">
 
         <div class="card">
@@ -455,6 +497,37 @@ DASHBOARD_HTML = """
 
 
 <script>
+
+async function updateDailyLimits() {
+    try {
+        const response = await fetch("/api/daily-limits");
+        const data = await response.json();
+
+        document.getElementById("dailyPnl").textContent =
+            (data.daily_pnl >= 0 ? "+" : "") + money(data.daily_pnl);
+
+        document.getElementById("dailyTakeProfit").textContent =
+            "+" + money(data.take_profit);
+
+        document.getElementById("dailyStopLoss").textContent =
+            money(data.stop_loss);
+
+        const status = document.getElementById("dailyLimitStatus");
+
+        if (data.active_limit === "take_profit") {
+            status.textContent = "🟡 TP REACHED • ENTRIES BLOCKED";
+            status.className = "blocked";
+        } else if (data.active_limit === "stop_loss") {
+            status.textContent = "🔴 SL REACHED • ENTRIES BLOCKED";
+            status.className = "negative";
+        } else {
+            status.textContent = "🟢 TRADING";
+            status.className = "positive";
+        }
+    } catch (error) {
+        console.error("Daily limits status check failed:", error);
+    }
+}
 
 async function updateEmergencyStopStatus() {
     try {
@@ -909,10 +982,16 @@ document.getElementById("averageLoss").className =
 }
 
 updateEmergencyStopStatus();
+updateDailyLimits();
 updateDashboard();
 
 setInterval(
     updateDashboard,
+    60000
+);
+
+setInterval(
+    updateDailyLimits,
     60000
 );
 

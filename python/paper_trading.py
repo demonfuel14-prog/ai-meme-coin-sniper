@@ -20,6 +20,19 @@ try:
 except ModuleNotFoundError:
     from emergency_stop import is_emergency_stop_active
 
+try:
+    from python.daily_limits import (
+        calculate_daily_realized_pnl,
+        check_daily_limit,
+        notify_daily_limit_once,
+    )
+except ModuleNotFoundError:
+    from daily_limits import (
+        calculate_daily_realized_pnl,
+        check_daily_limit,
+        notify_daily_limit_once,
+    )
+
 
 class PaperTradingError(RuntimeError):
     """Raised when paper-trading state cannot be safely loaded or saved."""
@@ -244,6 +257,26 @@ class PaperTrader:
         if is_emergency_stop_active():
             activity.append(
                 "EMERGENCY STOP ACTIVE: new simulated entries are blocked."
+            )
+            self._save_state()
+            return activity
+
+        daily_limit = check_daily_limit(
+            self.state.get("closed_trades", [])
+        )
+
+        if daily_limit is not None:
+            daily_pnl = calculate_daily_realized_pnl(
+                self.state.get("closed_trades", [])
+            )
+
+            notify_daily_limit_once(
+                daily_limit,
+                daily_pnl,
+            )
+
+            activity.append(
+                f"DAILY LIMIT ACTIVE ({daily_limit}): new simulated entries are blocked."
             )
             self._save_state()
             return activity
