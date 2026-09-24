@@ -60,6 +60,7 @@ class PaperTrader:
         position_size_usd: float = 100.0,
         stop_loss_pct: float = 10.0,
         take_profit_pct: float = 20.0,
+        strategy_version: str = "unknown",
     ) -> None:
         if starting_balance <= 0:
             raise PaperTradingError("Starting balance must be greater than zero")
@@ -74,6 +75,7 @@ class PaperTrader:
         self.position_size_usd = position_size_usd
         self.stop_loss_pct = stop_loss_pct
         self.take_profit_pct = take_profit_pct
+        self.strategy_version = strategy_version
         self.state = self._load_state(starting_balance)
 
     def _load_state(self, starting_balance: float) -> dict[str, Any]:
@@ -332,6 +334,7 @@ class PaperTrader:
                 "transactions_at_entry": token.get("transactions", 0),
                 "opened_at": _now(),
                 "status": "open",
+                "strategy_version": self.strategy_version,
             }
 
             self.state["open_positions"].append(position)

@@ -189,6 +189,7 @@ try:
         position_size_usd=SIMULATED_POSITION_SIZE_USD,
         stop_loss_pct=settings.stop_loss,
         take_profit_pct=settings.take_profit,
+        strategy_version="strategy_14",
     )
 
 except PaperTradingError as error:
