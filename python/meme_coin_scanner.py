@@ -7,6 +7,7 @@ from python.champion_challenger import (
     get_strategy_versions,
     build_comparison,
     calculate_challenger_score,
+    save_comparison_observation,
 )
 
 import requests
@@ -432,6 +433,15 @@ for token_address in solana_tokens:
             score,
             challenger_score,
 )
+
+        save_comparison_observation({
+            "symbol": symbol,
+            "volume_24h_usd": volume_24h,
+            "champion_score": score,
+            "challenger_score": challenger_score,
+            "champion_passed": comparison["champion"]["passed"],
+            "challenger_passed": comparison["challenger"]["passed"],
+})
 
         passed = score >= SCORE_THRESHOLD
 

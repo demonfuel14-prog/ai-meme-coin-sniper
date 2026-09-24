@@ -1,9 +1,15 @@
 """Champion vs. Challenger strategy testing for simulation only."""
 
+import json
+from pathlib import Path
+
+from python.strategy import calculate_score
+
+HISTORY_PATH = Path(__file__).with_name("champion_challenger_history.json")
+
 CHAMPION_VERSION = "strategy_14"
 CHALLENGER_VERSION = "challenger_1"
 
-from python.strategy import calculate_score
 
 def get_strategy_versions():
     return {
@@ -48,3 +54,49 @@ def calculate_challenger_score(
         buys_24h,
         sells_24h,
     )
+
+def load_comparison_history():
+    with open(HISTORY_PATH, "r") as file:
+        return json.load(file)
+
+def save_comparison_observation(observation):
+    history = load_comparison_history()
+    history.append(observation)
+
+    with open(HISTORY_PATH, "w") as file:
+        json.dump(history, file, indent=2)
+
+def summarize_comparison_history():
+    history = load_comparison_history()
+
+    if not history:
+        return {
+            "observations": 0,
+            "agreements": 0,
+            "differences": 0,
+            "champion_passes": 0,
+            "challenger_passes": 0,
+        }
+
+    agreements = sum(
+        item["champion_score"] == item["challenger_score"]
+        for item in history
+    )
+
+    return {
+        "observations": len(history),
+        "agreements": agreements,
+        "differences": len(history) - agreements,
+        "champion_passes": sum(
+            item["champion_passed"] for item in history
+        ),
+       "challenger_passes": sum(
+            item["challenger_passed"] for item in history
+        ),
+        "champion_pass_rate": sum(
+            item["champion_passed"] for item in history
+        ) / len(history),
+        "challenger_pass_rate": sum(
+            item["challenger_passed"] for item in history
+        ) / len(history),
+    }

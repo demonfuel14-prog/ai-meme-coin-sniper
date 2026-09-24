@@ -1,0 +1,186 @@
+[
+  {
+    "symbol": "Orang",
+    "volume_24h_usd": 56919.38,
+    "champion_score": 80,
+    "challenger_score": 80,
+    "champion_passed": true,
+    "challenger_passed": true
+  },
+  {
+    "symbol": "SI",
+    "volume_24h_usd": 60762.13,
+    "champion_score": 80,
+    "challenger_score": 80,
+    "champion_passed": true,
+    "challenger_passed": true
+  },
+  {
+    "symbol": "SIDELINED",
+    "volume_24h_usd": 63544.9,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false
+  },
+  {
+    "symbol": "Monkey",
+    "volume_24h_usd": 49002.64,
+    "champion_score": 65,
+    "challenger_score": 65,
+    "champion_passed": true,
+    "challenger_passed": true
+  },
+  {
+    "symbol": "ST4Y",
+    "volume_24h_usd": 150152.93,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false
+  },
+  {
+    "symbol": "GAS",
+    "volume_24h_usd": 76892.27,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false
+  },
+  {
+    "symbol": "ERN",
+    "volume_24h_usd": 178825.74,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false
+  },
+  {
+    "symbol": "POLAR",
+    "volume_24h_usd": 231928.79,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false
+  },
+  {
+    "symbol": "SOON",
+    "volume_24h_usd": 56826.66,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false
+  },
+  {
+    "symbol": "FUNKOS",
+    "volume_24h_usd": 2022833.19,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false
+  },
+  {
+    "symbol": "FIRE",
+    "volume_24h_usd": 287871.44,
+    "champion_score": 65,
+    "challenger_score": 65,
+    "champion_passed": true,
+    "challenger_passed": true
+  },
+  {
+    "symbol": "FATPIKACHU",
+    "volume_24h_usd": 71019.36,
+    "champion_score": 50,
+    "challenger_score": 50,
+    "champion_passed": false,
+    "challenger_passed": false
+  },
+  {
+    "symbol": "Orang",
+    "volume_24h_usd": 77636.98,
+    "champion_score": 80,
+    "challenger_score": 80,
+    "champion_passed": true,
+    "challenger_passed": true
+  },
+  {
+    "symbol": "SI",
+    "volume_24h_usd": 62724.54,
+    "champion_score": 65,
+    "challenger_score": 65,
+    "champion_passed": true,
+    "challenger_passed": true
+  },
+  {
+    "symbol": "SIDELINED",
+    "volume_24h_usd": 64046.23,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false
+  },
+  {
+    "symbol": "Monkey",
+    "volume_24h_usd": 72252.14,
+    "champion_score": 50,
+    "challenger_score": 50,
+    "champion_passed": false,
+    "challenger_passed": false
+  },
+  {
+    "symbol": "ST4Y",
+    "volume_24h_usd": 150152.93,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false
+  },
+  {
+    "symbol": "GAS",
+    "volume_24h_usd": 76892.27,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false
+  },
+  {
+    "symbol": "ERN",
+    "volume_24h_usd": 178940.13,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false
+  },
+  {
+    "symbol": "POLAR",
+    "volume_24h_usd": 232424.32,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false
+  },
+  {
+    "symbol": "SOON",
+    "volume_24h_usd": 56826.66,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false
+  },
+  {
+    "symbol": "FUNKOS",
+    "volume_24h_usd": 2030837.64,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false
+  },
+  {
+    "symbol": "FATPIKACHU",
+    "volume_24h_usd": 71023.76,
+    "champion_score": 50,
+    "challenger_score": 50,
+    "champion_passed": false,
+    "challenger_passed": false
+  }
+]
