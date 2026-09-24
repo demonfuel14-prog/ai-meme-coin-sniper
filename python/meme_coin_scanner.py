@@ -3,7 +3,11 @@ import json
 import os
 from pathlib import Path
 from datetime import datetime, timezone
-from python.champion_challenger import get_strategy_versions
+from python.champion_challenger import (
+    get_strategy_versions,
+    build_comparison,
+    calculate_challenger_score,
+)
 
 import requests
 
@@ -415,7 +419,19 @@ for token_address in solana_tokens:
             volume_24h,
             buys,
             sells,
-        )
+)
+
+        challenger_score = calculate_challenger_score(
+            liquidity,
+            volume_24h,
+            buys,
+            sells,
+)
+
+        comparison = build_comparison(
+            score,
+            challenger_score,
+)
 
         passed = score >= SCORE_THRESHOLD
 
@@ -432,6 +448,7 @@ for token_address in solana_tokens:
                 "sells": sells,
                 "transactions": total_transactions,
                 "score": score,
+                "strategy_comparison": comparison,
             }
         )
 
@@ -452,6 +469,7 @@ for token_address in solana_tokens:
                 "sells24h": sells,
                 "transactions24h": total_transactions,
                 "score": score,
+                "strategy_comparison": comparison,
                 "passed": passed,
                 "status": (
                     "passing"
