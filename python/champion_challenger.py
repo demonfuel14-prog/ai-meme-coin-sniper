@@ -9,6 +9,7 @@ HISTORY_PATH = Path(__file__).with_name("champion_challenger_history.json")
 
 CHAMPION_VERSION = "strategy_14"
 CHALLENGER_VERSION = "challenger_1"
+MIN_OBSERVATIONS = 100
 
 
 def get_strategy_versions():
@@ -99,4 +100,10 @@ def summarize_comparison_history():
         "challenger_pass_rate": sum(
             item["challenger_passed"] for item in history
         ) / len(history),
+        "minimum_observations": MIN_OBSERVATIONS,
+        "ready_for_evaluation": len(history) >= MIN_OBSERVATIONS,
     }
+
+def has_minimum_observations():
+    history = load_comparison_history()
+    return len(history) >= MIN_OBSERVATIONS
