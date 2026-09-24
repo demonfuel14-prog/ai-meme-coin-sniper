@@ -3,9 +3,13 @@
 import json
 from pathlib import Path
 
+from datetime import datetime, timezone
+
 from python.strategy import calculate_score
 
 HISTORY_PATH = Path(__file__).with_name("champion_challenger_history.json")
+
+SHADOW_HISTORY_PATH = Path(__file__).with_name("champion_challenger_shadow_history.json")
 
 CHAMPION_VERSION = "strategy_14"
 CHALLENGER_VERSION = "challenger_1"
@@ -116,3 +120,78 @@ def has_minimum_observations():
         if item.get("dataset") == "validation"
     ]
     return len(validation) >= MIN_OBSERVATIONS
+
+def create_shadow_result(
+    strategy_version,
+    role,
+    symbol,
+    token_address,
+    entry_price,
+    position_size_usd=100.0,
+    take_profit_pct=0.20,
+    stop_loss_pct=0.075,
+):
+    
+    return {
+        "strategy_version": strategy_version,
+        "role": role,
+        "symbol": symbol,
+        "token_address": token_address,
+        "entry_price": entry_price,
+        "position_size_usd": position_size_usd,
+        "take_profit_pct": take_profit_pct,
+        "stop_loss_pct": stop_loss_pct,
+        "opened_at": datetime.now(timezone.utc).isoformat(),
+        "status": "open",
+    }
+
+def load_shadow_history():
+    with open(SHADOW_HISTORY_PATH, "r") as file:
+        return json.load(file)
+
+def save_shadow_result(result):
+    history = load_shadow_history()
+    history.append(result)
+
+    with open(SHADOW_HISTORY_PATH, "w") as file:
+        json.dump(history, file, indent=2)
+
+def calculate_shadow_exit_prices(result):
+    entry_price = result["entry_price"]
+
+    take_profit_price = entry_price * (
+        1 + result["take_profit_pct"]
+    )
+
+    stop_loss_price = entry_price * (
+        1 - result["stop_loss_pct"]
+    )
+
+    return take_profit_price, stop_loss_price
+
+def check_shadow_exit(result, current_price):
+    take_profit_price, stop_loss_price = calculate_shadow_exit_prices(result)
+
+    if current_price >= take_profit_price:
+        return "take_profit"
+
+    if current_price <= stop_loss_price:
+        return "stop_loss"
+
+    return "open"
+
+def calculate_shadow_pnl(result, exit_price):
+    entry_price = result["entry_price"]
+    position_size = result["position_size_usd"]
+
+    return_pct = (exit_price - entry_price) / entry_price
+    return round(position_size * return_pct, 2)
+
+def close_shadow_result(result, exit_price, exit_reason):
+    result["exit_price"] = exit_price
+    result["exit_reason"] = exit_reason
+    result["pnl_usd"] = calculate_shadow_pnl(result, exit_price)
+    result["closed_at"] = datetime.now(timezone.utc).isoformat()
+    result["status"] = "closed"
+
+    return result
