@@ -3,12 +3,14 @@ import json
 from pathlib import Path
 
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
 
 from python.notifications import send_discord_alert
 
 load_dotenv()
+TRADING_TIMEZONE = ZoneInfo("America/Chicago")
 
 STATE_FILE = Path(__file__).parent / "daily_limit_state.json"
 
@@ -22,7 +24,7 @@ def get_daily_limits():
     }
 
 def calculate_daily_realized_pnl(closed_trades):
-    today = datetime.now().date()
+    today = datetime.now(TRADING_TIMEZONE).date()
     total_pnl = 0.0
 
     for trade in closed_trades:
