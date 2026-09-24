@@ -17,15 +17,17 @@ def evaluate_versions():
         "challenger": CHALLENGER_VERSION,
     }
 
-def build_comparison(champion_score, challenger_score):
+def build_comparison(champion_score, challenger_score, score_threshold=65):
     return {
         "champion": {
             "version": CHAMPION_VERSION,
             "score": champion_score,
+            "passed": champion_score >= score_threshold,
         },
         "challenger": {
             "version": CHALLENGER_VERSION,
             "score": challenger_score,
+            "passed": challenger_score >= score_threshold,
         },
     }
 
