@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 from datetime import datetime, timezone
+from python.champion_challenger import get_strategy_versions
 
 import requests
 
@@ -173,6 +174,7 @@ def save_scanner_state(tokens, tokens_scanned, errors):
 
 
 settings = get_settings()
+strategy_versions = get_strategy_versions()
 
 
 print("🚀 AI MEME COIN SNIPER")
@@ -189,7 +191,7 @@ try:
         position_size_usd=SIMULATED_POSITION_SIZE_USD,
         stop_loss_pct=settings.stop_loss,
         take_profit_pct=settings.take_profit,
-        strategy_version="strategy_14",
+        strategy_version=strategy_versions["champion"],
     )
 
 except PaperTradingError as error:
