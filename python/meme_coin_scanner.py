@@ -28,6 +28,9 @@ SCORE_THRESHOLD = 65
 
 STARTING_BALANCE = 1_000.0
 SIMULATED_POSITION_SIZE_USD = 100.0
+
+DATASET = os.getenv("DATASET", "development")
+
 DEFAULT_STOP_LOSS_PCT = 7.5
 DEFAULT_TAKE_PROFIT_PCT = 20.0
 
@@ -441,6 +444,7 @@ for token_address in solana_tokens:
             "challenger_score": challenger_score,
             "champion_passed": comparison["champion"]["passed"],
             "challenger_passed": comparison["challenger"]["passed"],
+            "dataset": DATASET,
 })
 
         passed = score >= SCORE_THRESHOLD
