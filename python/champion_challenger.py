@@ -29,12 +29,17 @@ def build_comparison(champion_score, challenger_score):
         },
     }
 
+# Challenger strategy logic is intentionally isolated from the Champion.
+
 def calculate_challenger_score(
     liquidity_usd,
     volume_24h_usd,
     buys_24h,
     sells_24h,
 ):
+    if volume_24h_usd >= 500_000:
+        return 0
+
     return calculate_score(
         liquidity_usd,
         volume_24h_usd,
