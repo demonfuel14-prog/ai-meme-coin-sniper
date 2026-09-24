@@ -484,5 +484,878 @@
     "champion_passed": false,
     "challenger_passed": false,
     "dataset": "validation"
+  },
+  {
+    "symbol": "MET",
+    "volume_24h_usd": 1142335.59,
+    "champion_score": 65,
+    "challenger_score": 0,
+    "champion_passed": true,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "CUMMIES",
+    "volume_24h_usd": 41470.16,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "OTC",
+    "volume_24h_usd": 267099.19,
+    "champion_score": 65,
+    "challenger_score": 65,
+    "champion_passed": true,
+    "challenger_passed": true,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "helmet",
+    "volume_24h_usd": 200787.85,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "GOODS",
+    "volume_24h_usd": 581961.07,
+    "champion_score": 65,
+    "challenger_score": 0,
+    "champion_passed": true,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "CATO",
+    "volume_24h_usd": 184776.77,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "Orang",
+    "volume_24h_usd": 166496.76,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "SI",
+    "volume_24h_usd": 88993.32,
+    "champion_score": 50,
+    "challenger_score": 50,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "SIDELINED",
+    "volume_24h_usd": 101165.18,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "Monkey",
+    "volume_24h_usd": 88469.25,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "MET",
+    "volume_24h_usd": 1143945.99,
+    "champion_score": 65,
+    "challenger_score": 0,
+    "champion_passed": true,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "CUMMIES",
+    "volume_24h_usd": 41736.51,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "OTC",
+    "volume_24h_usd": 277691.38,
+    "champion_score": 65,
+    "challenger_score": 65,
+    "champion_passed": true,
+    "challenger_passed": true,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "helmet",
+    "volume_24h_usd": 206716.64,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "GOODS",
+    "volume_24h_usd": 587102.47,
+    "champion_score": 80,
+    "challenger_score": 0,
+    "champion_passed": true,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "CATO",
+    "volume_24h_usd": 184776.77,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "Orang",
+    "volume_24h_usd": 167045.25,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "SI",
+    "volume_24h_usd": 89193.14,
+    "champion_score": 50,
+    "challenger_score": 50,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "SIDELINED",
+    "volume_24h_usd": 101615.42,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "Monkey",
+    "volume_24h_usd": 88469.25,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "mm",
+    "volume_24h_usd": 96742.06,
+    "champion_score": 65,
+    "challenger_score": 65,
+    "champion_passed": true,
+    "challenger_passed": true,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "Asset",
+    "volume_24h_usd": 231111.77,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "MET",
+    "volume_24h_usd": 1147304.84,
+    "champion_score": 65,
+    "challenger_score": 0,
+    "champion_passed": true,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "CUMMIES",
+    "volume_24h_usd": 41854.91,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "OTC",
+    "volume_24h_usd": 372141.7,
+    "champion_score": 65,
+    "challenger_score": 65,
+    "champion_passed": true,
+    "challenger_passed": true,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "helmet",
+    "volume_24h_usd": 219786.37,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "GOODS",
+    "volume_24h_usd": 615399.88,
+    "champion_score": 80,
+    "challenger_score": 0,
+    "champion_passed": true,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "CATO",
+    "volume_24h_usd": 184780.12,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "Orang",
+    "volume_24h_usd": 169956.74,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "SI",
+    "volume_24h_usd": 90989.04,
+    "champion_score": 50,
+    "challenger_score": 50,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "SIDELINED",
+    "volume_24h_usd": 116624.18,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "mm",
+    "volume_24h_usd": 100519.08,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "Asset",
+    "volume_24h_usd": 236069.73,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "MET",
+    "volume_24h_usd": 1147304.84,
+    "champion_score": 65,
+    "challenger_score": 0,
+    "champion_passed": true,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "CUMMIES",
+    "volume_24h_usd": 41857.82,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "OTC",
+    "volume_24h_usd": 385829.27,
+    "champion_score": 65,
+    "challenger_score": 65,
+    "champion_passed": true,
+    "challenger_passed": true,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "helmet",
+    "volume_24h_usd": 220194.9,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "GOODS",
+    "volume_24h_usd": 616383.21,
+    "champion_score": 80,
+    "challenger_score": 0,
+    "champion_passed": true,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "CATO",
+    "volume_24h_usd": 184780.12,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "Orang",
+    "volume_24h_usd": 170260.5,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "SI",
+    "volume_24h_usd": 91365.07,
+    "champion_score": 50,
+    "challenger_score": 50,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "SIDELINED",
+    "volume_24h_usd": 117272.19,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "mm",
+    "volume_24h_usd": 102414.11,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "Asset",
+    "volume_24h_usd": 243591.65,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "MET",
+    "volume_24h_usd": 1147304.84,
+    "champion_score": 65,
+    "challenger_score": 0,
+    "champion_passed": true,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "CUMMIES",
+    "volume_24h_usd": 41857.82,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "OTC",
+    "volume_24h_usd": 393877.93,
+    "champion_score": 65,
+    "challenger_score": 65,
+    "champion_passed": true,
+    "challenger_passed": true,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "helmet",
+    "volume_24h_usd": 220590.42,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "GOODS",
+    "volume_24h_usd": 617865.14,
+    "champion_score": 80,
+    "challenger_score": 0,
+    "champion_passed": true,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "CATO",
+    "volume_24h_usd": 184780.12,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "Orang",
+    "volume_24h_usd": 170313.57,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "SI",
+    "volume_24h_usd": 91369.68,
+    "champion_score": 50,
+    "challenger_score": 50,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "SIDELINED",
+    "volume_24h_usd": 118610.67,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "mm",
+    "volume_24h_usd": 106193.0,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "Asset",
+    "volume_24h_usd": 248462.09,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "MET",
+    "volume_24h_usd": 1147467.29,
+    "champion_score": 65,
+    "challenger_score": 0,
+    "champion_passed": true,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "CUMMIES",
+    "volume_24h_usd": 41857.82,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "OTC",
+    "volume_24h_usd": 402236.9,
+    "champion_score": 65,
+    "challenger_score": 65,
+    "champion_passed": true,
+    "challenger_passed": true,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "helmet",
+    "volume_24h_usd": 220728.24,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "GOODS",
+    "volume_24h_usd": 620623.01,
+    "champion_score": 80,
+    "challenger_score": 0,
+    "champion_passed": true,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "CATO",
+    "volume_24h_usd": 184780.12,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "Orang",
+    "volume_24h_usd": 170317.69,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "SI",
+    "volume_24h_usd": 91409.83,
+    "champion_score": 50,
+    "challenger_score": 50,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "SIDELINED",
+    "volume_24h_usd": 119951.07,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "mm",
+    "volume_24h_usd": 113007.49,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "Asset",
+    "volume_24h_usd": 254000.71,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "MET",
+    "volume_24h_usd": 1147753.37,
+    "champion_score": 65,
+    "challenger_score": 0,
+    "champion_passed": true,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "CUMMIES",
+    "volume_24h_usd": 41857.82,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "OTC",
+    "volume_24h_usd": 419333.16,
+    "champion_score": 65,
+    "challenger_score": 65,
+    "champion_passed": true,
+    "challenger_passed": true,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "helmet",
+    "volume_24h_usd": 221131.27,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "GOODS",
+    "volume_24h_usd": 631146.22,
+    "champion_score": 80,
+    "challenger_score": 0,
+    "champion_passed": true,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "CATO",
+    "volume_24h_usd": 184780.12,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "Orang",
+    "volume_24h_usd": 170323.69,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "SI",
+    "volume_24h_usd": 91409.83,
+    "champion_score": 50,
+    "challenger_score": 50,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "SIDELINED",
+    "volume_24h_usd": 120074.5,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "mm",
+    "volume_24h_usd": 131138.0,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "Asset",
+    "volume_24h_usd": 269228.4,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "MET",
+    "volume_24h_usd": 1148009.21,
+    "champion_score": 65,
+    "challenger_score": 0,
+    "champion_passed": true,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "CUMMIES",
+    "volume_24h_usd": 41885.16,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "OTC",
+    "volume_24h_usd": 442376.56,
+    "champion_score": 65,
+    "challenger_score": 65,
+    "champion_passed": true,
+    "challenger_passed": true,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "helmet",
+    "volume_24h_usd": 221208.51,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "GOODS",
+    "volume_24h_usd": 633829.42,
+    "champion_score": 80,
+    "challenger_score": 0,
+    "champion_passed": true,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "CATO",
+    "volume_24h_usd": 184780.12,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "Orang",
+    "volume_24h_usd": 170360.18,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "SI",
+    "volume_24h_usd": 91571.55,
+    "champion_score": 50,
+    "challenger_score": 50,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "SIDELINED",
+    "volume_24h_usd": 121440.75,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "mm",
+    "volume_24h_usd": 134444.37,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "Asset",
+    "volume_24h_usd": 275861.28,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "MET",
+    "volume_24h_usd": 1148009.21,
+    "champion_score": 65,
+    "challenger_score": 0,
+    "champion_passed": true,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "CUMMIES",
+    "volume_24h_usd": 41885.16,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "OTC",
+    "volume_24h_usd": 452251.66,
+    "champion_score": 65,
+    "challenger_score": 65,
+    "champion_passed": true,
+    "challenger_passed": true,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "helmet",
+    "volume_24h_usd": 221335.68,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "GOODS",
+    "volume_24h_usd": 637511.46,
+    "champion_score": 80,
+    "challenger_score": 0,
+    "champion_passed": true,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "CATO",
+    "volume_24h_usd": 184780.12,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "Orang",
+    "volume_24h_usd": 170464.23,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "SI",
+    "volume_24h_usd": 91599.48,
+    "champion_score": 50,
+    "challenger_score": 50,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
+  },
+  {
+    "symbol": "SIDELINED",
+    "volume_24h_usd": 122381.18,
+    "champion_score": 0,
+    "challenger_score": 0,
+    "champion_passed": false,
+    "challenger_passed": false,
+    "dataset": "validation"
   }
 ]

@@ -70,6 +70,11 @@ def save_comparison_observation(observation):
 def summarize_comparison_history():
     history = load_comparison_history()
 
+    validation = [
+        item for item in history
+        if item.get("dataset") == "validation"
+]
+
     if not history:
         return {
             "observations": 0,
@@ -81,29 +86,33 @@ def summarize_comparison_history():
 
     agreements = sum(
         item["champion_score"] == item["challenger_score"]
-        for item in history
-    )
+        for item in validation    )
 
     return {
         "observations": len(history),
+        "validation_observations": len(validation),
         "agreements": agreements,
-        "differences": len(history) - agreements,
+        "differences": len(validation) - agreements,
         "champion_passes": sum(
-            item["champion_passed"] for item in history
+            item["champion_passed"] for item in validation
         ),
        "challenger_passes": sum(
-            item["challenger_passed"] for item in history
+            item["challenger_passed"] for item in validation
         ),
         "champion_pass_rate": sum(
-            item["champion_passed"] for item in history
-        ) / len(history),
+            item["champion_passed"] for item in validation
+        ) / len(validation),
         "challenger_pass_rate": sum(
-            item["challenger_passed"] for item in history
-        ) / len(history),
+            item["challenger_passed"] for item in validation
+        ) / len(validation),
         "minimum_observations": MIN_OBSERVATIONS,
-        "ready_for_evaluation": len(history) >= MIN_OBSERVATIONS,
+        "ready_for_evaluation": len(validation) >= MIN_OBSERVATIONS,
     }
 
 def has_minimum_observations():
     history = load_comparison_history()
-    return len(history) >= MIN_OBSERVATIONS
+    validation = [
+        item for item in history
+        if item.get("dataset") == "validation"
+    ]
+    return len(validation) >= MIN_OBSERVATIONS
