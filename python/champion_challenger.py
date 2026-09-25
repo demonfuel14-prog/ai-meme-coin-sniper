@@ -21,6 +21,13 @@ VALIDATION_RUN_ID = os.getenv(
     "validation_1",
 )
 
+def validate_validation_run_id():
+    run_id = VALIDATION_RUN_ID.strip()
+
+    if not run_id:
+        raise ValueError("VALIDATION_RUN_ID cannot be empty.")
+
+    return run_id
 
 def get_strategy_versions():
     return {

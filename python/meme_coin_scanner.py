@@ -16,6 +16,7 @@ from python.champion_challenger import (
     save_shadow_history,
     get_validation_run_id,
     validation_run_is_full,
+    validate_validation_run_id,
 )
 
 
@@ -39,6 +40,14 @@ STARTING_BALANCE = 1_000.0
 SIMULATED_POSITION_SIZE_USD = 100.0
 
 DATASET = os.getenv("DATASET", "development")
+
+if DATASET not in ("development", "validation"):
+    raise ValueError(
+        "DATASET must be either 'development' or 'validation'."
+    )
+
+if DATASET == "validation":
+    validate_validation_run_id()
 
 DEFAULT_STOP_LOSS_PCT = 7.5
 DEFAULT_TAKE_PROFIT_PCT = 20.0
