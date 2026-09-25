@@ -3,7 +3,10 @@ from pathlib import Path
 import json
 import os
 from dotenv import load_dotenv
-from python.champion_challenger import summarize_shadow_performance
+from python.champion_challenger import (
+    summarize_shadow_performance,
+    get_validation_run_status,
+)
 
 load_dotenv()
 
@@ -52,6 +55,10 @@ def api_data():
 @app.route("/api/champion-challenger")
 def champion_challenger_data():
     return jsonify(summarize_shadow_performance())
+
+@app.route("/api/validation-status")
+def validation_status():
+    return jsonify(get_validation_run_status())
 
 @app.route("/api/daily-limits")
 def daily_limits_status():
@@ -413,6 +420,40 @@ DASHBOARD_HTML = """
 </div>
 
     </div>
+
+<section>
+    <h2>🧪 Held-Out Validation</h2>
+
+    <div class="grid">
+        <div class="card">
+            <div class="label">ACTIVE VALIDATION RUN</div>
+            <div class="value" id="validationRunId">validation_1</div>
+        </div>
+
+        <div class="card">
+            <div class="label">VALIDATION PROGRESS</div>
+            <div class="value">
+                <span id="validationObservations">0</span>
+                /
+                <span id="validationMinimum">100</span>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="label">OBSERVATIONS REMAINING</div>
+            <div class="value" id="validationRemaining">100</div>
+        </div>
+
+        <div class="card">
+            <div class="label">VALIDATION STATUS</div>
+            <div class="value" id="validationStatus">COLLECTING</div>
+        </div>
+    </div>
+
+    <div class="muted">
+        Fresh held-out observations are isolated by validation run ID.
+    </div>
+</section>
 
 <section>
     <h2>⚔️ Champion vs. Challenger — Shadow Simulation</h2>
@@ -1017,6 +1058,30 @@ document.getElementById("averageLoss").className =
     }
 }
 
+async function updateValidationStatus() {
+    try {
+        const response = await fetch("/api/validation-status");
+        const data = await response.json();
+
+        document.getElementById("validationRunId").textContent =
+            data.validation_run_id ?? "Unknown";
+
+        document.getElementById("validationObservations").textContent =
+            data.observations ?? 0;
+
+        document.getElementById("validationMinimum").textContent =
+            data.minimum_observations ?? 100;
+
+        document.getElementById("validationRemaining").textContent =
+            data.remaining ?? 0;
+
+        document.getElementById("validationStatus").textContent =
+            data.full ? "FROZEN / READY" : "COLLECTING";
+    } catch (error) {
+        console.error("Validation status update failed:", error);
+    }
+}
+
 async function updateChampionChallenger() {
     try {
         const response = await fetch("/api/champion-challenger");
@@ -1049,6 +1114,7 @@ async function updateChampionChallenger() {
 
 updateEmergencyStopStatus();
 updateDailyLimits();
+updateValidationStatus();
 updateChampionChallenger();
 updateDashboard();
 
@@ -1064,6 +1130,11 @@ setInterval(
 
 setInterval(
     updateChampionChallenger,
+    60000
+);
+
+setInterval(
+    updateValidationStatus,
     60000
 );
 

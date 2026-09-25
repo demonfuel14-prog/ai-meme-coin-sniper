@@ -1,6 +1,7 @@
 """Champion vs. Challenger strategy testing for simulation only."""
 
 import json
+import os
 from pathlib import Path
 
 from datetime import datetime, timezone
@@ -15,7 +16,10 @@ CHAMPION_VERSION = "strategy_14"
 CHALLENGER_VERSION = "challenger_1"
 MIN_OBSERVATIONS = 100
 
-VALIDATION_RUN_ID = "challenger_1_validation_1"
+VALIDATION_RUN_ID = os.getenv(
+    "VALIDATION_RUN_ID",
+    "validation_1",
+)
 
 
 def get_strategy_versions():
@@ -39,6 +43,17 @@ def get_validation_observation_count():
 
 def validation_run_is_full():
     return get_validation_observation_count() >= MIN_OBSERVATIONS
+
+def get_validation_run_status():
+    count = get_validation_observation_count()
+
+    return {
+        "validation_run_id": VALIDATION_RUN_ID,
+        "observations": count,
+        "minimum_observations": MIN_OBSERVATIONS,
+        "remaining": max(MIN_OBSERVATIONS - count, 0),
+        "full": count >= MIN_OBSERVATIONS,
+    }
 
 def evaluate_versions():
     return {
