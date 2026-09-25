@@ -136,8 +136,9 @@ def summarize_comparison_history():
         }
 
     agreements = sum(
-        item["champion_score"] == item["challenger_score"]
-        for item in validation    )
+        item["champion_passed"] == item["challenger_passed"]
+        for item in validation
+    )
 
     return {
         "observations": len(history),
