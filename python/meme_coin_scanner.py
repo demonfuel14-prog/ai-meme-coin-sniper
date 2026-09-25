@@ -14,7 +14,10 @@ from python.champion_challenger import (
     check_shadow_exit,
     close_shadow_result,
     save_shadow_history,
+    get_validation_run_id,
+    validation_run_is_full,
 )
+
 
 import requests
 
@@ -443,15 +446,21 @@ for token_address in solana_tokens:
             challenger_score,
 )
 
-        save_comparison_observation({
-            "symbol": symbol,
-            "volume_24h_usd": volume_24h,
-            "champion_score": score,
-            "challenger_score": challenger_score,
-            "champion_passed": comparison["champion"]["passed"],
-            "challenger_passed": comparison["challenger"]["passed"],
-            "dataset": DATASET,
-})
+        if DATASET != "validation" or not validation_run_is_full():
+            save_comparison_observation({
+                "symbol": symbol,
+                "volume_24h_usd": volume_24h,
+                "champion_score": score,
+                "challenger_score": challenger_score,
+                "champion_passed": comparison["champion"]["passed"],
+                "challenger_passed": comparison["challenger"]["passed"],
+                "dataset": DATASET,
+                "validation_run_id": (
+                    get_validation_run_id()
+                    if DATASET == "validation"
+                    else None
+                ),
+            })
 
         passed = score >= SCORE_THRESHOLD
 

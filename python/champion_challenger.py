@@ -15,12 +15,30 @@ CHAMPION_VERSION = "strategy_14"
 CHALLENGER_VERSION = "challenger_1"
 MIN_OBSERVATIONS = 100
 
+VALIDATION_RUN_ID = "challenger_1_validation_1"
+
 
 def get_strategy_versions():
     return {
         "champion": CHAMPION_VERSION,
         "challenger": CHALLENGER_VERSION,
     }
+
+def get_validation_run_id():
+    return VALIDATION_RUN_ID
+
+def get_validation_observation_count():
+    history = load_comparison_history()
+
+    return sum(
+        1
+        for item in history
+        if item.get("dataset") == "validation"
+        and item.get("validation_run_id") == VALIDATION_RUN_ID
+    )
+
+def validation_run_is_full():
+    return get_validation_observation_count() >= MIN_OBSERVATIONS
 
 def evaluate_versions():
     return {
@@ -75,17 +93,24 @@ def summarize_comparison_history():
     history = load_comparison_history()
 
     validation = [
-        item for item in history
+        item
+        for item in history
         if item.get("dataset") == "validation"
-]
+        and item.get("validation_run_id") == VALIDATION_RUN_ID
+    ]
 
-    if not history:
+    if not validation:
         return {
-            "observations": 0,
+            "observations": len(history),
+            "validation_observations": 0,
             "agreements": 0,
             "differences": 0,
             "champion_passes": 0,
             "challenger_passes": 0,
+            "champion_pass_rate": 0.0,
+            "challenger_pass_rate": 0.0,
+            "minimum_observations": MIN_OBSERVATIONS,
+            "ready_for_evaluation": False,
         }
 
     agreements = sum(
@@ -115,10 +140,14 @@ def summarize_comparison_history():
 
 def has_minimum_observations():
     history = load_comparison_history()
+
     validation = [
-        item for item in history
+        item
+        for item in history
         if item.get("dataset") == "validation"
+        and item.get("validation_run_id") == VALIDATION_RUN_ID
     ]
+
     return len(validation) >= MIN_OBSERVATIONS
 
 def create_shadow_result(
