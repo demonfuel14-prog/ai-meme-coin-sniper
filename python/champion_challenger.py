@@ -137,7 +137,7 @@ def create_shadow_result(
         "role": role,
         "symbol": symbol,
         "token_address": token_address,
-        "entry_price": entry_price,
+        "entry_price": float(entry_price),
         "position_size_usd": position_size_usd,
         "take_profit_pct": take_profit_pct,
         "stop_loss_pct": stop_loss_pct,
@@ -156,8 +156,12 @@ def save_shadow_result(result):
     with open(SHADOW_HISTORY_PATH, "w") as file:
         json.dump(history, file, indent=2)
 
+def save_shadow_history(history):
+    with open(SHADOW_HISTORY_PATH, "w") as file:
+        json.dump(history, file, indent=2)
+
 def calculate_shadow_exit_prices(result):
-    entry_price = result["entry_price"]
+    entry_price = float(result["entry_price"])
 
     take_profit_price = entry_price * (
         1 + result["take_profit_pct"]
@@ -170,6 +174,8 @@ def calculate_shadow_exit_prices(result):
     return take_profit_price, stop_loss_price
 
 def check_shadow_exit(result, current_price):
+    current_price = float(current_price)
+
     take_profit_price, stop_loss_price = calculate_shadow_exit_prices(result)
 
     if current_price >= take_profit_price:
@@ -181,13 +187,23 @@ def check_shadow_exit(result, current_price):
     return "open"
 
 def calculate_shadow_pnl(result, exit_price):
-    entry_price = result["entry_price"]
+    entry_price = float(result["entry_price"])
+    exit_price = float(exit_price)
     position_size = result["position_size_usd"]
 
     return_pct = (exit_price - entry_price) / entry_price
     return round(position_size * return_pct, 2)
 
 def close_shadow_result(result, exit_price, exit_reason):
+    take_profit_price, stop_loss_price = calculate_shadow_exit_prices(result)
+
+    if exit_reason == "take_profit":
+        exit_price = take_profit_price
+    elif exit_reason == "stop_loss":
+        exit_price = stop_loss_price
+    else:
+        exit_price = float(exit_price)
+
     result["exit_price"] = exit_price
     result["exit_reason"] = exit_reason
     result["pnl_usd"] = calculate_shadow_pnl(result, exit_price)
@@ -195,3 +211,86 @@ def close_shadow_result(result, exit_price, exit_reason):
     result["status"] = "closed"
 
     return result
+
+def summarize_shadow_performance():
+    history = load_shadow_history()
+
+    closed_results = [
+        result
+        for result in history
+        if result.get("status") == "closed"
+    ]
+
+    summary = {}
+
+    for role in ("champion", "challenger"):
+        results = [
+            result
+            for result in closed_results
+            if result.get("role") == role
+        ]
+
+        wins = [
+            result
+            for result in results
+            if result.get("pnl_usd", 0) > 0
+        ]
+
+        losses = [
+            result
+            for result in results
+            if result.get("pnl_usd", 0) < 0
+        ]
+
+        total_trades = len(results)
+
+        total_pnl = sum(
+            result.get("pnl_usd", 0)
+            for result in results
+        )
+
+        gross_profit = sum(
+            result.get("pnl_usd", 0)
+            for result in wins
+        )
+
+        gross_loss = abs(sum(
+            result.get("pnl_usd", 0)
+            for result in losses
+        ))
+
+        win_rate = (
+            len(wins) / total_trades
+            if total_trades > 0
+            else 0.0
+        )
+
+        average_pnl = (
+            total_pnl / total_trades
+            if total_trades > 0
+            else 0.0
+        )
+
+        profit_factor = (
+            gross_profit / gross_loss
+            if gross_loss > 0
+            else None
+        )
+
+        summary[role] = {
+            "closed_trades": total_trades,
+            "wins": len(wins),
+            "losses": len(losses),
+            "win_rate": round(win_rate, 4),
+            "total_pnl_usd": round(total_pnl, 2),
+            "average_pnl_usd": round(average_pnl, 2),
+            "gross_profit_usd": round(gross_profit, 2),
+            "gross_loss_usd": round(gross_loss, 2),
+            "profit_factor": (
+                round(profit_factor, 2)
+                if profit_factor is not None
+                else None
+            ),
+        }
+
+    return summary

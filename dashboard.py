@@ -3,6 +3,7 @@ from pathlib import Path
 import json
 import os
 from dotenv import load_dotenv
+from python.champion_challenger import summarize_shadow_performance
 
 load_dotenv()
 
@@ -46,6 +47,11 @@ def api_data():
         "scanner": scanner,
         "portfolio": portfolio,
     })
+
+
+@app.route("/api/champion-challenger")
+def champion_challenger_data():
+    return jsonify(summarize_shadow_performance())
 
 @app.route("/api/daily-limits")
 def daily_limits_status():
@@ -407,6 +413,36 @@ DASHBOARD_HTML = """
 </div>
 
     </div>
+
+<section>
+    <h2>⚔️ Champion vs. Challenger — Shadow Simulation</h2>
+
+    <div class="grid">
+        <div class="card">
+            <div class="label">CHAMPION — STRATEGY 14</div>
+            <div class="value">Shadow Performance</div>
+
+            <div>Closed Trades: <span id="championTrades">0</span></div>
+            <div>Win Rate: <span id="championWinRate">0.00%</span></div>
+            <div>Simulated P/L: <span id="championPnl">$0.00</span></div>
+            <div>Profit Factor: <span id="championPf">N/A</span></div>
+        </div>
+
+        <div class="card">
+            <div class="label">CHALLENGER — CHALLENGER 1</div>
+            <div class="value">Shadow Performance</div>
+
+            <div>Closed Trades: <span id="challengerTrades">0</span></div>
+            <div>Win Rate: <span id="challengerWinRate">0.00%</span></div>
+            <div>Simulated P/L: <span id="challengerPnl">$0.00</span></div>
+            <div>Profit Factor: <span id="challengerPf">N/A</span></div>
+        </div>
+    </div>
+
+    <div class="muted">
+        Simulation only — shadow results do not place real trades.
+    </div>
+</section>
 
     <section>
         <h2>🔎 Live Token Scanner</h2>
@@ -981,8 +1017,39 @@ document.getElementById("averageLoss").className =
     }
 }
 
+async function updateChampionChallenger() {
+    try {
+        const response = await fetch("/api/champion-challenger");
+        const data = await response.json();
+
+        const champion = data.champion || {};
+        const challenger = data.challenger || {};
+
+        document.getElementById("championTrades").textContent =
+            champion.closed_trades ?? 0;
+        document.getElementById("championWinRate").textContent =
+            ((champion.win_rate ?? 0) * 100).toFixed(2) + "%";
+        document.getElementById("championPnl").textContent =
+            "$" + Number(champion.total_pnl_usd ?? 0).toFixed(2);
+        document.getElementById("championPf").textContent =
+            champion.profit_factor ?? "N/A";
+
+        document.getElementById("challengerTrades").textContent =
+            challenger.closed_trades ?? 0;
+        document.getElementById("challengerWinRate").textContent =
+            ((challenger.win_rate ?? 0) * 100).toFixed(2) + "%";
+        document.getElementById("challengerPnl").textContent =
+            "$" + Number(challenger.total_pnl_usd ?? 0).toFixed(2);
+        document.getElementById("challengerPf").textContent =
+            challenger.profit_factor ?? "N/A";
+    } catch (error) {
+        console.error("Champion/Challenger update failed:", error);
+    }
+}
+
 updateEmergencyStopStatus();
 updateDailyLimits();
+updateChampionChallenger();
 updateDashboard();
 
 setInterval(
@@ -992,6 +1059,11 @@ setInterval(
 
 setInterval(
     updateDailyLimits,
+    60000
+);
+
+setInterval(
+    updateChampionChallenger,
     60000
 );
 

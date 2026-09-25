@@ -8,6 +8,12 @@ from python.champion_challenger import (
     build_comparison,
     calculate_challenger_score,
     save_comparison_observation,
+    create_shadow_result,
+    load_shadow_history,
+    save_shadow_result,
+    check_shadow_exit,
+    close_shadow_result,
+    save_shadow_history,
 )
 
 import requests
@@ -574,6 +580,86 @@ print("======================")
 print("✅ Scan complete.")
 print("======================")
 
+# --------------- CHAMPION VS CHALLENGER SHADOW TRADING ---------------
+
+shadow_history = load_shadow_history()
+
+token_prices = {
+    token.get("address"): token.get("price")
+    for token in analyzed_tokens
+}
+
+shadow_history_changed = False
+
+for result in shadow_history:
+    if result.get("status") != "open":
+        continue
+
+    current_price = token_prices.get(result.get("token_address"))
+
+    if not current_price:
+        continue
+
+    exit_reason = check_shadow_exit(result, current_price)
+
+    if exit_reason == "open":
+        continue
+
+    close_shadow_result(
+        result,
+        exit_price=current_price,
+        exit_reason=exit_reason,
+    )
+
+    shadow_history_changed = True
+
+if shadow_history_changed:
+    save_shadow_history(shadow_history)
+
+open_shadow_positions = [
+    result
+    for result in shadow_history
+    if result.get("status") == "open"
+]
+
+open_shadow_keys = {
+    (result.get("strategy_version"), result.get("token_address"))
+    for result in open_shadow_positions
+}
+
+for token in analyzed_tokens:
+    token_address = token.get("address")
+    symbol = token.get("symbol")
+    price = token.get("price")
+    comparison = token.get("strategy_comparison")
+
+    if not token_address or not price or not comparison:
+        continue
+
+    strategy_roles = [
+        ("champion", comparison["champion"]),
+        ("challenger", comparison["challenger"]),
+    ]
+
+    for role, strategy in strategy_roles:
+        if not strategy["passed"]:
+            continue
+
+        shadow_key = (strategy["version"], token_address)
+
+        if shadow_key in open_shadow_keys:
+            continue
+
+        shadow_result = create_shadow_result(
+            strategy_version=strategy["version"],
+            role=role,
+            symbol=symbol,
+            token_address=token_address,
+            entry_price=price,
+        )
+
+        save_shadow_result(shadow_result)
+        open_shadow_keys.add(shadow_key)
 
 # ---------------- PAPER TRADING ----------------
 
