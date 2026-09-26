@@ -929,6 +929,7 @@ if paper_trader is not None:
 
         test_champion_activity = []
         test_champion_summary = None
+        challenger_final_result = None
 
         challenger_activity = []
         challenger_summary = None
