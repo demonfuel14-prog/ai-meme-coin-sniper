@@ -259,106 +259,6 @@ if (
 ):
     recover_decided_experiment_history()
 
-def decide_challenger_test_if_ready(
-) -> dict[str, Any] | None:
-    state = load_challenger_test_state()
-
-    if state is None:
-        return None
-
-    if state.get("status") != "EVALUATION_READY":
-        return None
-
-    test_id = state.get("test_id")
-
-    if not test_id:
-        return None
-
-    result_path = (
-        get_challenger_test_result_path(
-            str(test_id)
-        )
-    )
-
-    result = _load_json(
-        result_path,
-        None,
-    )
-
-    if not isinstance(result, dict):
-        return None
-
-    existing_decision = result.get(
-        "decision"
-    )
-
-    if existing_decision in {
-        "ACCEPTED",
-        "REJECTED",
-    }:
-        return result
-
-    comparison = result.get("comparison")
-
-    if not isinstance(comparison, dict):
-        return None
-
-    if (
-        comparison.get(
-            "challenger_beats_champion"
-        )
-        is True
-    ):
-        decision = "ACCEPTED"
-        promotion_status = (
-            "PENDING_MANUAL_PROMOTION"
-        )
-    else:
-        decision = "REJECTED"
-        promotion_status = (
-            "NOT_APPLICABLE"
-        )
-
-    decided_at = _now()
-
-    result["status"] = "DECIDED"
-    result["decision"] = decision
-    result["decided_at"] = decided_at
-    result["promotion_status"] = (
-        promotion_status
-    )
-    result[
-        "automatic_promotion_allowed"
-    ] = False
-
-    _save_json(
-        result_path,
-        result,
-    )
-
-    state["status"] = "DECIDED"
-    state["decision"] = decision
-    state["decided_at"] = decided_at
-    state["promotion_status"] = (
-        promotion_status
-    )
-    state[
-        "automatic_promotion_allowed"
-    ] = False
-
-    _save_json(
-        CHALLENGER_TEST_STATE_PATH,
-        state,
-    )
-
-    _update_proposal_after_decision(
-        state.get("proposal_id"),
-        decision,
-        decided_at,
-    )
-
-    return result
-
 if (
     challenger_test_state is not None
     and challenger_test_state.get("status")
@@ -485,9 +385,20 @@ print()
 
 candidate_scan_addresses = set(solana_tokens)
 
-if paper_trader is not None:
-    for position in paper_trader.state.get("open_positions", []):
+for active_trader in (
+    paper_trader,
+    test_champion_trader,
+    challenger_trader,
+):
+    if active_trader is None:
+        continue
+
+    for position in active_trader.state.get(
+        "open_positions",
+        [],
+    ):
         address = position.get("address")
+
         if address and address not in solana_tokens:
             solana_tokens.append(address)
 
