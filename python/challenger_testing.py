@@ -112,9 +112,8 @@ def get_challenger_paper_history_path(
             "Challenger test ID is invalid."
         )
 
-    return Path(
-        "python",
-        f"{safe_test_id}_paper_trade_history.json",
+    return data_path(
+        f"{safe_test_id}_paper_trade_history.json"
     )
 
 def get_test_champion_paper_history_path(
@@ -132,9 +131,8 @@ def get_test_champion_paper_history_path(
             "Challenger test ID is invalid."
         )
 
-    return Path(
-        "python",
-        f"{safe_test_id}_champion_paper_trade_history.json",
+    return data_path(
+        f"{safe_test_id}_champion_paper_trade_history.json"
     )
 
 def get_challenger_observation_path(
