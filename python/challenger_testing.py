@@ -829,14 +829,14 @@ def compare_final_test_performance(
 ) -> dict[str, Any]:
     champion_pnl = _safe_float(
         test_champion_summary.get(
-            "total_pnl_usd",
+            "total_pnl",
             0.0,
         )
     )
 
     challenger_pnl = _safe_float(
         challenger_summary.get(
-            "total_pnl_usd",
+            "total_pnl",
             0.0,
         )
     )
