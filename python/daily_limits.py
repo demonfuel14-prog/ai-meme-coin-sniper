@@ -1,7 +1,7 @@
 import os
 import json
 from pathlib import Path
-
+from python.storage_paths import data_path
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -12,7 +12,9 @@ from python.notifications import send_discord_alert
 load_dotenv()
 TRADING_TIMEZONE = ZoneInfo("America/Chicago")
 
-STATE_FILE = Path(__file__).parent / "daily_limit_state.json"
+STATE_FILE = data_path(
+    "daily_limit_state.json"
+)
 
 DAILY_TP_USD = float(os.getenv("DAILY_TP_USD", "50"))
 DAILY_SL_USD = float(os.getenv("DAILY_SL_USD", "-2"))

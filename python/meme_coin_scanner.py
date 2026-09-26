@@ -2,7 +2,20 @@ import argparse
 import json
 import os
 from pathlib import Path
+from typing import Any
+from python.storage_paths import data_path
 from datetime import datetime, timezone
+from python.strategy_proposals import propose_strategy
+from python.challenger_testing import (
+    load_challenger_test_state,
+    get_challenger_paper_history_path,
+    get_test_champion_paper_history_path,
+    record_challenger_observations,
+    update_challenger_drain_state,
+    finalize_challenger_test_if_ready,
+    decide_challenger_test_if_ready,
+    recover_decided_experiment_history,
+)
 from python.champion_challenger import (
     get_strategy_versions,
     build_comparison,
@@ -52,8 +65,13 @@ if DATASET == "validation":
 DEFAULT_STOP_LOSS_PCT = 7.5
 DEFAULT_TAKE_PROFIT_PCT = 20.0
 
-PAPER_HISTORY_PATH = Path(__file__).with_name("paper_trade_history.json")
-SCANNER_STATE_PATH = Path(__file__).with_name("scanner_state.json")
+PAPER_HISTORY_PATH = data_path(
+    "paper_trade_history.json"
+)
+
+SCANNER_STATE_PATH = data_path(
+    "scanner_state.json"
+)
 
 PROFILE_URL = "https://api.dexscreener.com/token-profiles/latest/v1"
 
@@ -139,7 +157,7 @@ def print_portfolio_summary(paper_trader):
 
         for position in summary["open_positions"]:
             print("----------------------------------------")
-            print("🪙", position["name"])
+            print("🪙", position.get("symbol", "UNKNOWN"))
             print("Symbol:", position["symbol"])
             print("Address:", position["address"])
 
@@ -225,6 +243,189 @@ except PaperTradingError as error:
 
     print("❌ Paper trading unavailable:")
     print(error)
+
+test_champion_trader = None
+challenger_trader = None
+
+challenger_test_state = (
+    load_challenger_test_state()
+)
+
+if (
+    challenger_test_state is not None
+    and challenger_test_state.get("status")
+    == "DECIDED"
+):
+    recover_decided_experiment_history()
+
+def decide_challenger_test_if_ready(
+) -> dict[str, Any] | None:
+    state = load_challenger_test_state()
+
+    if state is None:
+        return None
+
+    if state.get("status") != "EVALUATION_READY":
+        return None
+
+    test_id = state.get("test_id")
+
+    if not test_id:
+        return None
+
+    result_path = (
+        get_challenger_test_result_path(
+            str(test_id)
+        )
+    )
+
+    result = _load_json(
+        result_path,
+        None,
+    )
+
+    if not isinstance(result, dict):
+        return None
+
+    existing_decision = result.get(
+        "decision"
+    )
+
+    if existing_decision in {
+        "ACCEPTED",
+        "REJECTED",
+    }:
+        return result
+
+    comparison = result.get("comparison")
+
+    if not isinstance(comparison, dict):
+        return None
+
+    if (
+        comparison.get(
+            "challenger_beats_champion"
+        )
+        is True
+    ):
+        decision = "ACCEPTED"
+        promotion_status = (
+            "PENDING_MANUAL_PROMOTION"
+        )
+    else:
+        decision = "REJECTED"
+        promotion_status = (
+            "NOT_APPLICABLE"
+        )
+
+    decided_at = _now()
+
+    result["status"] = "DECIDED"
+    result["decision"] = decision
+    result["decided_at"] = decided_at
+    result["promotion_status"] = (
+        promotion_status
+    )
+    result[
+        "automatic_promotion_allowed"
+    ] = False
+
+    _save_json(
+        result_path,
+        result,
+    )
+
+    state["status"] = "DECIDED"
+    state["decision"] = decision
+    state["decided_at"] = decided_at
+    state["promotion_status"] = (
+        promotion_status
+    )
+    state[
+        "automatic_promotion_allowed"
+    ] = False
+
+    _save_json(
+        CHALLENGER_TEST_STATE_PATH,
+        state,
+    )
+
+    _update_proposal_after_decision(
+        state.get("proposal_id"),
+        decision,
+        decided_at,
+    )
+
+    return result
+
+if (
+    challenger_test_state is not None
+    and challenger_test_state.get("status")
+    in {"TESTING", "DRAINING"}
+):
+    try:
+        challenger_test_id = str(
+            challenger_test_state["test_id"]
+        )
+
+        test_champion_history_path = (
+            get_test_champion_paper_history_path(
+            challenger_test_id
+            )
+        )
+
+        test_champion_trader = PaperTrader(
+            history_path=(
+                test_champion_history_path
+            ),
+            starting_balance=STARTING_BALANCE,
+            position_size_usd=(
+                SIMULATED_POSITION_SIZE_USD
+            ),
+            stop_loss_pct=settings.stop_loss,
+            take_profit_pct=settings.take_profit,
+            strategy_version=str(
+                challenger_test_state[
+                    "champion_version"
+                ]
+            ),
+        )
+
+        challenger_version = str(
+            challenger_test_state[
+                "challenger_version"
+            ]
+        )
+
+        challenger_history_path = (
+            get_challenger_paper_history_path(
+                challenger_test_id
+            )
+        )
+
+        challenger_trader = PaperTrader(
+            history_path=challenger_history_path,
+            starting_balance=STARTING_BALANCE,
+            position_size_usd=(
+                SIMULATED_POSITION_SIZE_USD
+            ),
+            stop_loss_pct=settings.stop_loss,
+            take_profit_pct=settings.take_profit,
+            strategy_version=challenger_version,
+        )
+
+    except (
+        KeyError,
+        TypeError,
+        ValueError,
+        PaperTradingError,
+    ) as error:
+        challenger_trader = None
+
+        print(
+            "⚠️ Challenger paper trader "
+            f"could not start: {error}"
+        )
 
 
 analyzed_tokens = []
@@ -613,12 +814,17 @@ for result in shadow_history:
     if result.get("status") != "open":
         continue
 
-    current_price = token_prices.get(result.get("token_address"))
+    current_price = token_prices.get(
+        result.get("token_address")
+    )
 
     if not current_price:
         continue
 
-    exit_reason = check_shadow_exit(result, current_price)
+    exit_reason = check_shadow_exit(
+        result,
+        current_price,
+    )
 
     if exit_reason == "open":
         continue
@@ -641,7 +847,10 @@ open_shadow_positions = [
 ]
 
 open_shadow_keys = {
-    (result.get("strategy_version"), result.get("token_address"))
+    (
+        result.get("strategy_version"),
+        result.get("token_address"),
+    )
     for result in open_shadow_positions
 }
 
@@ -649,21 +858,36 @@ for token in analyzed_tokens:
     token_address = token.get("address")
     symbol = token.get("symbol")
     price = token.get("price")
-    comparison = token.get("strategy_comparison")
+    comparison = token.get(
+        "strategy_comparison"
+    )
 
-    if not token_address or not price or not comparison:
+    if (
+        not token_address
+        or not price
+        or not comparison
+    ):
         continue
 
     strategy_roles = [
-        ("champion", comparison["champion"]),
-        ("challenger", comparison["challenger"]),
+        (
+            "champion",
+            comparison["champion"],
+        ),
+        (
+            "challenger",
+            comparison["challenger"],
+        ),
     ]
 
     for role, strategy in strategy_roles:
         if not strategy["passed"]:
             continue
 
-        shadow_key = (strategy["version"], token_address)
+        shadow_key = (
+            strategy["version"],
+            token_address,
+        )
 
         if shadow_key in open_shadow_keys:
             continue
@@ -676,8 +900,14 @@ for token in analyzed_tokens:
             entry_price=price,
         )
 
-        save_shadow_result(shadow_result)
-        open_shadow_keys.add(shadow_key)
+        save_shadow_result(
+            shadow_result
+        )
+
+        open_shadow_keys.add(
+            shadow_key
+        )
+
 
 # ---------------- PAPER TRADING ----------------
 
@@ -685,14 +915,349 @@ if paper_trader is not None:
 
     try:
 
-        trade_activity = paper_trader.process_scan(
-            analyzed_tokens,
-            score_threshold=SCORE_THRESHOLD,
+        trade_activity = (
+            paper_trader.process_scan(
+                analyzed_tokens,
+                score_threshold=SCORE_THRESHOLD,
+            )
         )
 
+        paper_summary = (
+            paper_trader.summary()
+        )
+
+        test_champion_activity = []
+        test_champion_summary = None
+
+        challenger_activity = []
+        challenger_summary = None
+
+        if (
+            test_champion_trader is not None
+            and challenger_trader is not None
+            and challenger_test_state
+            is not None
+            and challenger_test_state.get(
+                "status"
+            )
+            in {"TESTING", "DRAINING"}
+        ):
+            expected_champion_threshold = int(
+                challenger_test_state[
+                    "champion_parameters"
+                ]["score_threshold"]
+            )
+
+            if (
+                expected_champion_threshold
+                != SCORE_THRESHOLD
+            ):
+                raise RuntimeError(
+                    "Challenger test configuration "
+                    "mismatch: test expects Champion "
+                    f"threshold "
+                    f"{expected_champion_threshold}, "
+                    f"but scanner uses "
+                    f"{SCORE_THRESHOLD}."
+                )
+
+            challenger_threshold = int(
+                challenger_test_state[
+                    "challenger_parameters"
+                ]["score_threshold"]
+            )
+
+            current_test_status = (
+                challenger_test_state.get(
+                    "status"
+                )
+            )
+
+            challenger_observation_result = None
+
+            if current_test_status == "TESTING":
+                challenger_observation_result = (
+                    record_challenger_observations(
+                        analyzed_tokens
+                    )
+                )
+
+            admitted_entry_addresses = set()
+
+            if (
+                challenger_observation_result
+                is not None
+            ):
+                admitted_entry_addresses = set(
+                    challenger_observation_result.get(
+                        "admitted_addresses",
+                        [],
+                    )
+                )
+
+            allow_experimental_entries = (
+                current_test_status == "TESTING"
+                and bool(
+                    admitted_entry_addresses
+                )
+            )
+
+            test_champion_activity = (
+                test_champion_trader.process_scan(
+                    analyzed_tokens,
+                    score_threshold=(
+                        expected_champion_threshold
+                    ),
+                    allowed_entry_addresses=(
+                        admitted_entry_addresses
+                    ),
+                    allow_new_entries=(
+                        allow_experimental_entries
+                    ),
+                )
+            )
+
+            test_champion_summary = (
+                test_champion_trader.summary()
+            )
+
+            challenger_activity = (
+                challenger_trader.process_scan(
+                    analyzed_tokens,
+                    score_threshold=(
+                        challenger_threshold
+                    ),
+                    allowed_entry_addresses=(
+                        admitted_entry_addresses
+                    ),
+                    allow_new_entries=(
+                        allow_experimental_entries
+                    ),
+                )
+            )
+
+            challenger_summary = (
+                challenger_trader.summary()
+            )
+
+            challenger_drain_state = (
+                update_challenger_drain_state(
+                    test_champion_summary,
+                    challenger_summary,
+                )
+            )
+
+            challenger_final_result = (
+                finalize_challenger_test_if_ready(
+                    test_champion_summary,
+                    challenger_summary,
+                )
+            )
+
+        if challenger_final_result is not None:
+            challenger_decision_result = (
+                decide_challenger_test_if_ready()
+            )
+
+        if test_champion_summary is not None:
+            print()
+            print(
+                "🏆 TEST CHAMPION PORTFOLIO"
+            )
+            print(
+                "Threshold:",
+                expected_champion_threshold,
+            )
+            print(
+                "Virtual balance:",
+                f"${test_champion_summary['virtual_balance']:,.2f}",
+            )
+            print(
+                "Open positions:",
+                len(
+                    test_champion_summary[
+                        "open_positions"
+                    ]
+                ),
+            )
+            print(
+                "Closed trades:",
+                len(
+                    test_champion_summary[
+                        "closed_trades"
+                    ]
+                ),
+            )
+        
+        if challenger_summary is not None:
+            print()
+            print(
+                "🧪 AUTOMATIC CHALLENGER TEST"
+            )
+
+            print(
+                "Test ID:",
+                challenger_test_state[
+                    "test_id"
+                ],
+            )
+
+            print(
+                "Champion threshold:",
+                SCORE_THRESHOLD,
+            )
+
+            print(
+                "Challenger threshold:",
+                challenger_threshold,
+            )
+
+            print(
+                "Challenger version:",
+                challenger_trader.strategy_version,
+            )
+
+            print(
+                "Virtual balance:",
+                f"${challenger_summary['virtual_balance']:,.2f}",
+            )
+
+            print(
+                "Open positions:",
+                len(
+                    challenger_summary[
+                        "open_positions"
+                    ]
+                ),
+            )
+
+            print(
+                "Closed trades:",
+                len(
+                    challenger_summary[
+                        "closed_trades"
+                    ]
+                ),
+            )
+
+            if (
+                challenger_observation_result
+                is not None
+            ):
+                print(
+                    "New observations:",
+                    challenger_observation_result[
+                        "added"
+                    ],
+                )
+
+                print(
+                    "Test observations:",
+                    challenger_observation_result[
+                        "observations"
+                    ],
+                    "/",
+                    challenger_test_state[
+                        "minimum_observations"
+                    ],
+                )
+
+                print(
+                    "Champion passes:",
+                    challenger_observation_result[
+                        "champion_passes"
+                    ],
+                )
+
+                print(
+                    "Challenger passes:",
+                    challenger_observation_result[
+                        "challenger_passes"
+                    ],
+                )
+
+                print(
+                    "Agreements:",
+                    challenger_observation_result[
+                        "agreements"
+                    ],
+                )
+
+                print(
+                    "Differences:",
+                    challenger_observation_result[
+                        "differences"
+                    ],
+                )
+
+                print(
+                    "Ready for evaluation:",
+                    challenger_observation_result[
+                        "ready_for_evaluation"
+                    ],
+                )
+
+            if challenger_activity:
+                print()
+                print(
+                    "Challenger activity:"
+                )
+
+                for activity_item in (
+                    challenger_activity
+                ):
+                    print(
+                        "-",
+                        activity_item,
+                    )
+
+        strategy_proposal = (
+            propose_strategy(
+                champion_version=(
+                    paper_trader.strategy_version
+                ),
+                current_score_threshold=(
+                    SCORE_THRESHOLD
+                ),
+                paper_summary=paper_summary,
+            )
+        )
+
+        if strategy_proposal is not None:
+            print()
+            print(
+                "🧠 NEW AUTOMATIC "
+                "STRATEGY PROPOSAL"
+            )
+
+            print(
+                "Champion:",
+                strategy_proposal[
+                    "champion_version"
+                ],
+            )
+
+            print(
+                "Proposed parameters:",
+                strategy_proposal[
+                    "proposed_parameters"
+                ],
+            )
+
+            print(
+                "Status:",
+                strategy_proposal[
+                    "status"
+                ],
+            )
+
         print()
-        print("📋 PAPER-TRADING ACTIVITY")
-        print("=========================")
+        print(
+            "📋 PAPER-TRADING ACTIVITY"
+        )
+        print(
+            "========================="
+        )
 
         if trade_activity:
 
@@ -701,15 +1266,21 @@ if paper_trader is not None:
 
         else:
             print(
-                "No simulated entries or exits this scan."
+                "No simulated entries or "
+                "exits this scan."
             )
 
         print_portfolio_summary(
             paper_trader
         )
 
-    except PaperTradingError as error:
+    except (
+        PaperTradingError,
+        RuntimeError,
+    ) as error:
 
         print()
-        print("❌ Paper trading update failed:")
+        print(
+            "❌ Paper trading update failed:"
+        )
         print(error)

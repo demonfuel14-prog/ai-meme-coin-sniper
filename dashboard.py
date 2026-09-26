@@ -1,11 +1,13 @@
 from flask import Flask, jsonify, render_template_string, request
 from pathlib import Path
+from python.storage_paths import data_path
 import json
 import os
 from dotenv import load_dotenv
 from python.champion_challenger import (
     summarize_shadow_performance,
     get_validation_run_status,
+    get_challenger_evaluation_report,
 )
 
 load_dotenv()
@@ -27,8 +29,13 @@ from python.daily_limits import (
 app = Flask(__name__)
 
 BASE_DIR = Path(__file__).parent
-SCANNER_STATE = BASE_DIR / "python" / "scanner_state.json"
-PAPER_HISTORY = BASE_DIR / "python" / "paper_trade_history.json"
+SCANNER_STATE = data_path(
+    "scanner_state.json"
+)
+
+PAPER_HISTORY = data_path(
+    "paper_trade_history.json"
+)
 
 
 def load_json(path):
@@ -54,7 +61,7 @@ def api_data():
 
 @app.route("/api/champion-challenger")
 def champion_challenger_data():
-    return jsonify(summarize_shadow_performance())
+    return jsonify(get_challenger_evaluation_report())
 
 @app.route("/api/validation-status")
 def validation_status():
@@ -478,6 +485,24 @@ DASHBOARD_HTML = """
             <div>Simulated P/L: <span id="challengerPnl">$0.00</span></div>
             <div>Profit Factor: <span id="challengerPf">N/A</span></div>
         </div>
+    </div>
+
+    <div style="margin-top: 14px;">
+        <strong>Evaluation Status</strong><br>
+        Validation:
+        <span id="ccValidationReady">Checking...</span><br>
+
+        Shadow Sample:
+        <span id="ccShadowReady">Checking...</span><br>
+
+        Final Evaluation:
+        <span id="ccFinalReady">Checking...</span><br>
+
+        Challenger Result:
+        <span id="ccChallengerResult">Checking...</span><br>
+
+        Auto Promotion:
+        <span id="ccAutoPromotion">Checking...</span>
     </div>
 
     <div class="muted">
@@ -1087,8 +1112,15 @@ async function updateChampionChallenger() {
         const response = await fetch("/api/champion-challenger");
         const data = await response.json();
 
-        const champion = data.champion || {};
-        const challenger = data.challenger || {};
+        const shadow = data.shadow || {};
+        const champion = shadow.champion || {};
+        const challenger = shadow.challenger || {};
+        const validationReady = data.validation_ready === true;
+        const shadowReady = data.shadow_ready === true;
+        const finalReady = data.ready_for_final_evaluation === true;
+        const challengerBeatChampion =
+            shadow.challenger_beats_champion === true;
+        const autoPromotion = data.auto_promotion_enabled === true;
 
         document.getElementById("championTrades").textContent =
             champion.closed_trades ?? 0;
@@ -1107,6 +1139,25 @@ async function updateChampionChallenger() {
             "$" + Number(challenger.total_pnl_usd ?? 0).toFixed(2);
         document.getElementById("challengerPf").textContent =
             challenger.profit_factor ?? "N/A";
+    document.getElementById("ccValidationReady").textContent =
+    validationReady ? "READY" : "NOT READY";
+
+        document.getElementById("ccShadowReady").textContent =
+            shadowReady ? "READY" : "NOT READY";
+
+        document.getElementById("ccFinalReady").textContent =
+            finalReady ? "READY" : "NOT READY";
+
+        document.getElementById("ccChallengerResult").textContent =
+            finalReady
+                ? (challengerBeatChampion
+                    ? "PASSED CURRENT COMPARISON RULE"
+                    : "DID NOT PASS CURRENT COMPARISON RULE")
+                : "WAITING FOR DATA";
+
+        document.getElementById("ccAutoPromotion").textContent =
+            autoPromotion ? "ENABLED" : "DISABLED";
+    
     } catch (error) {
         console.error("Champion/Challenger update failed:", error);
     }

@@ -2,8 +2,11 @@ from typing import Any
 import json
 from pathlib import Path
 from statistics import median
+from python.storage_paths import data_path
 
-HISTORY_FILE = Path(__file__).parent / "paper_trade_history.json"
+HISTORY_FILE = data_path(
+    "paper_trade_history.json"
+)
 
 def analyze_trade_history(
     closed_trades: list[dict[str, Any]],

@@ -1,0 +1,1334 @@
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from python.storage_paths import (
+    data_path,
+    ensure_data_subdir,
+)
+
+EXPERIMENT_HISTORY_PATH = data_path(
+    "experiment_history.json"
+)
+
+PROPOSAL_HISTORY_PATH = data_path(
+    "strategy_proposal_history.json"
+)
+
+CHALLENGER_TEST_STATE_PATH = data_path(
+    "challenger_test_state.json"
+)
+
+CHALLENGER_OBSERVATION_DIR = ensure_data_subdir(
+    "challenger_observations"
+)
+
+CHALLENGER_TEST_RESULTS_DIR = ensure_data_subdir(
+    "challenger_test_results"
+)
+
+MIN_TEST_OBSERVATIONS = 100
+
+def _safe_float(
+    value: Any,
+    default: float = 0.0,
+) -> float:
+    try:
+        if value is None:
+            return default
+
+        return float(value)
+
+    except (TypeError, ValueError):
+        return default
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _load_json(
+    path: Path,
+    default: Any,
+) -> Any:
+    if not path.exists():
+        return default
+
+    try:
+        with path.open(
+            "r",
+            encoding="utf-8",
+        ) as file:
+            return json.load(file)
+    except (OSError, json.JSONDecodeError):
+        return default
+
+
+def _save_json(
+    path: Path,
+    data: Any,
+) -> None:
+    path.parent.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
+
+    with path.open(
+        "w",
+        encoding="utf-8",
+    ) as file:
+        json.dump(
+            data,
+            file,
+            indent=2,
+        )
+
+def load_challenger_test_state(
+) -> dict[str, Any] | None:
+    state = _load_json(
+        CHALLENGER_TEST_STATE_PATH,
+        None,
+    )
+
+    if not isinstance(state, dict):
+        return None
+
+    return state
+
+def get_challenger_paper_history_path(
+    test_id: str,
+) -> Path:
+    safe_test_id = "".join(
+        character
+        for character in test_id
+        if character.isalnum()
+        or character in {"_", "-"}
+    )
+
+    if not safe_test_id:
+        raise ValueError(
+            "Challenger test ID is invalid."
+        )
+
+    return Path(
+        "python",
+        f"{safe_test_id}_paper_trade_history.json",
+    )
+
+def get_test_champion_paper_history_path(
+    test_id: str,
+) -> Path:
+    safe_test_id = "".join(
+        character
+        for character in test_id
+        if character.isalnum()
+        or character in {"_", "-"}
+    )
+
+    if not safe_test_id:
+        raise ValueError(
+            "Challenger test ID is invalid."
+        )
+
+    return Path(
+        "python",
+        f"{safe_test_id}_champion_paper_trade_history.json",
+    )
+
+def get_challenger_observation_path(
+    test_id: str,
+) -> Path:
+    safe_test_id = "".join(
+        character
+        for character in test_id
+        if character.isalnum()
+        or character in {"_", "-"}
+    )
+
+    if not safe_test_id:
+        raise ValueError(
+            "Challenger test ID is invalid."
+        )
+
+    return (
+        CHALLENGER_OBSERVATION_DIR
+        / f"{safe_test_id}_observations.json"
+    )
+
+def get_challenger_test_result_path(
+    test_id: str,
+) -> Path:
+    safe_test_id = "".join(
+        character
+        for character in test_id
+        if character.isalnum()
+        or character in {"_", "-"}
+    )
+
+    if not safe_test_id:
+        raise ValueError(
+            "Challenger test ID is invalid."
+        )
+
+    return (
+        CHALLENGER_TEST_RESULTS_DIR
+        / f"{safe_test_id}_result.json"
+    )
+
+def finalize_challenger_test_if_ready(
+    test_champion_summary: dict[str, Any],
+    challenger_summary: dict[str, Any],
+) -> dict[str, Any] | None:
+    state = load_challenger_test_state()
+
+    if state is None:
+        return None
+
+    if state.get("status") != "DRAINING":
+        return None
+
+    if not state.get("ready_for_evaluation", False):
+        return None
+
+    if not state.get("drain_complete", False):
+        return None
+
+    test_id = state.get("test_id")
+
+    if not test_id:
+        raise ValueError(
+            "Challenger test is missing test_id."
+        )
+
+    result_path = (
+        get_challenger_test_result_path(
+            str(test_id)
+        )
+    )
+
+    existing_result = _load_json(
+        result_path,
+        None,
+    )
+
+    if isinstance(existing_result, dict):
+        state["status"] = "EVALUATION_READY"
+        state["final_result_path"] = str(
+            result_path
+        )
+        state["final_result_created_at"] = (
+            existing_result.get(
+                "finalized_at"
+            )
+        )
+        state["automatic_promotion_allowed"] = False
+
+        _save_json(
+            CHALLENGER_TEST_STATE_PATH,
+            state,
+        )
+
+        return existing_result
+
+        comparison = (
+            compare_final_test_performance(
+                test_champion_summary,
+                challenger_summary,
+            )
+        )
+    
+    finalized_at = _now()
+
+    result = {
+        "result_version": 1,
+        "test_id": test_id,
+        "proposal_id": state.get(
+            "proposal_id"
+        ),
+        "finalized_at": finalized_at,
+        "status": "EVALUATION_READY",
+        "decision": "PENDING",
+        "automatic_promotion_allowed": False,
+        "comparison": comparison,
+        "fair_comparison": state.get(
+            "fair_comparison",
+            False,
+        ),
+        "champion_version": state.get(
+            "champion_version"
+        ),
+        "challenger_version": state.get(
+            "challenger_version"
+        ),
+        "champion_parameters": state.get(
+            "champion_parameters",
+            {},
+        ),
+        "challenger_parameters": state.get(
+            "challenger_parameters",
+            {},
+        ),
+        "observation_sample": {
+            "observations": state.get(
+                "observations",
+                0,
+            ),
+            "minimum_observations": state.get(
+                "minimum_observations",
+                MIN_TEST_OBSERVATIONS,
+            ),
+            "champion_passes": state.get(
+                "champion_passes",
+                0,
+            ),
+            "challenger_passes": state.get(
+                "challenger_passes",
+                0,
+            ),
+            "agreements": state.get(
+                "agreements",
+                0,
+            ),
+            "differences": state.get(
+                "differences",
+                0,
+            ),
+            "collection_completed_at": (
+                state.get(
+                    "observation_collection_completed_at"
+                )
+            ),
+            "sample_frozen": state.get(
+                "observation_sample_frozen",
+                False,
+            ),
+        },
+        "draining": {
+            "started_at": state.get(
+                "draining_started_at"
+            ),
+            "completed_at": state.get(
+                "draining_completed_at"
+            ),
+            "champion_open_positions": (
+                state.get(
+                    "draining_champion_open_positions",
+                    0,
+                )
+            ),
+            "challenger_open_positions": (
+                state.get(
+                    "draining_challenger_open_positions",
+                    0,
+                )
+            ),
+        },
+        "test_champion_summary": (
+            test_champion_summary
+        ),
+        "challenger_summary": (
+            challenger_summary
+        ),
+    }
+
+    _save_json(
+        result_path,
+        result,
+    )
+
+    state["status"] = "EVALUATION_READY"
+    state["final_result_path"] = str(
+        result_path
+    )
+    state["final_result_created_at"] = (
+        finalized_at
+    )
+    state["automatic_promotion_allowed"] = False
+
+    _save_json(
+        CHALLENGER_TEST_STATE_PATH,
+        state,
+    )
+
+    return result
+
+def record_challenger_observations(
+    tokens: list[dict[str, Any]],
+) -> dict[str, Any] | None:
+    state = load_challenger_test_state()
+
+    if (
+        state is None
+        or state.get("status") != "TESTING"
+    ):
+        return None
+
+    test_id = str(state["test_id"])
+
+    champion_threshold = int(
+        state["champion_parameters"][
+            "score_threshold"
+        ]
+    )
+
+    minimum_observations = int(
+        state.get(
+            "minimum_observations",
+            MIN_TEST_OBSERVATIONS,
+        )
+    )
+
+    if state.get(
+        "ready_for_evaluation",
+        False,
+    ):
+        return {
+            "added": 0,
+            "admitted_addresses": [],
+            "observations": int(
+                state.get(
+                    "observations",
+                    0,
+                )
+            ),
+            "champion_passes": int(
+                state.get(
+                    "champion_passes",
+                    0,
+                )
+            ),
+            "challenger_passes": int(
+                state.get(
+                    "challenger_passes",
+                    0,
+                )
+            ),
+            "agreements": int(
+                state.get(
+                    "agreements",
+                    0,
+                )
+            ),
+            "differences": int(
+                state.get(
+                    "differences",
+                    0,
+                )
+            ),
+            "ready_for_evaluation": True,
+        }
+
+    challenger_threshold = int(
+        state["challenger_parameters"][
+            "score_threshold"
+        ]
+    )
+
+    history_path = (
+        get_challenger_observation_path(
+            test_id
+        )
+    )
+
+    history = _load_json(
+        history_path,
+        [],
+    )
+
+    if not isinstance(history, list):
+        history = []
+
+    observed_addresses = {
+        observation.get("token_address")
+        for observation in history
+        if isinstance(observation, dict)
+    }
+
+    added = 0
+    admitted_addresses: list[str] = []
+
+    for token in tokens:
+        if len(history) >= minimum_observations:
+            break
+
+        token_address = token.get("address")
+
+        if not token_address:
+            continue
+
+        if token_address in observed_addresses:
+            continue
+
+        try:
+            score = int(
+                float(token.get("score", 0))
+            )
+        except (TypeError, ValueError):
+            continue
+
+        champion_passed = (
+            score >= champion_threshold
+        )
+
+        challenger_passed = (
+            score >= challenger_threshold
+        )
+
+        observation = {
+            "test_id": test_id,
+            "observed_at": _now(),
+            "token_address": token_address,
+            "symbol": token.get(
+                "symbol",
+                "UNKNOWN",
+            ),
+            "score": score,
+            "champion_threshold": (
+                champion_threshold
+            ),
+            "challenger_threshold": (
+                challenger_threshold
+            ),
+            "champion_passed": (
+                champion_passed
+            ),
+            "challenger_passed": (
+                challenger_passed
+            ),
+            "agreement": (
+                champion_passed
+                == challenger_passed
+            ),
+        }
+
+        history.append(observation)
+
+        admitted_addresses.append(
+            str(token_address)
+        )
+
+        observed_addresses.add(
+            token_address
+        )
+
+        added += 1
+
+    observations = len(history)
+
+    champion_passes = sum(
+        bool(
+            observation.get(
+                "champion_passed"
+            )
+        )
+        for observation in history
+    )
+
+    challenger_passes = sum(
+        bool(
+            observation.get(
+                "challenger_passed"
+            )
+        )
+        for observation in history
+    )
+
+    agreements = sum(
+        bool(
+            observation.get(
+                "agreement"
+            )
+        )
+        for observation in history
+    )
+
+    differences = (
+        observations - agreements
+    )
+
+    state["observations"] = observations
+    state["champion_passes"] = (
+        champion_passes
+    )
+    state["challenger_passes"] = (
+        challenger_passes
+    )
+    state["agreements"] = agreements
+    state["differences"] = differences
+    state["ready_for_evaluation"] = (
+        observations
+        >= minimum_observations
+    )
+
+    if (
+        state["ready_for_evaluation"]
+        and not state.get(
+            "observation_collection_completed_at"
+        )
+    ):
+        state[
+            "observation_collection_completed_at"
+        ] = _now()
+
+    state["observation_sample_frozen"] = (
+        state["ready_for_evaluation"]
+    )
+
+    if (
+        state["ready_for_evaluation"]
+        and state.get("status") == "TESTING"
+    ):
+        state["status"] = "DRAINING"
+        state["draining_started_at"] = (
+            state.get(
+                "observation_collection_completed_at"
+            )
+            or _now()
+        )
+
+    # Testing still cannot promote itself.
+    state[
+        "automatic_promotion_allowed"
+    ] = False
+
+    state["last_observation_at"] = _now()
+    state["last_observations_added"] = added
+
+    _save_json(
+        history_path,
+        history,
+    )
+
+    _save_json(
+        CHALLENGER_TEST_STATE_PATH,
+        state,
+    )
+
+    return {
+        "added": added,
+        "admitted_addresses": admitted_addresses,
+        "observations": observations,
+        "champion_passes": (
+            champion_passes
+        ),
+        "challenger_passes": (
+            challenger_passes
+        ),
+        "agreements": agreements,
+        "differences": differences,
+        "ready_for_evaluation": state[
+            "ready_for_evaluation"
+        ],
+    }
+
+def update_challenger_drain_state(
+    test_champion_summary: dict[str, Any],
+    challenger_summary: dict[str, Any],
+) -> dict[str, Any] | None:
+    state = load_challenger_test_state()
+
+    if state is None:
+        return None
+
+    if state.get("status") != "DRAINING":
+        return state
+
+    champion_open_positions = len(
+        test_champion_summary.get(
+            "open_positions",
+            [],
+        )
+    )
+
+    challenger_open_positions = len(
+        challenger_summary.get(
+            "open_positions",
+            [],
+        )
+    )
+
+    state["draining_champion_open_positions"] = (
+        champion_open_positions
+    )
+
+    state["draining_challenger_open_positions"] = (
+        challenger_open_positions
+    )
+
+    drain_complete = (
+        champion_open_positions == 0
+        and challenger_open_positions == 0
+    )
+
+    state["drain_complete"] = drain_complete
+
+    if (
+        drain_complete
+        and not state.get(
+            "draining_completed_at"
+        )
+    ):
+        state["draining_completed_at"] = _now()
+
+    state["automatic_promotion_allowed"] = False
+
+    _save_json(
+        CHALLENGER_TEST_STATE_PATH,
+        state,
+    )
+
+    return state
+
+def get_active_proposal(
+    champion_version: str,
+) -> dict[str, Any] | None:
+    history = _load_json(
+        PROPOSAL_HISTORY_PATH,
+        [],
+    )
+
+    if not isinstance(history, list):
+        return None
+
+    active = [
+        proposal
+        for proposal in history
+        if isinstance(proposal, dict)
+        and proposal.get("champion_version")
+        == champion_version
+        and proposal.get("status")
+        in {"PROPOSED", "TESTING"}
+    ]
+
+    if not active:
+        return None
+
+    if len(active) > 1:
+        raise RuntimeError(
+            "More than one active proposal exists "
+            f"for {champion_version}."
+        )
+
+    return active[0]
+
+
+def start_challenger_test(
+    champion_version: str,
+) -> dict[str, Any] | None:
+    history = _load_json(
+        PROPOSAL_HISTORY_PATH,
+        [],
+    )
+
+    if not isinstance(history, list):
+        return None
+
+    active_indexes = [
+        index
+        for index, proposal in enumerate(history)
+        if isinstance(proposal, dict)
+        and proposal.get("champion_version")
+        == champion_version
+        and proposal.get("status")
+        in {"PROPOSED", "TESTING"}
+    ]
+
+    if not active_indexes:
+        return None
+
+    if len(active_indexes) > 1:
+        raise RuntimeError(
+            "Cannot start Challenger test: "
+            "multiple active proposals exist."
+        )
+
+    index = active_indexes[0]
+    proposal = history[index]
+
+    # If already testing, return the existing state
+    # without resetting its progress.
+    if proposal.get("status") == "TESTING":
+        return _load_json(
+            CHALLENGER_TEST_STATE_PATH,
+            None,
+        )
+
+    current_parameters = proposal.get(
+        "current_parameters",
+        {},
+    )
+
+    proposed_parameters = proposal.get(
+        "proposed_parameters",
+        {},
+    )
+
+    champion_threshold = int(
+        current_parameters["score_threshold"]
+    )
+
+    challenger_threshold = int(
+        proposed_parameters["score_threshold"]
+    )
+
+    test_id = (
+        "challenger_test_"
+        + datetime.now(timezone.utc).strftime(
+            "%Y%m%d_%H%M%S"
+        )
+    )
+
+    test_state = {
+        "test_id": test_id,
+        "proposal_id": proposal["proposal_id"],
+        "status": "TESTING",
+        "started_at": _now(),
+        "champion_version": champion_version,
+        "challenger_version": proposal[
+            "proposed_challenger_version"
+        ],
+        "champion_parameters": {
+            "score_threshold": champion_threshold,
+        },
+        "challenger_parameters": {
+            "score_threshold": challenger_threshold,
+        },
+        "minimum_observations": MIN_TEST_OBSERVATIONS,
+        "observations": 0,
+        "champion_passes": 0,
+        "challenger_passes": 0,
+        "agreements": 0,
+        "differences": 0,
+        "ready_for_evaluation": False,
+        "automatic_promotion_allowed": False,
+    }
+
+    proposal["status"] = "TESTING"
+    proposal["test_id"] = test_id
+    proposal["testing_started_at"] = (
+        test_state["started_at"]
+    )
+
+    history[index] = proposal
+
+    _save_json(
+        PROPOSAL_HISTORY_PATH,
+        history,
+    )
+
+    _save_json(
+        CHALLENGER_TEST_STATE_PATH,
+        test_state,
+    )
+
+    return test_state
+
+def compare_final_test_performance(
+    test_champion_summary: dict[str, Any],
+    challenger_summary: dict[str, Any],
+) -> dict[str, Any]:
+    champion_pnl = _safe_float(
+        test_champion_summary.get(
+            "total_pnl_usd",
+            0.0,
+        )
+    )
+
+    challenger_pnl = _safe_float(
+        challenger_summary.get(
+            "total_pnl_usd",
+            0.0,
+        )
+    )
+
+    champion_win_rate = _safe_float(
+        test_champion_summary.get(
+            "win_rate",
+            0.0,
+        )
+    )
+
+    challenger_win_rate = _safe_float(
+        challenger_summary.get(
+            "win_rate",
+            0.0,
+        )
+    )
+
+    champion_pf_raw = (
+        test_champion_summary.get(
+            "profit_factor"
+        )
+    )
+
+    challenger_pf_raw = (
+        challenger_summary.get(
+            "profit_factor"
+        )
+    )
+
+    champion_pf = (
+        None
+        if champion_pf_raw is None
+        else _safe_float(champion_pf_raw)
+    )
+
+    challenger_pf = (
+        None
+        if challenger_pf_raw is None
+        else _safe_float(challenger_pf_raw)
+    )
+
+    pnl_better = (
+        challenger_pnl > champion_pnl
+    )
+
+    win_rate_better = (
+        challenger_win_rate
+        > champion_win_rate
+    )
+
+    if champion_pf is None:
+        profit_factor_better = (
+            challenger_pf is not None
+        )
+    elif challenger_pf is None:
+        profit_factor_better = False
+    else:
+        profit_factor_better = (
+            challenger_pf > champion_pf
+        )
+
+    improvements = sum(
+        [
+            pnl_better,
+            win_rate_better,
+            profit_factor_better,
+        ]
+    )
+
+    reasons: list[str] = []
+
+    if pnl_better:
+        reasons.append(
+            "Challenger has better total P&L."
+        )
+
+    if win_rate_better:
+        reasons.append(
+            "Challenger has better win rate."
+        )
+
+    if profit_factor_better:
+        reasons.append(
+            "Challenger has better profit factor."
+        )
+
+    challenger_beats_champion = (
+        improvements >= 2
+    )
+
+    if not challenger_beats_champion:
+        reasons.append(
+            "Challenger did not improve at "
+            "least 2 of the 3 comparison metrics."
+        )
+
+    return {
+        "comparison_rule": (
+            "Challenger must improve at least "
+            "2 of 3 metrics: total P&L, win rate, "
+            "and profit factor."
+        ),
+        "improvements": improvements,
+        "required_improvements": 2,
+        "pnl_better": pnl_better,
+        "win_rate_better": win_rate_better,
+        "profit_factor_better": (
+            profit_factor_better
+        ),
+        "challenger_beats_champion": (
+            challenger_beats_champion
+        ),
+        "reasons": reasons,
+        "metrics": {
+            "champion": {
+                "total_pnl_usd": champion_pnl,
+                "win_rate": champion_win_rate,
+                "profit_factor": champion_pf,
+            },
+            "challenger": {
+                "total_pnl_usd": challenger_pnl,
+                "win_rate": challenger_win_rate,
+                "profit_factor": challenger_pf,
+            },
+        },
+    }
+
+def _update_proposal_after_decision(
+    proposal_id: str | None,
+    decision: str,
+    decided_at: str,
+) -> None:
+    if not proposal_id:
+        return
+
+    history = _load_json(
+        PROPOSAL_HISTORY_PATH,
+        [],
+    )
+
+    if not isinstance(history, list):
+        return
+
+    changed = False
+
+    for proposal in history:
+        if not isinstance(proposal, dict):
+            continue
+
+        if (
+            proposal.get("proposal_id")
+            != proposal_id
+        ):
+            continue
+
+        proposal["decision"] = decision
+        proposal["decision_at"] = decided_at
+        proposal[
+            "automatic_promotion_allowed"
+        ] = False
+
+        if decision == "ACCEPTED":
+            proposal["status"] = (
+                "ACCEPTED_PENDING_PROMOTION"
+            )
+        else:
+            proposal["status"] = "REJECTED"
+
+        changed = True
+        break
+
+    if changed:
+        _save_json(
+            PROPOSAL_HISTORY_PATH,
+            history,
+        )
+
+def decide_challenger_test_if_ready(
+) -> dict[str, Any] | None:
+    state = load_challenger_test_state()
+
+    if state is None:
+        return None
+
+    if state.get("status") != "EVALUATION_READY":
+        return None
+
+    test_id = state.get("test_id")
+
+    if not test_id:
+        return None
+
+    result_path = (
+        get_challenger_test_result_path(
+            str(test_id)
+        )
+    )
+
+    result = _load_json(
+        result_path,
+        None,
+    )
+
+    if not isinstance(result, dict):
+        return None
+
+    existing_decision = result.get(
+        "decision"
+    )
+
+    if existing_decision in {
+        "ACCEPTED",
+        "REJECTED",
+    }:
+        decided_at = (
+            result.get("decided_at")
+            or _now()
+        )
+
+        promotion_status = (
+            result.get("promotion_status")
+        )
+
+        if not promotion_status:
+            if existing_decision == "ACCEPTED":
+                promotion_status = (
+                    "PENDING_MANUAL_PROMOTION"
+                )
+            else:
+                promotion_status = (
+                    "NOT_APPLICABLE"
+                )
+
+        result["status"] = "DECIDED"
+        result["decided_at"] = decided_at
+        result["promotion_status"] = (
+            promotion_status
+        )
+        result[
+            "automatic_promotion_allowed"
+        ] = False
+
+        _save_json(
+            result_path,
+            result,
+        )
+
+        state["status"] = "DECIDED"
+        state["decision"] = existing_decision
+        state["decided_at"] = decided_at
+        state["promotion_status"] = (
+            promotion_status
+        )
+        state[
+            "automatic_promotion_allowed"
+        ] = False
+
+        _save_json(
+            CHALLENGER_TEST_STATE_PATH,
+            state,
+        )
+
+        _update_proposal_after_decision(
+            state.get("proposal_id"),
+            existing_decision,
+            decided_at,
+        )
+
+        record_decided_experiment(
+            result
+        )
+
+        return result
+
+    comparison = result.get("comparison")
+
+    if not isinstance(comparison, dict):
+        return None
+
+    if (
+        comparison.get(
+            "challenger_beats_champion"
+        )
+        is True
+    ):
+        decision = "ACCEPTED"
+        promotion_status = (
+            "PENDING_MANUAL_PROMOTION"
+        )
+    else:
+        decision = "REJECTED"
+        promotion_status = (
+            "NOT_APPLICABLE"
+        )
+
+    decided_at = _now()
+
+    result["status"] = "DECIDED"
+    result["decision"] = decision
+    result["decided_at"] = decided_at
+    result["promotion_status"] = (
+        promotion_status
+    )
+    result[
+        "automatic_promotion_allowed"
+    ] = False
+
+    _save_json(
+        result_path,
+        result,
+    )
+
+    state["status"] = "DECIDED"
+    state["decision"] = decision
+    state["decided_at"] = decided_at
+    state["promotion_status"] = (
+        promotion_status
+    )
+    state[
+        "automatic_promotion_allowed"
+    ] = False
+
+    _save_json(
+        CHALLENGER_TEST_STATE_PATH,
+        state,
+    )
+
+    _update_proposal_after_decision(
+        state.get("proposal_id"),
+        decision,
+        decided_at,
+    )
+
+    record_decided_experiment(
+        result
+    )
+
+    return result
+
+def record_decided_experiment(
+    result: dict[str, Any],
+) -> bool:
+    if result.get("status") != "DECIDED":
+        return False
+
+    test_id = result.get("test_id")
+
+    if not test_id:
+        return False
+
+    history = _load_json(
+        EXPERIMENT_HISTORY_PATH,
+        [],
+    )
+
+    if not isinstance(history, list):
+        history = []
+
+    already_recorded = any(
+        isinstance(item, dict)
+        and item.get("test_id") == test_id
+        for item in history
+    )
+
+    if already_recorded:
+        return False
+
+    history_record = dict(result)
+    history_record[
+        "history_recorded_at"
+    ] = _now()
+
+    history.append(history_record)
+
+    _save_json(
+        EXPERIMENT_HISTORY_PATH,
+        history,
+    )
+
+    return True
+
+def load_experiment_history(
+) -> list[dict[str, Any]]:
+    history = _load_json(
+        EXPERIMENT_HISTORY_PATH,
+        [],
+    )
+
+    if not isinstance(history, list):
+        return []
+
+    return [
+        item
+        for item in history
+        if isinstance(item, dict)
+    ]
+
+def summarize_experiment_history(
+) -> dict[str, Any]:
+    history = load_experiment_history()
+
+    accepted = [
+        item
+        for item in history
+        if item.get("decision")
+        == "ACCEPTED"
+    ]
+
+    rejected = [
+        item
+        for item in history
+        if item.get("decision")
+        == "REJECTED"
+    ]
+
+    decided_count = (
+        len(accepted)
+        + len(rejected)
+    )
+
+    acceptance_rate = (
+        (
+            len(accepted)
+            / decided_count
+        )
+        * 100.0
+        if decided_count
+        else 0.0
+    )
+
+    latest = (
+        history[-1]
+        if history
+        else {}
+    )
+
+    return {
+        "total_experiments": len(history),
+        "accepted": len(accepted),
+        "rejected": len(rejected),
+        "acceptance_rate": (
+            acceptance_rate
+        ),
+        "latest_test_id": (
+            latest.get("test_id")
+        ),
+        "latest_decision": (
+            latest.get("decision")
+        ),
+        "latest_decided_at": (
+            latest.get("decided_at")
+        ),
+    }
+
+def recover_decided_experiment_history(
+) -> bool:
+    state = load_challenger_test_state()
+
+    if state is None:
+        return False
+
+    if state.get("status") != "DECIDED":
+        return False
+
+    test_id = state.get("test_id")
+
+    if not test_id:
+        return False
+
+    result_path = (
+        get_challenger_test_result_path(
+            str(test_id)
+        )
+    )
+
+    result = _load_json(
+        result_path,
+        None,
+    )
+
+    if not isinstance(result, dict):
+        return False
+
+    if result.get("decision") not in {
+        "ACCEPTED",
+        "REJECTED",
+    }:
+        return False
+
+    return record_decided_experiment(
+        result
+    )

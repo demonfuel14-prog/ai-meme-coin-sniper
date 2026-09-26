@@ -3,18 +3,24 @@
 import json
 import os
 from pathlib import Path
-
+from python.storage_paths import data_path
 from datetime import datetime, timezone
 
 from python.strategy import calculate_score
 
-HISTORY_PATH = Path(__file__).with_name("champion_challenger_history.json")
+HISTORY_PATH = data_path(
+    "champion_challenger_history.json"
+)
 
-SHADOW_HISTORY_PATH = Path(__file__).with_name("champion_challenger_shadow_history.json")
+SHADOW_HISTORY_PATH = data_path(
+    "champion_challenger_shadow_history.json"
+)
 
 CHAMPION_VERSION = "strategy_14"
 CHALLENGER_VERSION = "challenger_1"
 MIN_OBSERVATIONS = 100
+MIN_SHADOW_TRADES = 20
+AUTO_PROMOTION_ENABLED = False
 
 VALIDATION_RUN_ID = os.getenv(
     "VALIDATION_RUN_ID",
@@ -329,7 +335,7 @@ def summarize_shadow_performance():
             else None
         )
 
-        summary[role] = {
+        summary[role.capitalize()] = {
             "closed_trades": total_trades,
             "wins": len(wins),
             "losses": len(losses),
@@ -346,3 +352,165 @@ def summarize_shadow_performance():
         }
 
     return summary
+
+def get_shadow_evaluation_status():
+    summary = summarize_shadow_performance()
+    champion = summary.get("Champion", {})
+    challenger = summary.get("Challenger", {})
+    champion_trades = champion.get("closed_trades", 0)
+    challenger_trades = challenger.get("closed_trades", 0)
+
+    minimum_met = (
+        champion_trades >= MIN_SHADOW_TRADES
+        and challenger_trades >= MIN_SHADOW_TRADES
+    )
+
+    return {
+    "minimum_shadow_trades": MIN_SHADOW_TRADES,
+    "champion_closed_trades": champion_trades,
+    "challenger_closed_trades": challenger_trades,
+    "champion_trades_remaining": max(
+        MIN_SHADOW_TRADES - champion_trades,
+        0,
+    ),
+    "challenger_trades_remaining": max(
+        MIN_SHADOW_TRADES - challenger_trades,
+        0,
+    ),
+    "ready_for_shadow_evaluation": minimum_met,
+}
+
+def has_minimum_shadow_trades():
+    status = get_shadow_evaluation_status()
+    return status["ready_for_shadow_evaluation"]
+
+def compare_shadow_performance():
+    summary = summarize_shadow_performance()
+    status = get_shadow_evaluation_status()
+
+    champion = summary.get("Champion", {})
+    challenger = summary.get("Challenger", {})
+
+    result = {
+        "ready": status["ready_for_shadow_evaluation"],
+        "status": status,
+        "champion": champion,
+        "challenger": challenger,
+        "challenger_beats_champion": False,
+        "reasons": [],
+    }
+
+    if not result["ready"]:
+        result["reasons"].append(
+            "Not enough closed shadow trades."
+        )
+        return result
+
+    champion_pnl = champion.get("total_pnl_usd", 0)
+    challenger_pnl = challenger.get("total_pnl_usd", 0)
+
+    champion_win_rate = champion.get("win_rate", 0)
+    challenger_win_rate = challenger.get("win_rate", 0)
+
+    champion_pf = champion.get("profit_factor")
+    challenger_pf = challenger.get("profit_factor")
+
+    pnl_better = challenger_pnl > champion_pnl
+    win_rate_better = challenger_win_rate > champion_win_rate
+
+    if champion_pf is None:
+        profit_factor_better = challenger_pf is not None
+    elif challenger_pf is None:
+        profit_factor_better = False
+    else:
+        profit_factor_better = challenger_pf > champion_pf
+
+    improvements = sum([
+        pnl_better,
+        win_rate_better,
+        profit_factor_better,
+    ])
+
+    result["challenger_beats_champion"] = improvements >= 2
+
+    if pnl_better:
+        result["reasons"].append(
+            "Challenger has better total P&L."
+        )
+
+    if win_rate_better:
+        result["reasons"].append(
+            "Challenger has better win rate."
+        )
+
+    if profit_factor_better:
+        result["reasons"].append(
+            "Challenger has better profit factor."
+        )
+
+    if not result["challenger_beats_champion"]:
+        result["reasons"].append(
+            "Challenger did not outperform the Champion "
+            "on at least 2 of 3 shadow metrics."
+        )
+
+    return result
+
+
+def get_combined_evaluation_status():
+    validation_summary = summarize_comparison_history()
+    shadow_comparison = compare_shadow_performance()
+
+    validation_ready = validation_summary.get(
+        "ready_for_evaluation",
+        False,
+    )
+
+    shadow_ready = shadow_comparison.get(
+        "ready",
+        False,
+    )
+
+    return {
+        "validation_ready": validation_ready,
+        "shadow_ready": shadow_ready,
+        "ready_for_final_evaluation": (
+            validation_ready and shadow_ready
+        ),
+        "validation": validation_summary,
+        "shadow": shadow_comparison,
+    }
+
+def challenger_is_eligible_for_promotion():
+    status = get_combined_evaluation_status()
+
+    if not AUTO_PROMOTION_ENABLED:
+        return False
+
+    if not status["ready_for_final_evaluation"]:
+        return False
+
+    return status["shadow"].get(
+        "challenger_beats_champion",
+        False,
+    )
+
+def get_challenger_evaluation_report():
+    status = get_combined_evaluation_status()
+
+    return {
+        "champion_version": CHAMPION_VERSION,
+        "challenger_version": CHALLENGER_VERSION,
+        "auto_promotion_enabled": AUTO_PROMOTION_ENABLED,
+        "validation_run_id": VALIDATION_RUN_ID,
+        "validation_ready": status["validation_ready"],
+        "shadow_ready": status["shadow_ready"],
+        "ready_for_final_evaluation": status[
+            "ready_for_final_evaluation"
+        ],
+        "challenger_eligible_for_promotion": (
+            challenger_is_eligible_for_promotion()
+        ),
+        "validation": status["validation"],
+        "shadow": status["shadow"],
+    }

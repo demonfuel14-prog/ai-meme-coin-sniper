@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from python.storage_paths import data_path
 
 try:
     from python.notifications import send_discord_alert
@@ -7,7 +8,9 @@ except ModuleNotFoundError:
     from notifications import send_discord_alert
 
 
-STOP_STATE_PATH = Path("python/emergency_stop_state.json")
+STOP_STATE_PATH = data_path(
+    "emergency_stop_state.json"
+)
 
 
 def is_emergency_stop_active():

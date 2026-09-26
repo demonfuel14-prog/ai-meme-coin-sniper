@@ -2,64 +2,113 @@ import subprocess
 import sys
 import threading
 import time
+import os
 
+from waitress import serve
 from dashboard import app
+from python.runtime_monitor import (
+    load_runtime_state,
+)
 from python.notifications import send_discord_alert
+from python.runtime_monitor import (
+    mark_bot_started,
+    mark_scan_started,
+    mark_scan_success,
+    mark_scan_failure,
+)
 
+SCAN_INTERVAL_SECONDS = int(
+    os.environ.get(
+        "SCAN_INTERVAL_SECONDS",
+        "60",
+    )
+)
 
-SCAN_INTERVAL_SECONDS = 60
+PORT = int(
+    os.environ.get(
+        "PORT",
+        "5000",
+    )
+)
 
 
 def run_scanner():
-    """Run the existing scanner once."""
-    print()
-    print("🔎 Starting scheduled scan...")
+    mark_scan_started()
 
     try:
         result = subprocess.run(
-            [sys.executable, "main.py"],
+            [
+                sys.executable,
+                "main.py",
+            ],
             check=False,
+            timeout=300,
         )
 
         if result.returncode == 0:
-            print("✅ Scheduled scan complete.")
-        else:
-            print(
-                f"⚠️ Scanner finished with exit code "
-                f"{result.returncode}."
-            )
+            mark_scan_success()
+            return True
 
-            send_discord_alert(
-                "🚨 **SCANNER ERROR**\n"
-                "A scheduled scan failed.\n"
-                f"Exit code: {result.returncode}\n"
-                "⚠️ Check the bot."
+        error = (
+            "Scanner exited with code "
+            f"{result.returncode}"
         )
+
+        print(error)
+        mark_scan_failure(error)
+
+        return False
+
+    except subprocess.TimeoutExpired:
+        error = (
+            "Scanner exceeded the "
+            "300-second timeout."
+        )
+
+        print(error)
+        mark_scan_failure(error)
+
+        return False
 
     except Exception as error:
-        print("❌ Scanner error:")
-        print(error)
-
-        send_discord_alert(
-            "🚨 **SCANNER EXCEPTION**\n"
-            "The scanner encountered an unexpected error.\n"
-            f"Error: {error}\n"
-            "⚠️ Check the bot."
+        print(
+            "Scanner execution failed:",
+            error,
         )
+
+        mark_scan_failure(
+            str(error)
+        )
+
+        return False
 
 
 def scanner_loop():
-    """Continuously run the scanner every 60 seconds."""
+    """Continuously run the scanner."""
 
     while True:
-        run_scanner()
+        try:
+            run_scanner()
+
+        except Exception as error:
+            print(
+                "Scanner loop recovered "
+                "from error:",
+                error,
+            )
+
+            mark_scan_failure(
+                str(error)
+            )
 
         print(
             f"⏳ Next scan in "
             f"{SCAN_INTERVAL_SECONDS} seconds..."
         )
 
-        time.sleep(SCAN_INTERVAL_SECONDS)
+        time.sleep(
+            SCAN_INTERVAL_SECONDS
+        )
 
 
 if __name__ == "__main__":
@@ -78,8 +127,10 @@ if __name__ == "__main__":
         f"Automatic scanner interval: "
         f"{SCAN_INTERVAL_SECONDS} seconds"
     )
-    print("Dashboard port: 5000")
+    print(f"Dashboard port: {PORT}")
     print()
+
+    mark_bot_started()
 
     scanner_thread = threading.Thread(
         target=scanner_loop,
@@ -88,12 +139,56 @@ if __name__ == "__main__":
 
     scanner_thread.start()
 
+    @app.get("/health")
+    def health():
+        state = load_runtime_state()
+
+        failures = int(
+            state.get(
+                "consecutive_scan_failures",
+                0,
+            )
+        )
+
+        healthy = failures < 3
+
+        return {
+            "status": (
+                "healthy"
+                if healthy
+                else "degraded"
+            ),
+            "bot_status": state.get(
+                "bot_status",
+                "UNKNOWN",
+            ),
+            "scanner_status": state.get(
+                "scanner_status",
+                "UNKNOWN",
+            ),
+            "last_scan_success_at": (
+                state.get(
+                    "last_scan_success_at"
+                )
+            ),
+            "last_scan_error": state.get(
+                "last_scan_error"
+            ),
+            "consecutive_scan_failures": (
+                failures
+            ),
+        }, 200 if healthy else 503
+
     try:
-        app.run(
+        print(
+            f"Production server listening "
+            f"on port {PORT}"
+        )
+
+        serve(
+            app,
             host="0.0.0.0",
-            port=5000,
-            debug=False,
-            use_reloader=False,
+            port=PORT,
         )
 
     except Exception as error:

@@ -1,4 +1,42 @@
+# Python
 __pycache__/
+*.py[cod]
+
+# Secrets / environment
 .env
+.env.*
+
+# Local Phase 1 backups and migration tests
+phase1_step161_backup/
+phase1_step165_test_data/
+
+# Runtime safety state
 python/emergency_stop_state.json
 python/daily_limit_state.json
+python/runtime_state.json
+python/scanner_state.json
+
+# Paper trading / execution state
+python/paper_trade_history.json
+python/simulated_execution_history.jsonl
+
+# Champion / Challenger histories
+python/champion_challenger_history.json
+python/champion_challenger_shadow_history.json
+
+# Current Challenger experiment
+python/challenger_test_state.json
+python/challenger_observations/
+python/challenger_test_results/
+python/challenger_test_archives/
+python/challenger_test_*_paper_trade_history.json
+
+# Strategy / experiment histories
+python/strategy_proposal_history.json
+python/experiment_history.json
+
+# Development backups and snapshots
+python/*_backup.json
+python/*_snapshot.json
+python/challenger_test_state_before_*.json
+python/strategy_proposal_history_before_*.json
