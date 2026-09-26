@@ -967,7 +967,14 @@ if paper_trader is not None:
                 )
             )
 
-        if challenger_final_result is not None:
+        if (
+            challenger_final_result is not None
+            or (
+                challenger_test_state is not None
+                and challenger_test_state.get("status")
+                == "EVALUATION_READY"
+            )
+        ):
             challenger_decision_result = (
                 decide_challenger_test_if_ready()
             )
