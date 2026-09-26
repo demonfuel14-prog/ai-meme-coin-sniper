@@ -309,14 +309,27 @@ def simulate_execution(
             "requested_usd must be greater than 0"
         )
 
-    # Check whether this order should be rejected
-    # because of liquidity/execution quality.
-    execution_rejection = (
-        validate_execution_quality(
-            requested_usd,
-            liquidity_usd,
+        # Keep strict liquidity requirements for buys.
+    # Sells are allowed to unwind through positive
+    # liquidity and are capped to a safe fraction
+    # of the pool below.
+    if side == "buy":
+        execution_rejection = (
+            validate_execution_quality(
+                requested_usd,
+                liquidity_usd,
+            )
         )
-    )
+    else:
+        execution_rejection = None
+
+        if (
+            liquidity_usd is not None
+            and liquidity_usd <= 0
+        ):
+            execution_rejection = (
+                "invalid_liquidity"
+            )
 
     if execution_rejection is not None:
         return finalize_execution(
@@ -379,12 +392,13 @@ def simulate_execution(
         log_execution,
     )
 
-    # Determine whether the order gets a partial fill.
-    partial_fill = (
+        # Determine whether the order gets a random
+    # partial fill.
+    random_partial_fill = (
         rng.random() < PARTIAL_FILL_RATE
     )
 
-    if partial_fill:
+    if random_partial_fill:
         fill_pct = rng.uniform(
             MIN_PARTIAL_FILL_PCT,
             MAX_PARTIAL_FILL_PCT,
@@ -394,9 +408,34 @@ def simulate_execution(
 
     filled_usd = requested_usd * fill_pct
 
+    # For sells, never consume more than the
+    # configured safe fraction of current liquidity.
+    # This lets positions unwind from deteriorating
+    # pools instead of becoming permanently stuck.
+    liquidity_limited = False
+
+    if (
+        side == "sell"
+        and liquidity_usd is not None
+    ):
+        max_liquidity_fill_usd = (
+            liquidity_usd
+            * MAX_ORDER_LIQUIDITY_RATIO
+        )
+
+        if filled_usd > max_liquidity_fill_usd:
+            filled_usd = max_liquidity_fill_usd
+            liquidity_limited = True
+
+    partial_fill = (
+        random_partial_fill
+        or liquidity_limited
+        or filled_usd < requested_usd
+    )
+
     # Calculate simulated slippage.
     slippage_pct = calculate_slippage(
-        requested_usd,
+        filled_usd,
         liquidity_usd,
     )
 
