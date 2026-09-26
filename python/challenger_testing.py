@@ -232,13 +232,13 @@ def finalize_challenger_test_if_ready(
 
         return existing_result
 
-        comparison = (
-            compare_final_test_performance(
-                test_champion_summary,
-                challenger_summary,
-            )
+    comparison = (
+        compare_final_test_performance(
+            test_champion_summary,
+            challenger_summary,
         )
-    
+    )
+
     finalized_at = _now()
 
     result = {
