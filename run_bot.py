@@ -4,18 +4,18 @@ import threading
 import time
 import os
 
+import requests
 from waitress import serve
 from dashboard import app
-from python.runtime_monitor import (
-    load_runtime_state,
-)
 from python.notifications import send_discord_alert
 from python.runtime_monitor import (
+    load_runtime_state,
     mark_bot_started,
     mark_scan_started,
     mark_scan_success,
     mark_scan_failure,
 )
+
 
 SCAN_INTERVAL_SECONDS = int(
     os.environ.get(
@@ -30,6 +30,49 @@ PORT = int(
         "5000",
     )
 )
+
+HEARTBEAT_URL = os.environ.get(
+    "HEARTBEAT_URL",
+    "",
+).strip()
+
+
+def send_heartbeat():
+    """
+    Notify the external heartbeat monitor after a
+    successful scanner cycle.
+
+    Heartbeat failures never stop the bot.
+    """
+
+    if not HEARTBEAT_URL:
+        print(
+            "Heartbeat disabled: "
+            "HEARTBEAT_URL is not configured."
+        )
+        return False
+
+    try:
+        response = requests.get(
+            HEARTBEAT_URL,
+            timeout=10,
+        )
+
+        response.raise_for_status()
+
+        print(
+            "External heartbeat sent successfully."
+        )
+
+        return True
+
+    except requests.RequestException as error:
+        print(
+            "External heartbeat failed:",
+            error,
+        )
+
+        return False
 
 
 def run_scanner():
@@ -47,6 +90,7 @@ def run_scanner():
 
         if result.returncode == 0:
             mark_scan_success()
+            send_heartbeat()
             return True
 
         error = (
@@ -102,7 +146,7 @@ def scanner_loop():
             )
 
         print(
-            f"⏳ Next scan in "
+            f"Next scan in "
             f"{SCAN_INTERVAL_SECONDS} seconds..."
         )
 
@@ -114,13 +158,13 @@ def scanner_loop():
 if __name__ == "__main__":
 
     send_discord_alert(
-        "🟢 **BOT STARTED**\n"
+        "BOT STARTED\n"
         "AI Meme Coin Sniper simulation is now running.\n"
         f"Scanner interval: {SCAN_INTERVAL_SECONDS} seconds"
     )
 
-    print("🚀 AI MEME COIN SNIPER")
-    print("======================")
+    print("AI MEME COIN SNIPER")
+    print("===================")
     print("Simulation-only mode")
     print()
     print(
@@ -128,6 +172,14 @@ if __name__ == "__main__":
         f"{SCAN_INTERVAL_SECONDS} seconds"
     )
     print(f"Dashboard port: {PORT}")
+    print(
+        "External heartbeat: "
+        + (
+            "ENABLED"
+            if HEARTBEAT_URL
+            else "DISABLED"
+        )
+    )
     print()
 
     mark_bot_started()
@@ -193,9 +245,9 @@ if __name__ == "__main__":
 
     except Exception as error:
         send_discord_alert(
-            "🚨 **BOT CRASHED**\n"
+            "BOT CRASHED\n"
             "AI Meme Coin Sniper stopped unexpectedly.\n"
             f"Error: {error}\n"
-            "🔴 Check the bot immediately."
+            "Check the bot immediately."
         )
         raise
