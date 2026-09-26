@@ -9,6 +9,7 @@ from python.strategy_proposals import propose_strategy
 from python.challenger_testing import (
     load_challenger_test_state,
     get_challenger_paper_history_path,
+    get_challenger_test_result_path,
     get_test_champion_paper_history_path,
     record_challenger_observations,
     update_challenger_drain_state,
