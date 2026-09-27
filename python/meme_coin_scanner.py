@@ -9,6 +9,7 @@ from python.strategy_proposals import propose_strategy
 from python.challenger_testing import (
     load_challenger_test_state,
     get_challenger_paper_history_path,
+    validate_execution_model_snapshot,
     get_challenger_test_result_path,
     get_test_champion_paper_history_path,
     record_challenger_observations,
@@ -252,6 +253,11 @@ challenger_trader = None
 challenger_test_state = (
     load_challenger_test_state()
 )
+
+if isinstance(challenger_test_state, dict):
+    validate_execution_model_snapshot(
+        challenger_test_state
+    )
 
 if (
     challenger_test_state is not None

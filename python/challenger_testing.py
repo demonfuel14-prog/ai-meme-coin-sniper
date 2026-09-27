@@ -5,6 +5,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from python.execution_simulator import (
+    get_execution_model_config,
+)
+
 from python.storage_paths import (
     data_path,
     ensure_data_subdir,
@@ -712,6 +716,38 @@ def get_active_proposal(
     return active[0]
 
 
+def validate_execution_model_snapshot(
+    test_state: dict[str, Any],
+) -> None:
+    active_statuses = {
+        "TESTING",
+        "DRAINING",
+        "EVALUATION_READY",
+    }
+
+    if test_state.get("status") not in active_statuses:
+        return
+
+    frozen_model = test_state.get("execution_model")
+
+    if not isinstance(frozen_model, dict):
+        raise RuntimeError(
+            "Active Challenger test is missing its "
+            "frozen execution model."
+        )
+
+    current_model = get_execution_model_config()
+
+    if frozen_model != current_model:
+        raise RuntimeError(
+            "Execution model changed during an active "
+            "Challenger test. The experiment is frozen "
+            f"to {frozen_model.get('version', 'unknown')}; "
+            f"current model is "
+            f"{current_model.get('version', 'unknown')}."
+        )
+
+
 def start_challenger_test(
     champion_version: str,
 ) -> dict[str, Any] | None:
@@ -745,13 +781,20 @@ def start_challenger_test(
     index = active_indexes[0]
     proposal = history[index]
 
-    # If already testing, return the existing state
-    # without resetting its progress.
+    # If already testing, validate and return the
+    # existing state without resetting its progress.
     if proposal.get("status") == "TESTING":
-        return _load_json(
+        existing_state = _load_json(
             CHALLENGER_TEST_STATE_PATH,
             None,
         )
+
+        if isinstance(existing_state, dict):
+            validate_execution_model_snapshot(
+                existing_state
+            )
+
+        return existing_state
 
     current_parameters = proposal.get(
         "current_parameters",
@@ -793,6 +836,7 @@ def start_challenger_test(
         "challenger_parameters": {
             "score_threshold": challenger_threshold,
         },
+        "execution_model": get_execution_model_config(),
         "minimum_observations": MIN_TEST_OBSERVATIONS,
         "observations": 0,
         "champion_passes": 0,

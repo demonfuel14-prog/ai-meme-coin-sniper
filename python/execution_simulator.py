@@ -258,6 +258,46 @@ def finalize_execution(
 
     return execution
 
+EXECUTION_MODEL_VERSION = "execution_v1"
+
+
+def get_execution_model_config() -> dict:
+    return {
+        "version": EXECUTION_MODEL_VERSION,
+        "default_network_fee_usd": (
+            DEFAULT_NETWORK_FEE_USD
+        ),
+        "default_slippage_pct": (
+            DEFAULT_SLIPPAGE_PCT
+        ),
+        "default_trading_fee_pct": (
+            DEFAULT_TRADING_FEE_PCT
+        ),
+        "default_volatility_pct": (
+            DEFAULT_VOLATILITY_PCT
+        ),
+        "min_latency_ms": MIN_LATENCY_MS,
+        "max_latency_ms": MAX_LATENCY_MS,
+        "max_latency_price_move_pct": (
+            MAX_LATENCY_PRICE_MOVE_PCT
+        ),
+        "min_liquidity_usd": MIN_LIQUIDITY_USD,
+        "max_order_liquidity_ratio": (
+            MAX_ORDER_LIQUIDITY_RATIO
+        ),
+        "max_slippage_pct": MAX_SLIPPAGE_PCT,
+        "partial_fill_rate": PARTIAL_FILL_RATE,
+        "min_partial_fill_pct": (
+            MIN_PARTIAL_FILL_PCT
+        ),
+        "max_partial_fill_pct": (
+            MAX_PARTIAL_FILL_PCT
+        ),
+        "transaction_failure_rate": (
+            TRANSACTION_FAILURE_RATE
+        ),
+    }
+
 def simulate_execution(
     side: str,
     market_price: float,
