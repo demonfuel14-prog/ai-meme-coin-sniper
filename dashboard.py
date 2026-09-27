@@ -5,6 +5,10 @@ import json
 import os
 from dotenv import load_dotenv
 
+from python.execution_simulator import (
+    summarize_execution_history,
+)
+
 from python.challenger_testing import (
     load_experiment_history,
     compare_final_test_performance,
@@ -63,6 +67,13 @@ def api_data():
         "scanner": scanner,
         "portfolio": portfolio,
     })
+
+
+@app.route("/api/execution-metrics")
+def execution_metrics():
+    return jsonify(
+        summarize_execution_history()
+    )
 
 
 @app.route("/api/champion-challenger")
@@ -587,6 +598,76 @@ DASHBOARD_HTML = """
     </div>
 </section>
 
+<section>
+    <h2>⚙️ Execution Quality — Realistic Simulation</h2>
+
+    <div class="grid">
+        <div class="card">
+            <div class="label">SUCCESS RATE</div>
+            <div class="value" id="executionSuccessRate">
+                0.00%
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="label">FILL RATE</div>
+            <div class="value" id="executionFillRate">
+                0.00%
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="label">AVG SLIPPAGE</div>
+            <div class="value" id="executionSlippage">
+                0.00%
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="label">AVG LATENCY</div>
+            <div class="value" id="executionLatency">
+                0 ms
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="label">TOTAL FEES</div>
+            <div class="value" id="executionFees">
+                $0.00
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="label">EXECUTIONS</div>
+            <div class="value" id="executionTotal">
+                0
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="label">FAILED EXECUTIONS</div>
+            <div class="value" id="executionFailed">
+                0
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="label">PARTIAL FILLS</div>
+            <div class="value" id="executionPartialFills">
+                0
+            </div>
+        </div>
+    </div>
+
+    <div class="muted">
+        Realistic simulated execution metrics including
+        slippage, fees, liquidity, latency, failures,
+        and partial fills. Historical logs may include
+        executions from before the current execution_v1
+        model was frozen.
+    </div>
+</section>
+
 <<section>
     <h2>⚔️ Champion vs. Challenger — Realistic Execution Simulation</h2>
 
@@ -770,6 +851,68 @@ DASHBOARD_HTML = """
 
 
 <script>
+
+async function updateExecutionMetrics() {
+    try {
+        const response = await fetch(
+            "/api/execution-metrics"
+        );
+
+        if (!response.ok) {
+            throw new Error(
+                `HTTP ${response.status}`
+            );
+        }
+
+        const data = await response.json();
+
+        document.getElementById(
+            "executionSuccessRate"
+        ).textContent =
+            Number(data.success_rate_pct || 0).toFixed(2) + "%";
+
+        document.getElementById(
+            "executionFillRate"
+        ).textContent =
+            Number(data.fill_rate_pct || 0).toFixed(2) + "%";
+
+        document.getElementById(
+            "executionSlippage"
+        ).textContent =
+            Number(data.average_slippage_pct || 0).toFixed(2) + "%";
+
+        document.getElementById(
+            "executionLatency"
+        ).textContent =
+            Number(data.average_latency_ms || 0).toFixed(0) + " ms";
+
+        document.getElementById(
+            "executionFees"
+        ).textContent =
+            "$" + Number(data.total_fees_usd || 0).toFixed(2);
+
+        document.getElementById(
+            "executionTotal"
+        ).textContent =
+            data.total_executions || 0;
+
+        document.getElementById(
+            "executionFailed"
+        ).textContent =
+            data.failed_executions || 0;
+
+        document.getElementById(
+            "executionPartialFills"
+        ).textContent =
+            data.partial_fills || 0;
+
+    } catch (error) {
+        console.error(
+            "Execution metrics update failed:",
+            error
+        );
+    }
+}
 
 async function updateDailyLimits() {
     try {
@@ -1444,12 +1587,24 @@ async function updateChampionChallenger() {
 
 updateEmergencyStopStatus();
 updateDailyLimits();
+updateExecutionMetrics();
+updateExecutionMetrics();
 updateValidationStatus();
 updateChampionChallenger();
 updateDashboard();
 
 setInterval(
     updateDashboard,
+    60000
+);
+
+setInterval(
+    updateExecutionMetrics,
+    60000
+);
+
+setInterval(
+    updateExecutionMetrics,
     60000
 );
 
