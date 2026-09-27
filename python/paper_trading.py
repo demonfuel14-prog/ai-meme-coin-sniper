@@ -640,6 +640,33 @@ class PaperTrader:
             ):
                 liquidity_usd = None
 
+            volume_24h_at_entry = _number(
+                token.get("volume_24h")
+            )
+
+            buys_at_entry = _number(
+                token.get("buys")
+            )
+
+            sells_at_entry = _number(
+                token.get("sells")
+            )
+
+            transactions_at_entry = _number(
+                token.get("transactions")
+            )
+
+            buy_sell_ratio_at_entry = None
+
+            if (
+                buys_at_entry is not None
+                and sells_at_entry is not None
+                and sells_at_entry > 0
+            ):
+                buy_sell_ratio_at_entry = (
+                    buys_at_entry / sells_at_entry
+                )
+
             buy_execution = simulate_execution(
                 side="buy",
                 market_price=entry_price,
@@ -742,6 +769,18 @@ class PaperTrader:
                     buy_execution.partial_fill,
                 "liquidity_at_entry":
                     liquidity_usd,
+                "volume_24h_at_entry":
+                    volume_24h_at_entry,
+                "buys_at_entry":
+                    buys_at_entry,
+                "sells_at_entry":
+                    sells_at_entry,
+                "transactions_at_entry":
+                    transactions_at_entry,
+                "buy_sell_ratio_at_entry":
+                    buy_sell_ratio_at_entry,
+                "momentum_at_entry": None,
+                "token_age_at_entry": None,
                 "partial_exit_count": 0,
                 "realized_pnl_usd": 0.0,
                 "opened_at": _now(),
