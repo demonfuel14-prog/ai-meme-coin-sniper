@@ -246,6 +246,146 @@ def log_simulated_execution(
             + "\n"
         )
 
+def summarize_execution_history() -> dict:
+    summary = {
+        "total_executions": 0,
+        "successful_executions": 0,
+        "failed_executions": 0,
+        "partial_fills": 0,
+        "requested_usd": 0.0,
+        "filled_usd": 0.0,
+        "fill_rate_pct": 0.0,
+        "success_rate_pct": 0.0,
+        "total_fees_usd": 0.0,
+        "average_slippage_pct": 0.0,
+        "average_latency_ms": 0.0,
+        "failure_reasons": {},
+    }
+
+    if not EXECUTION_LOG_PATH.exists():
+        return summary
+
+    successful_slippage = 0.0
+    successful_latency = 0.0
+
+    with EXECUTION_LOG_PATH.open(
+        "r",
+        encoding="utf-8",
+    ) as file:
+        for line in file:
+            line = line.strip()
+
+            if not line:
+                continue
+
+            try:
+                record = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+
+            if not isinstance(record, dict):
+                continue
+
+            summary["total_executions"] += 1
+
+            requested_usd = float(
+                record.get("requested_usd", 0.0)
+                or 0.0
+            )
+
+            filled_usd = float(
+                record.get("filled_usd", 0.0)
+                or 0.0
+            )
+
+            summary["requested_usd"] += (
+                requested_usd
+            )
+
+            summary["filled_usd"] += filled_usd
+
+            summary["total_fees_usd"] += float(
+                record.get("total_fees_usd", 0.0)
+                or 0.0
+            )
+
+            if record.get("partial_fill") is True:
+                summary["partial_fills"] += 1
+
+            if record.get("success") is True:
+                summary["successful_executions"] += 1
+
+                successful_slippage += float(
+                    record.get("slippage_pct", 0.0)
+                    or 0.0
+                )
+
+                successful_latency += float(
+                    record.get("latency_ms", 0.0)
+                    or 0.0
+                )
+
+            else:
+                summary["failed_executions"] += 1
+
+                reason = (
+                    record.get("failure_reason")
+                    or "unknown"
+                )
+
+                failure_reasons = summary[
+                    "failure_reasons"
+                ]
+
+                failure_reasons[reason] = (
+                    failure_reasons.get(reason, 0)
+                    + 1
+                )
+
+    total = summary["total_executions"]
+    successful = summary["successful_executions"]
+    requested = summary["requested_usd"]
+
+    if requested > 0:
+        summary["fill_rate_pct"] = (
+            summary["filled_usd"]
+            / requested
+            * 100.0
+        )
+
+    if total > 0:
+        summary["success_rate_pct"] = (
+            successful / total * 100.0
+        )
+
+    if successful > 0:
+        summary["average_slippage_pct"] = (
+            successful_slippage
+            / successful
+            * 100.0
+        )
+
+        summary["average_latency_ms"] = (
+            successful_latency
+            / successful
+        )
+
+    for key in (
+        "requested_usd",
+        "filled_usd",
+        "fill_rate_pct",
+        "success_rate_pct",
+        "total_fees_usd",
+        "average_slippage_pct",
+        "average_latency_ms",
+    ):
+        summary[key] = round(
+            summary[key],
+            6,
+        )
+
+    return summary
+
 def finalize_execution(
     execution: SimulatedExecution,
     log_execution: bool,
