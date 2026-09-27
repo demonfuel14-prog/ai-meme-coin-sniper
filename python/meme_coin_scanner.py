@@ -237,6 +237,7 @@ try:
         stop_loss_pct=settings.stop_loss,
         take_profit_pct=settings.take_profit,
         strategy_version=strategy_versions["champion"],
+        enforce_daily_limits=True,
     )
 
 except PaperTradingError as error:

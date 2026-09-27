@@ -85,6 +85,7 @@ class PaperTrader:
         stop_loss_pct: float = 10.0,
         take_profit_pct: float = 20.0,
         strategy_version: str = "unknown",
+        enforce_daily_limits: bool = False,
     ) -> None:
         if starting_balance <= 0:
             raise PaperTradingError("Starting balance must be greater than zero")
@@ -100,6 +101,7 @@ class PaperTrader:
         self.stop_loss_pct = stop_loss_pct
         self.take_profit_pct = take_profit_pct
         self.strategy_version = strategy_version
+        self.enforce_daily_limits = enforce_daily_limits
         self.max_open_positions = 10
         self.state = self._load_state(starting_balance)
 
@@ -537,6 +539,33 @@ class PaperTrader:
                 observations
             )
         )
+
+        if self.enforce_daily_limits:
+            closed_trades = self.state["closed_trades"]
+
+            daily_pnl = calculate_daily_realized_pnl(
+                closed_trades
+            )
+
+            daily_limit = check_daily_limit(
+                closed_trades
+            )
+
+            if daily_limit is not None:
+                notify_daily_limit_once(
+                    daily_limit,
+                    daily_pnl,
+                )
+
+                activity.append(
+                    "Daily simulation limit reached "
+                    f"({daily_limit}) at "
+                    f"${daily_pnl:+,.2f}. "
+                    "New entries blocked."
+                )
+
+                self._save_state()
+                return activity
 
         if not allow_new_entries:
             self._save_state()

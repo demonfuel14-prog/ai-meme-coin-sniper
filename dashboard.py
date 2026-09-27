@@ -4,6 +4,12 @@ from python.storage_paths import data_path
 import json
 import os
 from dotenv import load_dotenv
+
+from python.challenger_testing import (
+    load_experiment_history,
+    compare_final_test_performance,
+)
+
 from python.champion_challenger import (
     summarize_shadow_performance,
     get_validation_run_status,
@@ -61,7 +67,126 @@ def api_data():
 
 @app.route("/api/champion-challenger")
 def champion_challenger_data():
-    return jsonify(get_challenger_evaluation_report())
+    history = load_experiment_history()
+
+    if not history:
+        return jsonify({
+            "available": False,
+            "message": (
+                "No completed realistic "
+                "Champion/Challenger experiment found."
+            ),
+        })
+
+    latest = history[-1]
+
+    champion = latest.get(
+        "test_champion_summary",
+        {},
+    )
+    challenger = latest.get(
+        "challenger_summary",
+        {},
+    )
+    comparison = compare_final_test_performance(
+        champion,
+        challenger
+    )
+    sample = latest.get(
+        "observation_sample",
+        {},
+    )
+
+    champion_closed = champion.get(
+        "closed_trades",
+        [],
+    )
+    challenger_closed = challenger.get(
+        "closed_trades",
+        [],
+    )
+
+    champion_pnl = float(
+        champion.get("total_pnl", 0.0)
+    )
+    challenger_pnl = float(
+        challenger.get("total_pnl", 0.0)
+    )
+
+    return jsonify({
+        "available": True,
+        "test_id": latest.get("test_id"),
+        "status": latest.get("status"),
+        "decision": latest.get("decision"),
+        "promotion_status": latest.get(
+            "promotion_status"
+        ),
+        "automatic_promotion_allowed": (
+            latest.get(
+                "automatic_promotion_allowed",
+                False,
+            )
+        ),
+        "champion_version": latest.get(
+            "champion_version"
+        ),
+        "challenger_version": latest.get(
+            "challenger_version"
+        ),
+        "champion": {
+            "closed_trades": len(
+                champion_closed
+            ),
+            "total_pnl_usd": champion_pnl,
+            "win_rate": float(
+                champion.get("win_rate", 0.0)
+            ),
+            "profit_factor": champion.get(
+                "profit_factor"
+            ),
+        },
+        "challenger": {
+            "closed_trades": len(
+                challenger_closed
+            ),
+            "total_pnl_usd": challenger_pnl,
+            "win_rate": float(
+                challenger.get("win_rate", 0.0)
+            ),
+            "profit_factor": challenger.get(
+                "profit_factor"
+            ),
+        },
+        "pnl_delta_usd": (
+            challenger_pnl - champion_pnl
+        ),
+        "observations": sample.get(
+            "observations",
+            0,
+        ),
+        "minimum_observations": sample.get(
+            "minimum_observations",
+            0,
+        ),
+        "comparison_improvements": (
+            comparison.get(
+                "improvements",
+                0,
+            )
+        ),
+        "required_improvements": (
+            comparison.get(
+                "required_improvements",
+                2,
+            )
+        ),
+        "challenger_passed_rule": (
+            comparison.get(
+                "challenger_beats_champion",
+                False,
+            )
+        ),
+    })
 
 @app.route("/api/validation-status")
 def validation_status():
@@ -462,51 +587,97 @@ DASHBOARD_HTML = """
     </div>
 </section>
 
-<section>
-    <h2>⚔️ Champion vs. Challenger — Shadow Simulation</h2>
+<<section>
+    <h2>⚔️ Champion vs. Challenger — Realistic Execution Simulation</h2>
 
     <div class="grid">
         <div class="card">
-            <div class="label">CHAMPION — STRATEGY 14</div>
-            <div class="value">Shadow Performance</div>
+            <div class="label" id="championVersion">
+                TEST CHAMPION
+            </div>
 
-            <div>Closed Trades: <span id="championTrades">0</span></div>
-            <div>Win Rate: <span id="championWinRate">0.00%</span></div>
-            <div>Simulated P/L: <span id="championPnl">$0.00</span></div>
-            <div>Profit Factor: <span id="championPf">N/A</span></div>
+            <div class="value">
+                Realistic Simulation
+            </div>
+
+            <div>
+                Closed Trades:
+                <span id="championTrades">0</span>
+            </div>
+
+            <div>
+                Win Rate:
+                <span id="championWinRate">0.00%</span>
+            </div>
+
+            <div>
+                Realistic P/L:
+                <span id="championPnl">$0.00</span>
+            </div>
+
+            <div>
+                Profit Factor:
+                <span id="championPf">N/A</span>
+            </div>
         </div>
 
         <div class="card">
-            <div class="label">CHALLENGER — CHALLENGER 1</div>
-            <div class="value">Shadow Performance</div>
+            <div class="label" id="challengerVersion">
+                CHALLENGER
+            </div>
 
-            <div>Closed Trades: <span id="challengerTrades">0</span></div>
-            <div>Win Rate: <span id="challengerWinRate">0.00%</span></div>
-            <div>Simulated P/L: <span id="challengerPnl">$0.00</span></div>
-            <div>Profit Factor: <span id="challengerPf">N/A</span></div>
+            <div class="value">
+                Realistic Simulation
+            </div>
+
+            <div>
+                Closed Trades:
+                <span id="challengerTrades">0</span>
+            </div>
+
+            <div>
+                Win Rate:
+                <span id="challengerWinRate">0.00%</span>
+            </div>
+
+            <div>
+                Realistic P/L:
+                <span id="challengerPnl">$0.00</span>
+            </div>
+
+            <div>
+                Profit Factor:
+                <span id="challengerPf">N/A</span>
+            </div>
         </div>
     </div>
 
     <div style="margin-top: 14px;">
-        <strong>Evaluation Status</strong><br>
-        Validation:
-        <span id="ccValidationReady">Checking...</span><br>
+        <strong>Latest Completed Experiment</strong><br>
 
-        Shadow Sample:
-        <span id="ccShadowReady">Checking...</span><br>
+        Test ID:
+        <span id="ccTestId">Checking...</span><br>
 
-        Final Evaluation:
-        <span id="ccFinalReady">Checking...</span><br>
+        Observations:
+        <span id="ccObservations">Checking...</span><br>
 
-        Challenger Result:
-        <span id="ccChallengerResult">Checking...</span><br>
+        P/L Difference:
+        <span id="ccPnlDelta">Checking...</span><br>
+
+        Comparison:
+        <span id="ccComparison">Checking...</span><br>
+
+        Decision:
+        <span id="ccDecision">Checking...</span><br>
 
         Auto Promotion:
         <span id="ccAutoPromotion">Checking...</span>
     </div>
 
     <div class="muted">
-        Simulation only — shadow results do not place real trades.
+        Simulation only — results use the realistic execution model,
+        including modeled fees, slippage, liquidity, latency, and
+        partial fills. No real trades are placed.
     </div>
 </section>
 
@@ -1109,57 +1280,165 @@ async function updateValidationStatus() {
 
 async function updateChampionChallenger() {
     try {
-        const response = await fetch("/api/champion-challenger");
+        const response = await fetch(
+            "/api/champion-challenger"
+        );
+
         const data = await response.json();
 
-        const shadow = data.shadow || {};
-        const champion = shadow.champion || {};
-        const challenger = shadow.challenger || {};
-        const validationReady = data.validation_ready === true;
-        const shadowReady = data.shadow_ready === true;
-        const finalReady = data.ready_for_final_evaluation === true;
-        const challengerBeatChampion =
-            shadow.challenger_beats_champion === true;
-        const autoPromotion = data.auto_promotion_enabled === true;
+        if (!data.available) {
+            document.getElementById(
+                "ccTestId"
+            ).textContent = "NO COMPLETED EXPERIMENT";
 
-        document.getElementById("championTrades").textContent =
+            document.getElementById(
+                "ccObservations"
+            ).textContent = "0";
+
+            document.getElementById(
+                "ccPnlDelta"
+            ).textContent = "$0.00";
+
+            document.getElementById(
+                "ccComparison"
+            ).textContent = "WAITING FOR DATA";
+
+            document.getElementById(
+                "ccDecision"
+            ).textContent = "WAITING FOR DATA";
+
+            document.getElementById(
+                "ccAutoPromotion"
+            ).textContent = "DISABLED";
+
+            return;
+        }
+
+        const champion = data.champion || {};
+        const challenger = data.challenger || {};
+
+        const formatSignedUsd = (value) => {
+            const amount = Number(value ?? 0);
+
+            if (amount > 0) {
+                return "+$" + amount.toFixed(2);
+            }
+
+            if (amount < 0) {
+                return "-$" + Math.abs(amount).toFixed(2);
+            }
+
+            return "$0.00";
+        };
+
+        document.getElementById(
+            "championVersion"
+        ).textContent =
+            "TEST CHAMPION — " +
+            (data.champion_version ?? "UNKNOWN");
+
+        document.getElementById(
+            "challengerVersion"
+        ).textContent =
+            "CHALLENGER — " +
+            (data.challenger_version ?? "UNKNOWN");
+
+        document.getElementById(
+            "championTrades"
+        ).textContent =
             champion.closed_trades ?? 0;
-        document.getElementById("championWinRate").textContent =
-            ((champion.win_rate ?? 0) * 100).toFixed(2) + "%";
-        document.getElementById("championPnl").textContent =
-            "$" + Number(champion.total_pnl_usd ?? 0).toFixed(2);
-        document.getElementById("championPf").textContent =
+
+        document.getElementById(
+            "championWinRate"
+        ).textContent =
+            (
+                Number(
+                    champion.win_rate ?? 0
+                ) * 100
+            ).toFixed(2) + "%";
+
+        document.getElementById(
+            "championPnl"
+        ).textContent =
+            formatSignedUsd(
+                champion.total_pnl_usd
+            );
+
+        document.getElementById(
+            "championPf"
+        ).textContent =
             champion.profit_factor ?? "N/A";
 
-        document.getElementById("challengerTrades").textContent =
+        document.getElementById(
+            "challengerTrades"
+        ).textContent =
             challenger.closed_trades ?? 0;
-        document.getElementById("challengerWinRate").textContent =
-            ((challenger.win_rate ?? 0) * 100).toFixed(2) + "%";
-        document.getElementById("challengerPnl").textContent =
-            "$" + Number(challenger.total_pnl_usd ?? 0).toFixed(2);
-        document.getElementById("challengerPf").textContent =
+
+        document.getElementById(
+            "challengerWinRate"
+        ).textContent =
+            (
+                Number(
+                    challenger.win_rate ?? 0
+                ) * 100
+            ).toFixed(2) + "%";
+
+        document.getElementById(
+            "challengerPnl"
+        ).textContent =
+            formatSignedUsd(
+                challenger.total_pnl_usd
+            );
+
+        document.getElementById(
+            "challengerPf"
+        ).textContent =
             challenger.profit_factor ?? "N/A";
-    document.getElementById("ccValidationReady").textContent =
-    validationReady ? "READY" : "NOT READY";
 
-        document.getElementById("ccShadowReady").textContent =
-            shadowReady ? "READY" : "NOT READY";
+        document.getElementById(
+            "ccTestId"
+        ).textContent =
+            data.test_id ?? "UNKNOWN";
 
-        document.getElementById("ccFinalReady").textContent =
-            finalReady ? "READY" : "NOT READY";
+        document.getElementById(
+            "ccObservations"
+        ).textContent =
+            (data.observations ?? 0) +
+            " / " +
+            (data.minimum_observations ?? 0);
 
-        document.getElementById("ccChallengerResult").textContent =
-            finalReady
-                ? (challengerBeatChampion
-                    ? "PASSED CURRENT COMPARISON RULE"
-                    : "DID NOT PASS CURRENT COMPARISON RULE")
-                : "WAITING FOR DATA";
+        document.getElementById(
+            "ccPnlDelta"
+        ).textContent =
+            formatSignedUsd(
+                data.pnl_delta_usd
+            );
 
-        document.getElementById("ccAutoPromotion").textContent =
-            autoPromotion ? "ENABLED" : "DISABLED";
-    
+        document.getElementById(
+            "ccComparison"
+        ).textContent =
+            (data.comparison_improvements ?? 0) +
+            " / " +
+            (data.required_improvements ?? 2) +
+            " METRICS IMPROVED";
+
+        document.getElementById(
+            "ccDecision"
+        ).textContent =
+            data.decision ?? "UNKNOWN";
+
+        document.getElementById(
+            "ccAutoPromotion"
+        ).textContent =
+            data.automatic_promotion_allowed
+                ? "ENABLED"
+                : "DISABLED";
+
     } catch (error) {
-        console.error("Champion/Challenger update failed:", error);
+        console.error(
+            "Champion/Challenger update failed:",
+            error
+        );
     }
 }
 

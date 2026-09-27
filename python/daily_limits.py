@@ -16,8 +16,8 @@ STATE_FILE = data_path(
     "daily_limit_state.json"
 )
 
-DAILY_TP_USD = float(os.getenv("DAILY_TP_USD", "50"))
-DAILY_SL_USD = float(os.getenv("DAILY_SL_USD", "-2"))
+DAILY_TP_USD = float(os.getenv("DAILY_TP_USD", "1000"))
+DAILY_SL_USD = float(os.getenv("DAILY_SL_USD", "-200"))
 
 def get_daily_limits():
     return {
@@ -36,10 +36,26 @@ def calculate_daily_realized_pnl(closed_trades):
             continue
 
         try:
-            closed_time = datetime.fromisoformat(closed_at)
+            closed_time = datetime.fromisoformat(
+                closed_at
+            )
+
+            if closed_time.tzinfo is None:
+                closed_time = closed_time.replace(
+                    tzinfo=TRADING_TIMEZONE
+                )
+            else:
+                closed_time = closed_time.astimezone(
+                    TRADING_TIMEZONE
+                )
 
             if closed_time.date() == today:
-                total_pnl += float(trade.get("realized_pnl_usd", 0))
+                total_pnl += float(
+                    trade.get(
+                        "realized_pnl_usd",
+                        0,
+                    )
+                )
 
         except (ValueError, TypeError):
             continue
@@ -59,7 +75,7 @@ def check_daily_limit(closed_trades):
 
 def send_daily_limit_alert(limit_type, daily_pnl):
     if limit_type == "take_profit":
-        send_discord_alert(
+        return send_discord_alert(
             "🎯 **DAILY TAKE PROFIT REACHED**\n"
             f"Today's simulated realized P/L: ${daily_pnl:.2f}\n"
             f"Daily TP: ${DAILY_TP_USD:.2f}\n"
@@ -67,14 +83,16 @@ def send_daily_limit_alert(limit_type, daily_pnl):
             "Existing positions will continue exit management."
         )
 
-    elif limit_type == "stop_loss":
-        send_discord_alert(
+    if limit_type == "stop_loss":
+        return send_discord_alert(
             "🛑 **DAILY STOP LOSS REACHED**\n"
             f"Today's simulated realized P/L: ${daily_pnl:.2f}\n"
             f"Daily SL: ${DAILY_SL_USD:.2f}\n"
             "🔴 New simulated entries are now BLOCKED.\n"
             "Existing positions will continue exit management."
         )
+
+    return False
 
 def load_daily_limit_state():
     try:
@@ -94,20 +112,38 @@ def save_daily_limit_state(state):
         print(f"Daily limit state save failed: {error}")
 
 def notify_daily_limit_once(limit_type, daily_pnl):
-    today = datetime.now().date().isoformat()
+    today = datetime.now(
+        TRADING_TIMEZONE
+    ).date().isoformat()
+
+    if limit_type == "take_profit":
+        limit_value = DAILY_TP_USD
+    elif limit_type == "stop_loss":
+        limit_value = DAILY_SL_USD
+    else:
+        return False
+
     state = load_daily_limit_state()
 
     if (
         state.get("date") == today
         and state.get("limit_type") == limit_type
+        and state.get("limit_value") == limit_value
     ):
         return False
 
-    send_daily_limit_alert(limit_type, daily_pnl)
+    notification_sent = send_daily_limit_alert(
+        limit_type,
+        daily_pnl,
+    )
+
+    if not notification_sent:
+        return False
 
     save_daily_limit_state({
         "date": today,
         "limit_type": limit_type,
+        "limit_value": limit_value,
     })
 
     return True
