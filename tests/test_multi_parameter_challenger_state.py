@@ -405,3 +405,114 @@ def test_experiment_snapshots_do_not_alias_source_parameters():
         "stop_loss_pct": 7.5,
         "take_profit_pct": 20.0,
     }
+
+
+def test_challenger_test_freezes_execution_model(
+    tmp_path,
+    monkeypatch,
+):
+    _, state_path = _prepare(
+        tmp_path,
+        monkeypatch,
+        _proposal(
+            {
+                "score_threshold": 70,
+            }
+        ),
+    )
+
+    expected_model = (
+        challenger_testing
+        .get_execution_model_config()
+    )
+
+    state = (
+        challenger_testing
+        .start_challenger_test(
+            "strategy_14"
+        )
+    )
+
+    assert state is not None
+    assert state["execution_model"] == (
+        expected_model
+    )
+
+    persisted_state = json.loads(
+        state_path.read_text(
+            encoding="utf-8"
+        )
+    )
+
+    assert persisted_state[
+        "execution_model"
+    ] == expected_model
+
+
+@pytest.mark.parametrize(
+    ("field", "replacement"),
+    [
+        (
+            "default_network_fee_usd",
+            0.02,
+        ),
+        (
+            "default_slippage_pct",
+            0.01,
+        ),
+        (
+            "default_trading_fee_pct",
+            0.01,
+        ),
+    ],
+)
+def test_active_challenger_rejects_execution_model_change(
+    monkeypatch,
+    field,
+    replacement,
+):
+    frozen_model = (
+        challenger_testing
+        .get_execution_model_config()
+    )
+
+    state = {
+        "status": "TESTING",
+        "execution_model": dict(
+            frozen_model
+        ),
+    }
+
+    changed_model = dict(
+        frozen_model
+    )
+
+    changed_model[field] = replacement
+
+    monkeypatch.setattr(
+        challenger_testing,
+        "get_execution_model_config",
+        lambda: dict(changed_model),
+    )
+
+    with pytest.raises(
+        RuntimeError,
+        match="Execution model changed",
+    ):
+        challenger_testing.validate_execution_model_snapshot(
+            state
+        )
+
+
+def test_active_challenger_requires_execution_model():
+    state = {
+        "status": "TESTING",
+    }
+
+    with pytest.raises(
+        RuntimeError,
+        match="missing its frozen execution model",
+    ):
+        challenger_testing.validate_execution_model_snapshot(
+            state
+        )

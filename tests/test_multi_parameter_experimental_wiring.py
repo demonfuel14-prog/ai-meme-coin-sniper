@@ -215,6 +215,21 @@ def test_experimental_position_size_remains_frozen():
         )
 
 
+def test_experimental_traders_share_starting_balance():
+    for target_name in (
+        "test_champion_trader",
+        "challenger_trader",
+    ):
+        call = _assigned_call(
+            target_name
+        )
+
+        assert _keyword_expression(
+            call,
+            "starting_balance",
+        ) == "STARTING_BALANCE"
+
+
 def test_experimental_process_scan_keeps_separate_thresholds():
     champion_calls = _method_calls(
         "test_champion_trader",
