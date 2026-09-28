@@ -6,6 +6,12 @@ from typing import Any
 from python.storage_paths import data_path
 from datetime import datetime, timezone
 from python.strategy_proposals import propose_strategy
+from python.proposal_evidence import (
+    build_proposal_selection_dataset,
+)
+from python.learning_safeguards import (
+    LearningDataSafeguardError,
+)
 from python.challenger_testing import (
     load_challenger_test_state,
     get_challenger_paper_history_path,
@@ -861,6 +867,17 @@ if paper_trader is not None:
             paper_trader.summary()
         )
 
+        try:
+            proposal_selection_dataset = (
+                build_proposal_selection_dataset(
+                    paper_summary[
+                        "closed_trades"
+                    ]
+                )
+            )
+        except LearningDataSafeguardError:
+            proposal_selection_dataset = None
+
         test_champion_activity = []
         test_champion_summary = None
         challenger_final_result = None
@@ -1171,6 +1188,9 @@ if paper_trader is not None:
                     ),
                 },
                 paper_summary=paper_summary,
+                selection_dataset=(
+                    proposal_selection_dataset
+                ),
             )
         )
 

@@ -1,8 +1,41 @@
-﻿import json
+import json
 
 import pytest
 
 from python import strategy_proposals
+
+
+# STEP 13 ? proposal evidence boundary fixture
+@pytest.fixture(autouse=True)
+def _ready_proposal_evidence(monkeypatch):
+    """Keep legacy proposal tests focused on proposal behavior."""
+
+    def fake_assess(
+        selection_dataset,
+        champion_version,
+    ):
+        return {
+            "version": "proposal_evidence_test",
+            "ready": True,
+            "champion_version": champion_version,
+            "development_rows": 25,
+            "champion_rows": 25,
+            "usable_outcome_rows": 25,
+            "wins": 10,
+            "losses": 10,
+            "breakevens": 5,
+            "invalid_outcome_rows": 0,
+            "selection_dataset_fingerprint": (
+                "test-selection-fingerprint"
+            ),
+            "blocking_reasons": [],
+        }
+
+    monkeypatch.setattr(
+        strategy_proposals,
+        "assess_proposal_evidence",
+        fake_assess,
+    )
 from python.strategy_candidate_generator import (
     generate_strategy_candidates,
 )
@@ -101,6 +134,7 @@ def test_explicit_stop_loss_candidate_can_be_proposed(
         champion_version="strategy_14",
         current_parameters=CURRENT_PARAMETERS,
         paper_summary=WEAK_SUMMARY,
+        selection_dataset=WEAK_SUMMARY,
         candidate=candidate,
     )
 
@@ -147,6 +181,7 @@ def test_explicit_take_profit_candidate_can_be_proposed(
         champion_version="strategy_14",
         current_parameters=CURRENT_PARAMETERS,
         paper_summary=WEAK_SUMMARY,
+        selection_dataset=WEAK_SUMMARY,
         candidate=candidate,
     )
 
@@ -170,6 +205,7 @@ def test_automatic_weak_performance_uses_one_stricter_score_step(
         champion_version="strategy_14",
         current_parameters=CURRENT_PARAMETERS,
         paper_summary=WEAK_SUMMARY,
+        selection_dataset=WEAK_SUMMARY,
     )
 
     assert proposal is not None
@@ -196,6 +232,7 @@ def test_automatic_path_does_not_guess_exit_change(
         champion_version="strategy_14",
         current_parameters=CURRENT_PARAMETERS,
         paper_summary=WEAK_SUMMARY,
+        selection_dataset=WEAK_SUMMARY,
     )
 
     assert proposal is not None
@@ -220,6 +257,7 @@ def test_healthy_performance_creates_no_automatic_proposal(
         champion_version="strategy_14",
         current_parameters=CURRENT_PARAMETERS,
         paper_summary=HEALTHY_SUMMARY,
+        selection_dataset=HEALTHY_SUMMARY,
     )
 
     assert proposal is None
@@ -244,6 +282,7 @@ def test_not_ready_creates_no_proposal(
         champion_version="strategy_14",
         current_parameters=CURRENT_PARAMETERS,
         paper_summary=NOT_READY_SUMMARY,
+        selection_dataset=NOT_READY_SUMMARY,
         candidate=candidate,
     )
 
@@ -283,6 +322,7 @@ def test_invalid_explicit_candidate_is_rejected_before_write(
             champion_version="strategy_14",
             current_parameters=CURRENT_PARAMETERS,
             paper_summary=WEAK_SUMMARY,
+        selection_dataset=WEAK_SUMMARY,
             candidate=candidate,
         )
 
@@ -302,6 +342,7 @@ def test_existing_active_proposal_blocks_another(
         champion_version="strategy_14",
         current_parameters=CURRENT_PARAMETERS,
         paper_summary=WEAK_SUMMARY,
+        selection_dataset=WEAK_SUMMARY,
     )
 
     assert first is not None
@@ -315,6 +356,7 @@ def test_existing_active_proposal_blocks_another(
         champion_version="strategy_14",
         current_parameters=CURRENT_PARAMETERS,
         paper_summary=WEAK_SUMMARY,
+        selection_dataset=WEAK_SUMMARY,
         candidate=candidate,
     )
 
@@ -339,7 +381,46 @@ def test_upper_score_boundary_creates_no_automatic_proposal(
         champion_version="strategy_14",
         current_parameters=current,
         paper_summary=WEAK_SUMMARY,
+        selection_dataset=WEAK_SUMMARY,
     )
 
     assert proposal is None
     assert not history_path.exists()
+
+
+# STEP 13O ? legacy development performance isolation
+@pytest.fixture(autouse=True)
+def _legacy_proposal_provenance(
+    monkeypatch,
+):
+    """Keep legacy tests focused on proposal behavior."""
+
+    monkeypatch.setattr(
+        strategy_proposals,
+        "proposal_selection_provenance_is_valid",
+        lambda selection_dataset: True,
+    )
+
+
+@pytest.fixture(autouse=True)
+def _legacy_development_performance(
+    monkeypatch,
+):
+    """Keep legacy tests focused on proposal behavior."""
+
+    def fake_analyze_selection_performance(
+        selection_dataset,
+        champion_version,
+    ):
+        return (
+            strategy_proposals
+            .analyze_performance(
+                selection_dataset
+            )
+        )
+
+    monkeypatch.setattr(
+        strategy_proposals,
+        "_analyze_selection_performance",
+        fake_analyze_selection_performance,
+    )

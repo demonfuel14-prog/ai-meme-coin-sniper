@@ -1,10 +1,15 @@
 from __future__ import annotations
 
 import json
+import math
 from datetime import datetime, timezone
 from typing import Any
 
 from python.storage_paths import data_path
+from python.proposal_evidence import (
+    assess_proposal_evidence,
+    proposal_selection_provenance_is_valid,
+)
 from python.strategy_candidate_generator import (
     generate_strategy_candidates,
 )
@@ -316,11 +321,144 @@ def save_proposal(
     return True
 
 
+
+def _analyze_selection_performance(
+    selection_dataset: dict[str, Any],
+    champion_version: str,
+) -> dict[str, Any]:
+    """Calculate proposal-selection performance from development only.
+
+    The caller must first pass the dataset through
+    assess_proposal_evidence(). This function deliberately ignores
+    paper_summary and therefore cannot inspect holdout outcomes.
+    """
+
+    usable_pnls: list[float] = []
+
+    for row in selection_dataset.get(
+        "rows",
+        [],
+    ):
+        if (
+            row.get("strategy_version")
+            != champion_version
+        ):
+            continue
+
+        labels = row.get("labels")
+
+        if not isinstance(labels, dict):
+            continue
+
+        outcome = labels.get("outcome")
+        pnl_value = labels.get(
+            "realized_pnl_usd"
+        )
+
+        if (
+            isinstance(pnl_value, bool)
+            or not isinstance(
+                pnl_value,
+                (int, float),
+            )
+        ):
+            continue
+
+        pnl = float(pnl_value)
+
+        if not math.isfinite(pnl):
+            continue
+
+        valid_outcome = (
+            (
+                outcome == "win"
+                and pnl > 0.0
+            )
+            or (
+                outcome == "loss"
+                and pnl < 0.0
+            )
+            or (
+                outcome == "breakeven"
+                and pnl == 0.0
+            )
+        )
+
+        if not valid_outcome:
+            continue
+
+        usable_pnls.append(pnl)
+
+    winning_pnls = [
+        pnl
+        for pnl in usable_pnls
+        if pnl > 0.0
+    ]
+
+    losing_pnls = [
+        pnl
+        for pnl in usable_pnls
+        if pnl < 0.0
+    ]
+
+    closed_trades = len(usable_pnls)
+
+    win_rate = (
+        len(winning_pnls)
+        / closed_trades
+        * 100.0
+        if closed_trades
+        else 0.0
+    )
+
+    gross_profit = sum(winning_pnls)
+    gross_loss = abs(sum(losing_pnls))
+
+    profit_factor = (
+        gross_profit / gross_loss
+        if gross_loss > 0.0
+        else 0.0
+    )
+
+    total_pnl = sum(usable_pnls)
+
+    average_win = (
+        gross_profit
+        / len(winning_pnls)
+        if winning_pnls
+        else 0.0
+    )
+
+    average_loss = (
+        gross_loss
+        / len(losing_pnls)
+        if losing_pnls
+        else 0.0
+    )
+
+    return {
+        "ready": (
+            closed_trades
+            >= MIN_CLOSED_TRADES
+        ),
+        "closed_trades": closed_trades,
+        "win_rate": win_rate,
+        "profit_factor": profit_factor,
+        "total_pnl": total_pnl,
+        "average_win": average_win,
+        "average_loss": average_loss,
+        "source": (
+            "verified_champion_development"
+        ),
+    }
+
+
 def propose_strategy(
     champion_version: str,
     current_parameters: dict[str, Any],
     paper_summary: dict[str, Any],
     candidate: dict[str, Any] | None = None,
+    selection_dataset: dict[str, Any] | None = None,
 ) -> dict[str, Any] | None:
     """Create and persist one safe Challenger proposal.
 
@@ -338,8 +476,29 @@ def propose_strategy(
     ):
         return None
 
-    performance = analyze_performance(
-        paper_summary
+    if selection_dataset is None:
+        return None
+
+    if not proposal_selection_provenance_is_valid(
+        selection_dataset
+    ):
+        return None
+
+    proposal_evidence = (
+        assess_proposal_evidence(
+            selection_dataset,
+            champion_version=champion_version,
+        )
+    )
+
+    if not proposal_evidence["ready"]:
+        return None
+
+    performance = (
+        _analyze_selection_performance(
+            selection_dataset,
+            champion_version,
+        )
     )
 
     if not performance["ready"]:
@@ -391,6 +550,10 @@ def propose_strategy(
 
     if proposal is None:
         return None
+
+    proposal["proposal_evidence"] = (
+        proposal_evidence
+    )
 
     saved = save_proposal(
         proposal
