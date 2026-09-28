@@ -5,6 +5,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from python.experiment_metrics import (
+    calculate_experiment_metrics,
+)
+
 from python.experiment_contract import (
     ACTIVE_TEST_STATUSES,
     AUTOMATIC_PROMOTION_ALLOWED,
@@ -923,6 +927,18 @@ def compare_final_test_performance(
     test_champion_summary: dict[str, Any],
     challenger_summary: dict[str, Any],
 ) -> dict[str, Any]:
+    champion_performance_metrics = (
+        calculate_experiment_metrics(
+            test_champion_summary
+        )
+    )
+
+    challenger_performance_metrics = (
+        calculate_experiment_metrics(
+            challenger_summary
+        )
+    )
+
     champion_pnl = _safe_float(
         test_champion_summary.get(
             "total_pnl",
@@ -1047,6 +1063,14 @@ def compare_final_test_performance(
             challenger_beats_champion
         ),
         "reasons": reasons,
+        "performance_metrics": {
+            "champion": (
+                champion_performance_metrics
+            ),
+            "challenger": (
+                challenger_performance_metrics
+            ),
+        },
         "metrics": {
             "champion": {
                 "total_pnl_usd": champion_pnl,
