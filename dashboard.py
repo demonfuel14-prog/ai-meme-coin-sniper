@@ -24,6 +24,11 @@ load_dotenv()
 
 CONTROL_PASSWORD = os.getenv("CONTROL_PASSWORD")
 
+from python.learning_history import (
+    LearningHistoryPersistenceError,
+    load_learning_history,
+)
+
 from python.emergency_stop import (
     activate_emergency_stop,
     deactivate_emergency_stop,
@@ -198,6 +203,132 @@ def champion_challenger_data():
             )
         ),
     })
+
+@app.route("/api/learning-engine")
+def learning_engine_data():
+    """Return a read-only summary of persisted learning history."""
+
+    try:
+        history = load_learning_history()
+    except LearningHistoryPersistenceError:
+        return jsonify({
+            "available": False,
+            "evaluation_count": 0,
+            "message": (
+                "Learning Engine history "
+                "is unavailable."
+            ),
+        }), 503
+
+    if not history:
+        return jsonify({
+            "available": False,
+            "evaluation_count": 0,
+            "message": (
+                "No Learning Engine evaluation "
+                "history found."
+            ),
+        })
+
+    latest = history[-1]
+
+    proposal_evidence = latest.get(
+        "proposal_evidence",
+        {},
+    )
+
+    evidence = {
+        "version": proposal_evidence.get(
+            "version"
+        ),
+        "ready": proposal_evidence.get(
+            "ready",
+            False,
+        ),
+        "development_rows": proposal_evidence.get(
+            "development_rows",
+            0,
+        ),
+        "champion_rows": proposal_evidence.get(
+            "champion_rows",
+            0,
+        ),
+        "usable_outcome_rows": proposal_evidence.get(
+            "usable_outcome_rows",
+            0,
+        ),
+        "wins": proposal_evidence.get(
+            "wins",
+            0,
+        ),
+        "losses": proposal_evidence.get(
+            "losses",
+            0,
+        ),
+        "breakevens": proposal_evidence.get(
+            "breakevens",
+            0,
+        ),
+        "invalid_outcome_rows": proposal_evidence.get(
+            "invalid_outcome_rows",
+            0,
+        ),
+        "minimum_champion_development_rows": (
+            proposal_evidence.get(
+                "minimum_champion_development_rows",
+                0,
+            )
+        ),
+        "minimum_usable_outcome_rows": (
+            proposal_evidence.get(
+                "minimum_usable_outcome_rows",
+                0,
+            )
+        ),
+        "minimum_win_rows": proposal_evidence.get(
+            "minimum_win_rows",
+            0,
+        ),
+        "minimum_loss_rows": proposal_evidence.get(
+            "minimum_loss_rows",
+            0,
+        ),
+        "blocking_reasons": proposal_evidence.get(
+            "blocking_reasons",
+            [],
+        ),
+    }
+
+    return jsonify({
+        "available": True,
+        "evaluation_count": len(history),
+        "history_id": latest.get(
+            "history_id"
+        ),
+        "recorded_at": latest.get(
+            "recorded_at"
+        ),
+        "champion_version": latest.get(
+            "champion_version"
+        ),
+        "current_parameters": latest.get(
+            "current_parameters",
+            {},
+        ),
+        "selection_dataset_fingerprint": (
+            latest.get(
+                "selection_dataset_fingerprint"
+            )
+        ),
+        "result": latest.get(
+            "result"
+        ),
+        "proposal_id": latest.get(
+            "proposal_id"
+        ),
+        "evidence": evidence,
+    })
+
 
 @app.route("/api/validation-status")
 def validation_status():
@@ -665,6 +796,142 @@ DASHBOARD_HTML = """
         and partial fills. Historical logs may include
         executions from before the current execution_v1
         model was frozen.
+    </div>
+</section>
+
+<section>
+    <h2>?? Learning Engine</h2>
+
+    <div class="muted">
+        Read-only summary of the latest persisted
+        Phase 3 Learning Engine evaluation.
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <div class="label">Evaluations</div>
+            <div
+                class="value"
+                id="learningEvaluationCount"
+            >0</div>
+        </div>
+
+        <div class="card">
+            <div class="label">Latest Result</div>
+            <div
+                class="value"
+                id="learningResult"
+            >WAITING FOR DATA</div>
+        </div>
+
+        <div class="card">
+            <div class="label">Champion</div>
+            <div
+                class="value"
+                id="learningChampionVersion"
+            >UNKNOWN</div>
+        </div>
+
+        <div class="card">
+            <div class="label">Recorded At</div>
+            <div
+                class="value"
+                id="learningRecordedAt"
+            >N/A</div>
+        </div>
+
+        <div class="card">
+            <div class="label">Proposal</div>
+            <div
+                class="value"
+                id="learningProposalId"
+            >NONE</div>
+        </div>
+
+        <div class="card">
+            <div class="label">Evidence Ready</div>
+            <div
+                class="value"
+                id="learningEvidenceReady"
+            >NO</div>
+        </div>
+
+        <div class="card">
+            <div class="label">Development Rows</div>
+            <div
+                class="value"
+                id="learningDevelopmentRows"
+            >0</div>
+        </div>
+
+        <div class="card">
+            <div class="label">Usable Outcomes</div>
+            <div
+                class="value"
+                id="learningUsableOutcomes"
+            >0</div>
+        </div>
+
+        <div class="card">
+            <div class="label">Wins</div>
+            <div
+                class="value"
+                id="learningWins"
+            >0</div>
+        </div>
+
+        <div class="card">
+            <div class="label">Losses</div>
+            <div
+                class="value"
+                id="learningLosses"
+            >0</div>
+        </div>
+
+        <div class="card">
+            <div class="label">Breakevens</div>
+            <div
+                class="value"
+                id="learningBreakevens"
+            >0</div>
+        </div>
+
+        <div class="card">
+            <div class="label">Score Threshold</div>
+            <div
+                class="value"
+                id="learningScoreThreshold"
+            >N/A</div>
+        </div>
+
+        <div class="card">
+            <div class="label">Stop Loss</div>
+            <div
+                class="value"
+                id="learningStopLoss"
+            >N/A</div>
+        </div>
+
+        <div class="card">
+            <div class="label">Take Profit</div>
+            <div
+                class="value"
+                id="learningTakeProfit"
+            >N/A</div>
+        </div>
+    </div>
+
+    <div class="muted">
+        <strong>Blocking Reasons:</strong>
+        <span id="learningBlockingReasons">NONE</span>
+    </div>
+
+    <div
+        class="muted"
+        style="overflow-wrap: anywhere;"
+    >
+        <strong>Dataset Fingerprint:</strong>
+        <code id="learningFingerprint">N/A</code>
     </div>
 </section>
 
@@ -1421,6 +1688,225 @@ async function updateValidationStatus() {
     }
 }
 
+async function updateLearningEngine() {
+    const setText = (id, value) => {
+        const element = document.getElementById(id);
+
+        if (element) {
+            element.textContent = value;
+        }
+    };
+
+    const resetLearningEngine = (
+        resultText = "WAITING FOR DATA"
+    ) => {
+        setText(
+            "learningEvaluationCount",
+            "0"
+        );
+        setText(
+            "learningResult",
+            resultText
+        );
+        setText(
+            "learningChampionVersion",
+            "UNKNOWN"
+        );
+        setText(
+            "learningRecordedAt",
+            "N/A"
+        );
+        setText(
+            "learningProposalId",
+            "NONE"
+        );
+        setText(
+            "learningEvidenceReady",
+            "NO"
+        );
+        setText(
+            "learningDevelopmentRows",
+            "0"
+        );
+        setText(
+            "learningUsableOutcomes",
+            "0"
+        );
+        setText(
+            "learningWins",
+            "0"
+        );
+        setText(
+            "learningLosses",
+            "0"
+        );
+        setText(
+            "learningBreakevens",
+            "0"
+        );
+        setText(
+            "learningBlockingReasons",
+            "NONE"
+        );
+        setText(
+            "learningScoreThreshold",
+            "N/A"
+        );
+        setText(
+            "learningStopLoss",
+            "N/A"
+        );
+        setText(
+            "learningTakeProfit",
+            "N/A"
+        );
+        setText(
+            "learningFingerprint",
+            "N/A"
+        );
+    };
+
+    try {
+        const response = await fetch(
+            "/api/learning-engine"
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            resetLearningEngine(
+                "HISTORY UNAVAILABLE"
+            );
+            return;
+        }
+
+        if (!data.available) {
+            resetLearningEngine(
+                "NO EVALUATION HISTORY"
+            );
+            return;
+        }
+
+        const evidence = data.evidence || {};
+        const parameters =
+            data.current_parameters || {};
+
+        setText(
+            "learningEvaluationCount",
+            data.evaluation_count ?? 0
+        );
+
+        setText(
+            "learningResult",
+            data.result ?? "UNKNOWN"
+        );
+
+        setText(
+            "learningChampionVersion",
+            data.champion_version ?? "UNKNOWN"
+        );
+
+        setText(
+            "learningRecordedAt",
+            data.recorded_at ?? "N/A"
+        );
+
+        setText(
+            "learningProposalId",
+            data.proposal_id ?? "NONE"
+        );
+
+        setText(
+            "learningEvidenceReady",
+            evidence.ready
+                ? "YES"
+                : "NO"
+        );
+
+        setText(
+            "learningDevelopmentRows",
+            evidence.development_rows ?? 0
+        );
+
+        setText(
+            "learningUsableOutcomes",
+            evidence.usable_outcome_rows ?? 0
+        );
+
+        setText(
+            "learningWins",
+            evidence.wins ?? 0
+        );
+
+        setText(
+            "learningLosses",
+            evidence.losses ?? 0
+        );
+
+        setText(
+            "learningBreakevens",
+            evidence.breakevens ?? 0
+        );
+
+        const blockingReasons =
+            Array.isArray(
+                evidence.blocking_reasons
+            )
+                ? evidence.blocking_reasons
+                : [];
+
+        setText(
+            "learningBlockingReasons",
+            blockingReasons.length
+                ? blockingReasons.join("; ")
+                : "NONE"
+        );
+
+        setText(
+            "learningScoreThreshold",
+            parameters.score_threshold ?? "N/A"
+        );
+
+        setText(
+            "learningStopLoss",
+            parameters.stop_loss_pct == null
+                ? "N/A"
+                : (
+                    Number(
+                        parameters.stop_loss_pct
+                    ).toFixed(2) + "%"
+                )
+        );
+
+        setText(
+            "learningTakeProfit",
+            parameters.take_profit_pct == null
+                ? "N/A"
+                : (
+                    Number(
+                        parameters.take_profit_pct
+                    ).toFixed(2) + "%"
+                )
+        );
+
+        setText(
+            "learningFingerprint",
+            data.selection_dataset_fingerprint
+                ?? "N/A"
+        );
+
+    } catch (error) {
+        resetLearningEngine(
+            "UPDATE FAILED"
+        );
+
+        console.error(
+            "Learning Engine update failed:",
+            error
+        );
+    }
+}
+
 async function updateChampionChallenger() {
     try {
         const response = await fetch(
@@ -1590,6 +2076,7 @@ updateDailyLimits();
 updateExecutionMetrics();
 updateExecutionMetrics();
 updateValidationStatus();
+updateLearningEngine();
 updateChampionChallenger();
 updateDashboard();
 
@@ -1610,6 +2097,11 @@ setInterval(
 
 setInterval(
     updateDailyLimits,
+    60000
+);
+
+setInterval(
+    updateLearningEngine,
     60000
 );
 
