@@ -5,6 +5,10 @@ from datetime import datetime, timezone
 from typing import Any
 
 from python.storage_paths import data_path
+from python.strategy_parameter_registry import (
+    merge_strategy_parameters,
+    validate_strategy_parameters,
+)
 
 
 PROPOSAL_HISTORY_PATH = data_path(
@@ -204,6 +208,26 @@ def proposal_already_exists(
 def save_proposal(
     proposal: dict[str, Any],
 ) -> bool:
+    current_parameters = proposal.get(
+        "current_parameters",
+        {},
+    )
+
+    proposed_parameters = proposal.get(
+        "proposed_parameters",
+        {},
+    )
+
+    validate_strategy_parameters(
+        current_parameters,
+        require_all=True,
+    )
+
+    merge_strategy_parameters(
+        current_parameters,
+        proposed_parameters,
+    )
+
     history = _load_json(
         PROPOSAL_HISTORY_PATH,
         [],
