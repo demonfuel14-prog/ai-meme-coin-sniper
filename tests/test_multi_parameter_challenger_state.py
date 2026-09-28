@@ -318,3 +318,90 @@ def test_unknown_parameter_is_rejected_before_state_write(
         )
 
     assert not state_path.exists()
+
+
+def test_experiment_parameter_snapshots_are_isolated():
+    current_parameters = {
+        "score_threshold": 65,
+        "stop_loss_pct": 7.5,
+        "take_profit_pct": 20.0,
+    }
+
+    proposed_parameters = {
+        "stop_loss_pct": 10.0,
+    }
+
+    (
+        champion_parameters,
+        challenger_parameters,
+    ) = (
+        challenger_testing
+        .build_experiment_parameter_snapshots(
+            current_parameters,
+            proposed_parameters,
+        )
+    )
+
+    assert champion_parameters == {
+        "score_threshold": 65,
+        "stop_loss_pct": 7.5,
+        "take_profit_pct": 20.0,
+    }
+
+    assert challenger_parameters == {
+        "score_threshold": 65,
+        "stop_loss_pct": 10.0,
+        "take_profit_pct": 20.0,
+    }
+
+    assert (
+        champion_parameters
+        is not challenger_parameters
+    )
+
+    challenger_parameters[
+        "take_profit_pct"
+    ] = 25.0
+
+    assert (
+        champion_parameters["take_profit_pct"]
+        == 20.0
+    )
+
+
+def test_experiment_snapshots_do_not_alias_source_parameters():
+    current_parameters = {
+        "score_threshold": 65,
+        "stop_loss_pct": 7.5,
+        "take_profit_pct": 20.0,
+    }
+
+    proposed_parameters = {
+        "score_threshold": 70,
+    }
+
+    (
+        champion_parameters,
+        challenger_parameters,
+    ) = (
+        challenger_testing
+        .build_experiment_parameter_snapshots(
+            current_parameters,
+            proposed_parameters,
+        )
+    )
+
+    current_parameters["stop_loss_pct"] = 25.0
+    proposed_parameters["score_threshold"] = 80
+
+    assert champion_parameters == {
+        "score_threshold": 65,
+        "stop_loss_pct": 7.5,
+        "take_profit_pct": 20.0,
+    }
+
+    assert challenger_parameters == {
+        "score_threshold": 70,
+        "stop_loss_pct": 7.5,
+        "take_profit_pct": 20.0,
+    }

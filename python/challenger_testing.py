@@ -761,6 +761,36 @@ def validate_execution_model_snapshot(
             f"{current_model.get('version', 'unknown')}."
         )
 
+def build_experiment_parameter_snapshots(
+    current_parameters: dict[str, Any],
+    proposed_parameters: dict[str, Any],
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Build complete, isolated Champion and Challenger configs."""
+
+    from python.strategy_parameter_registry import (
+        get_default_strategy_parameters,
+        merge_strategy_parameters,
+    )
+
+    champion_parameters = (
+        merge_strategy_parameters(
+            get_default_strategy_parameters(),
+            current_parameters,
+        )
+    )
+
+    challenger_parameters = (
+        merge_strategy_parameters(
+            champion_parameters,
+            proposed_parameters,
+        )
+    )
+
+    return (
+        dict(champion_parameters),
+        dict(challenger_parameters),
+    )
+
 
 def start_challenger_test(
     champion_version: str,
@@ -813,10 +843,6 @@ def start_challenger_test(
 
         return existing_state
 
-    from python.strategy_parameter_registry import (
-        get_default_strategy_parameters,
-        merge_strategy_parameters,
-    )
 
     current_parameters = proposal.get(
         "current_parameters",
@@ -828,23 +854,14 @@ def start_challenger_test(
         {},
     )
 
-    # Hydrate legacy threshold-only proposals from
-    # registry defaults without rewriting history.
-    champion_parameters = (
-        merge_strategy_parameters(
-            get_default_strategy_parameters(),
-            current_parameters,
-        )
-    )
-
-    # A proposal stores only the parameter change.
-    # Build the complete Challenger configuration
-    # from the complete Champion configuration.
-    challenger_parameters = (
-        merge_strategy_parameters(
-            champion_parameters,
-            proposed_parameters,
-        )
+    # Hydrate legacy partial Champion parameters and
+    # build complete isolated experiment snapshots.
+    (
+        champion_parameters,
+        challenger_parameters,
+    ) = build_experiment_parameter_snapshots(
+        current_parameters,
+        proposed_parameters,
     )
 
     test_id = (
