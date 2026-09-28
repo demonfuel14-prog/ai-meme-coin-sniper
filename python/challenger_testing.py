@@ -796,6 +796,11 @@ def start_challenger_test(
 
         return existing_state
 
+    from python.strategy_parameter_registry import (
+        get_default_strategy_parameters,
+        merge_strategy_parameters,
+    )
+
     current_parameters = proposal.get(
         "current_parameters",
         {},
@@ -806,12 +811,23 @@ def start_challenger_test(
         {},
     )
 
-    champion_threshold = int(
-        current_parameters["score_threshold"]
+    # Hydrate legacy threshold-only proposals from
+    # registry defaults without rewriting history.
+    champion_parameters = (
+        merge_strategy_parameters(
+            get_default_strategy_parameters(),
+            current_parameters,
+        )
     )
 
-    challenger_threshold = int(
-        proposed_parameters["score_threshold"]
+    # A proposal stores only the parameter change.
+    # Build the complete Challenger configuration
+    # from the complete Champion configuration.
+    challenger_parameters = (
+        merge_strategy_parameters(
+            champion_parameters,
+            proposed_parameters,
+        )
     )
 
     test_id = (
@@ -830,12 +846,12 @@ def start_challenger_test(
         "challenger_version": proposal[
             "proposed_challenger_version"
         ],
-        "champion_parameters": {
-            "score_threshold": champion_threshold,
-        },
-        "challenger_parameters": {
-            "score_threshold": challenger_threshold,
-        },
+        "champion_parameters": dict(
+            champion_parameters
+        ),
+        "challenger_parameters": dict(
+            challenger_parameters
+        ),
         "execution_model": get_execution_model_config(),
         "minimum_observations": MIN_TEST_OBSERVATIONS,
         "observations": 0,

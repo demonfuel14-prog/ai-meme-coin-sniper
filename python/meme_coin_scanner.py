@@ -290,8 +290,16 @@ if (
             position_size_usd=(
                 SIMULATED_POSITION_SIZE_USD
             ),
-            stop_loss_pct=settings.stop_loss,
-            take_profit_pct=settings.take_profit,
+            stop_loss_pct=float(
+                challenger_test_state[
+                    "champion_parameters"
+                ]["stop_loss_pct"]
+            ),
+            take_profit_pct=float(
+                challenger_test_state[
+                    "champion_parameters"
+                ]["take_profit_pct"]
+            ),
             strategy_version=str(
                 challenger_test_state[
                     "champion_version"
@@ -317,8 +325,16 @@ if (
             position_size_usd=(
                 SIMULATED_POSITION_SIZE_USD
             ),
-            stop_loss_pct=settings.stop_loss,
-            take_profit_pct=settings.take_profit,
+            stop_loss_pct=float(
+                challenger_test_state[
+                    "challenger_parameters"
+                ]["stop_loss_pct"]
+            ),
+            take_profit_pct=float(
+                challenger_test_state[
+                    "challenger_parameters"
+                ]["take_profit_pct"]
+            ),
             strategy_version=challenger_version,
         )
 
@@ -1143,9 +1159,17 @@ if paper_trader is not None:
                 champion_version=(
                     paper_trader.strategy_version
                 ),
-                current_score_threshold=(
-                    SCORE_THRESHOLD
-                ),
+                current_parameters={
+                    "score_threshold": (
+                        SCORE_THRESHOLD
+                    ),
+                    "stop_loss_pct": (
+                        settings.stop_loss
+                    ),
+                    "take_profit_pct": (
+                        settings.take_profit
+                    ),
+                },
                 paper_summary=paper_summary,
             )
         )

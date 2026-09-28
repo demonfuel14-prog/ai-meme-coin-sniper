@@ -53,6 +53,56 @@ def _build_candidate(
     }
 
 
+def _candidate_values(
+    current_value: Any,
+    definition: dict[str, Any],
+) -> tuple[Any, Any]:
+    value_type = definition.get(
+        "value_type"
+    )
+    step = definition.get("step")
+
+    if value_type == "integer":
+        if (
+            not isinstance(step, int)
+            or isinstance(step, bool)
+            or step <= 0
+        ):
+            raise ValueError(
+                "Integer parameter has an "
+                "invalid registry step."
+            )
+
+        return (
+            current_value - step,
+            current_value + step,
+        )
+
+    if value_type == "number":
+        if (
+            isinstance(step, bool)
+            or not isinstance(
+                step,
+                (int, float),
+            )
+            or step <= 0
+        ):
+            raise ValueError(
+                "Numeric parameter has an "
+                "invalid registry step."
+            )
+
+        return (
+            float(current_value) - float(step),
+            float(current_value) + float(step),
+        )
+
+    raise ValueError(
+        "Unsupported Challenger-testable "
+        f"parameter type: {value_type}"
+    )
+
+
 def generate_strategy_candidates(
     current_parameters: dict[str, Any],
 ) -> list[dict[str, Any]]:
@@ -85,29 +135,18 @@ def generate_strategy_candidates(
         ):
             continue
 
-        value_type = definition.get(
-            "value_type"
+        current_value = current[name]
+
+        (
+            lower_value,
+            upper_value,
+        ) = _candidate_values(
+            current_value,
+            definition,
         )
 
-        if value_type != "integer":
-            continue
-
-        current_value = current[name]
-        step = definition.get("step")
         minimum = definition.get("minimum")
         maximum = definition.get("maximum")
-
-        if (
-            not isinstance(step, int)
-            or isinstance(step, bool)
-            or step <= 0
-        ):
-            raise ValueError(
-                f"{name} has an invalid registry step."
-            )
-
-        lower_value = current_value - step
-        upper_value = current_value + step
 
         if (
             minimum is None

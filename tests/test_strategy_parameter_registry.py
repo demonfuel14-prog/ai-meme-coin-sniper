@@ -1,5 +1,8 @@
-﻿import pytest
+﻿import json
 
+import pytest
+
+from python import strategy_proposals
 from python.strategy_parameter_registry import (
     STRATEGY_PARAMETER_REGISTRY_VERSION,
     StrategyParameterValidationError,
@@ -12,6 +15,13 @@ from python.strategy_parameter_registry import (
 )
 
 
+DEFAULT_PARAMETERS = {
+    "score_threshold": 65,
+    "stop_loss_pct": 7.5,
+    "take_profit_pct": 20.0,
+}
+
+
 def test_registry_version_and_default():
     assert (
         STRATEGY_PARAMETER_REGISTRY_VERSION
@@ -22,6 +32,8 @@ def test_registry_version_and_default():
 
     assert set(registry) == {
         "score_threshold",
+        "stop_loss_pct",
+        "take_profit_pct",
     }
 
     definition = registry[
@@ -40,7 +52,7 @@ def test_registry_version_and_default():
 
     assert (
         get_default_strategy_parameters()
-        == {"score_threshold": 65}
+        == DEFAULT_PARAMETERS
     )
 
 
@@ -142,7 +154,7 @@ def test_unknown_parameter_is_rejected():
     ):
         validate_strategy_parameters(
             {
-                "score_threshold": 65,
+                **DEFAULT_PARAMETERS,
                 "not_a_real_parameter": 10,
             }
         )
@@ -160,14 +172,10 @@ def test_complete_configuration_is_required_when_requested():
 
     assert (
         validate_strategy_parameters(
-            {
-                "score_threshold": 65,
-            },
+            DEFAULT_PARAMETERS,
             require_all=True,
         )
-        == {
-            "score_threshold": 65,
-        }
+        == DEFAULT_PARAMETERS
     )
 
 
@@ -204,9 +212,7 @@ def test_non_dictionary_configuration_is_rejected():
 
 
 def test_merge_applies_valid_change():
-    current = {
-        "score_threshold": 65,
-    }
+    current = dict(DEFAULT_PARAMETERS)
 
     changes = {
         "score_threshold": 75,
@@ -219,11 +225,11 @@ def test_merge_applies_valid_change():
 
     assert result == {
         "score_threshold": 75,
+        "stop_loss_pct": 7.5,
+        "take_profit_pct": 20.0,
     }
 
-    assert current == {
-        "score_threshold": 65,
-    }
+    assert current == DEFAULT_PARAMETERS
 
     assert changes == {
         "score_threshold": 75,
@@ -235,9 +241,7 @@ def test_merge_rejects_invalid_change():
         StrategyParameterValidationError
     ):
         merge_strategy_parameters(
-            {
-                "score_threshold": 65,
-            },
+            DEFAULT_PARAMETERS,
             {
                 "score_threshold": 66,
             },
@@ -255,10 +259,6 @@ def test_merge_requires_valid_current_configuration():
             },
         )
 
-import json
-
-from python import strategy_proposals
-
 
 def _proposal_for_registry_test(
     current_parameters,
@@ -274,7 +274,9 @@ def _proposal_for_registry_test(
         ),
         "current_parameters": current_parameters,
         "proposed_parameters": proposed_parameters,
-        "reasons": ["Registry integration test."],
+        "reasons": [
+            "Registry integration test."
+        ],
         "evidence": {},
         "automatic_promotion_allowed": False,
     }
@@ -296,9 +298,7 @@ def test_save_proposal_accepts_valid_registered_parameters(
     )
 
     proposal = _proposal_for_registry_test(
-        {
-            "score_threshold": 65,
-        },
+        dict(DEFAULT_PARAMETERS),
         {
             "score_threshold": 75,
         },
@@ -320,12 +320,12 @@ def test_save_proposal_accepts_valid_registered_parameters(
     )
 
     assert len(history) == 1
+
     assert (
         history[0]["current_parameters"]
-        == {
-            "score_threshold": 65,
-        }
+        == DEFAULT_PARAMETERS
     )
+
     assert (
         history[0]["proposed_parameters"]
         == {
@@ -350,9 +350,7 @@ def test_save_proposal_rejects_unsafe_value_before_write(
     )
 
     proposal = _proposal_for_registry_test(
-        {
-            "score_threshold": 65,
-        },
+        dict(DEFAULT_PARAMETERS),
         {
             "score_threshold": 85,
         },
@@ -384,9 +382,7 @@ def test_save_proposal_rejects_unknown_parameter_before_write(
     )
 
     proposal = _proposal_for_registry_test(
-        {
-            "score_threshold": 65,
-        },
+        dict(DEFAULT_PARAMETERS),
         {
             "not_a_real_parameter": 10,
         },

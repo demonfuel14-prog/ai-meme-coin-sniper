@@ -5,7 +5,11 @@ from datetime import datetime, timezone
 from typing import Any
 
 from python.storage_paths import data_path
+from python.strategy_candidate_generator import (
+    generate_strategy_candidates,
+)
 from python.strategy_parameter_registry import (
+    StrategyParameterValidationError,
     merge_strategy_parameters,
     validate_strategy_parameters,
 )
@@ -74,69 +78,132 @@ def analyze_performance(summary: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _validated_candidate(
+    current_parameters: dict[str, Any],
+    candidate: dict[str, Any],
+) -> tuple[
+    dict[str, Any],
+    dict[str, Any],
+]:
+    """Validate that candidate is one safe adjacent registry candidate."""
+
+    current = validate_strategy_parameters(
+        current_parameters,
+        require_all=True,
+    )
+
+    if not isinstance(candidate, dict):
+        raise StrategyParameterValidationError(
+            "Strategy candidate must be a dictionary."
+        )
+
+    valid_candidates = (
+        generate_strategy_candidates(
+            current
+        )
+    )
+
+    for valid_candidate in valid_candidates:
+        if candidate == valid_candidate:
+            return (
+                current,
+                valid_candidate,
+            )
+
+    raise StrategyParameterValidationError(
+        "Strategy candidate is not a valid "
+        "one-step candidate for the current "
+        "Champion parameters."
+    )
+
+
 def build_proposal(
     champion_version: str,
-    current_score_threshold: int,
+    current_parameters: dict[str, Any],
     performance: dict[str, Any],
+    candidate: dict[str, Any],
 ) -> dict[str, Any] | None:
+    """Build a proposal for one validated Challenger candidate.
+
+    Proposal construction does not decide that a parameter change
+    is better. It packages one already-generated safe candidate for
+    Challenger testing when minimum performance evidence is ready.
+    """
 
     if not performance["ready"]:
         return None
 
-    changes: dict[str, Any] = {}
-    reasons: list[str] = []
+    (
+        validated_current,
+        validated_candidate,
+    ) = _validated_candidate(
+        current_parameters,
+        candidate,
+    )
 
-    win_rate = performance["win_rate"]
-    profit_factor = performance["profit_factor"]
-    total_pnl = performance["total_pnl"]
+    changes = dict(
+        validated_candidate["changes"]
+    )
 
-    # Weak profitability:
-    # become more selective about which tokens qualify.
-    if profit_factor < 1.0 or total_pnl < 0:
-        changes["score_threshold"] = min(
-            current_score_threshold + 5,
-            100,
+    changed_parameter = (
+        validated_candidate[
+            "changed_parameter"
+        ]
+    )
+
+    direction = validated_candidate[
+        "direction"
+    ]
+
+    previous_value = (
+        validated_candidate[
+            "previous_value"
+        ]
+    )
+
+    proposed_value = (
+        validated_candidate[
+            "proposed_value"
+        ]
+    )
+
+    reason = (
+        "Test one safe registry-adjacent "
+        f"{direction} for {changed_parameter}: "
+        f"{previous_value} -> {proposed_value}."
+    )
+
+    proposal_id = (
+        "proposal_"
+        + datetime.now(
+            timezone.utc
+        ).strftime(
+            "%Y%m%d_%H%M%S"
         )
-        reasons.append(
-            "Profitability is below target, so test a stricter entry threshold."
-        )
-
-    # Very low win rate:
-    # apply an additional increase in selectivity.
-    if win_rate < 30.0:
-        proposed_threshold = changes.get(
-            "score_threshold",
-            current_score_threshold,
-        )
-
-        changes["score_threshold"] = min(
-            proposed_threshold + 5,
-            100,
-        )
-
-        reasons.append(
-            "Win rate is below 30%, so test additional entry selectivity."
-        )
-
-    if not changes:
-        return None
-
-    proposal_id = f"proposal_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}"
+    )
 
     return {
         "proposal_id": proposal_id,
         "created_at": _now(),
         "status": "PROPOSED",
         "champion_version": champion_version,
-        "proposed_challenger_version": f"{champion_version}_candidate",
-        "current_parameters": {
-            "score_threshold": current_score_threshold,
-        },
+        "proposed_challenger_version": (
+            f"{champion_version}_candidate"
+        ),
+        "current_parameters": dict(
+            validated_current
+        ),
         "proposed_parameters": changes,
-        "reasons": reasons,
-        "evidence": performance,
+        "reasons": [reason],
+        "evidence": dict(performance),
+        "candidate_id": (
+            validated_candidate[
+                "candidate_id"
+            ]
+        ),
         "automatic_promotion_allowed": False,
     }
+
 
 def _proposal_signature(proposal: dict[str, Any]) -> tuple:
     proposed_parameters = proposal.get(
@@ -251,25 +318,83 @@ def save_proposal(
 
 def propose_strategy(
     champion_version: str,
-    current_score_threshold: int,
+    current_parameters: dict[str, Any],
     paper_summary: dict[str, Any],
+    candidate: dict[str, Any] | None = None,
 ) -> dict[str, Any] | None:
+    """Create and persist one safe Challenger proposal.
 
-    if active_proposal_exists(champion_version):
+    An explicit candidate may change any Challenger-testable
+    registered parameter.
+
+    Without an explicit candidate, the legacy automatic behavior
+    remains conservative: weak performance may propose only one
+    adjacent increase to score_threshold. Exit parameters are not
+    guessed automatically from aggregate performance.
+    """
+
+    if active_proposal_exists(
+        champion_version
+    ):
         return None
 
-    performance = analyze_performance(paper_summary)
+    performance = analyze_performance(
+        paper_summary
+    )
+
+    if not performance["ready"]:
+        return None
+
+    selected_candidate = candidate
+
+    if selected_candidate is None:
+        weak_performance = (
+            performance["profit_factor"] < 1.0
+            or performance["total_pnl"] < 0
+            or performance["win_rate"] < 30.0
+        )
+
+        if not weak_performance:
+            return None
+
+        candidates = (
+            generate_strategy_candidates(
+                current_parameters
+            )
+        )
+
+        selected_candidate = next(
+            (
+                item
+                for item in candidates
+                if (
+                    item[
+                        "changed_parameter"
+                    ]
+                    == "score_threshold"
+                    and item["direction"]
+                    == "increase"
+                )
+            ),
+            None,
+        )
+
+        if selected_candidate is None:
+            return None
 
     proposal = build_proposal(
         champion_version=champion_version,
-        current_score_threshold=current_score_threshold,
+        current_parameters=current_parameters,
         performance=performance,
+        candidate=selected_candidate,
     )
 
     if proposal is None:
         return None
 
-    saved = save_proposal(proposal)
+    saved = save_proposal(
+        proposal
+    )
 
     if not saved:
         return None

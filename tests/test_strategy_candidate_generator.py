@@ -10,6 +10,22 @@ from python.strategy_parameter_registry import (
 )
 
 
+DEFAULT_PARAMETERS = {
+    "score_threshold": 65,
+    "stop_loss_pct": 7.5,
+    "take_profit_pct": 20.0,
+}
+
+
+def _score_candidates(candidates):
+    return [
+        candidate
+        for candidate in candidates
+        if candidate["changed_parameter"]
+        == "score_threshold"
+    ]
+
+
 def test_generator_version():
     assert (
         STRATEGY_CANDIDATE_GENERATOR_VERSION
@@ -18,12 +34,12 @@ def test_generator_version():
 
 
 def test_generates_adjacent_candidates_from_default():
-    current = {
-        "score_threshold": 65,
-    }
+    current = dict(DEFAULT_PARAMETERS)
 
-    candidates = generate_strategy_candidates(
-        current
+    candidates = _score_candidates(
+        generate_strategy_candidates(
+            current
+        )
     )
 
     assert len(candidates) == 2
@@ -39,6 +55,8 @@ def test_generates_adjacent_candidates_from_default():
         },
         "parameters": {
             "score_threshold": 60,
+            "stop_loss_pct": 7.5,
+            "take_profit_pct": 20.0,
         },
     }
 
@@ -53,15 +71,22 @@ def test_generates_adjacent_candidates_from_default():
         },
         "parameters": {
             "score_threshold": 70,
+            "stop_loss_pct": 7.5,
+            "take_profit_pct": 20.0,
         },
     }
 
 
 def test_lower_boundary_only_generates_increase():
-    candidates = generate_strategy_candidates(
-        {
-            "score_threshold": 5,
-        }
+    current = {
+        **DEFAULT_PARAMETERS,
+        "score_threshold": 5,
+    }
+
+    candidates = _score_candidates(
+        generate_strategy_candidates(
+            current
+        )
     )
 
     assert len(candidates) == 1
@@ -78,14 +103,21 @@ def test_lower_boundary_only_generates_increase():
         "parameters"
     ] == {
         "score_threshold": 10,
+        "stop_loss_pct": 7.5,
+        "take_profit_pct": 20.0,
     }
 
 
 def test_upper_boundary_only_generates_decrease():
-    candidates = generate_strategy_candidates(
-        {
-            "score_threshold": 80,
-        }
+    current = {
+        **DEFAULT_PARAMETERS,
+        "score_threshold": 80,
+    }
+
+    candidates = _score_candidates(
+        generate_strategy_candidates(
+            current
+        )
     )
 
     assert len(candidates) == 1
@@ -102,6 +134,8 @@ def test_upper_boundary_only_generates_decrease():
         "parameters"
     ] == {
         "score_threshold": 75,
+        "stop_loss_pct": 7.5,
+        "take_profit_pct": 20.0,
     }
 
 
@@ -110,25 +144,31 @@ def test_upper_boundary_only_generates_decrease():
     [
         {},
         {
+            **DEFAULT_PARAMETERS,
             "score_threshold": 0,
         },
         {
+            **DEFAULT_PARAMETERS,
             "score_threshold": 66,
         },
         {
+            **DEFAULT_PARAMETERS,
             "score_threshold": 85,
         },
         {
+            **DEFAULT_PARAMETERS,
             "score_threshold": True,
         },
         {
+            **DEFAULT_PARAMETERS,
             "score_threshold": 65.0,
         },
         {
+            **DEFAULT_PARAMETERS,
             "score_threshold": "65",
         },
         {
-            "score_threshold": 65,
+            **DEFAULT_PARAMETERS,
             "unknown_parameter": 10,
         },
     ],
@@ -145,10 +185,7 @@ def test_invalid_current_configuration_is_rejected(
 
 
 def test_generator_does_not_mutate_current_parameters():
-    current = {
-        "score_threshold": 65,
-    }
-
+    current = dict(DEFAULT_PARAMETERS)
     original = dict(current)
 
     generate_strategy_candidates(
@@ -159,9 +196,7 @@ def test_generator_does_not_mutate_current_parameters():
 
 
 def test_generator_is_deterministic():
-    current = {
-        "score_threshold": 65,
-    }
+    current = dict(DEFAULT_PARAMETERS)
 
     first = generate_strategy_candidates(
         current
@@ -176,9 +211,7 @@ def test_generator_is_deterministic():
 
 def test_every_candidate_is_registry_valid():
     candidates = generate_strategy_candidates(
-        {
-            "score_threshold": 65,
-        }
+        DEFAULT_PARAMETERS
     )
 
     for candidate in candidates:
@@ -194,9 +227,7 @@ def test_every_candidate_is_registry_valid():
 
 
 def test_each_candidate_changes_exactly_one_parameter():
-    current = {
-        "score_threshold": 65,
-    }
+    current = dict(DEFAULT_PARAMETERS)
 
     candidates = generate_strategy_candidates(
         current
@@ -232,9 +263,7 @@ def test_each_candidate_changes_exactly_one_parameter():
 
 
 def test_generator_never_returns_current_configuration():
-    current = {
-        "score_threshold": 65,
-    }
+    current = dict(DEFAULT_PARAMETERS)
 
     candidates = generate_strategy_candidates(
         current

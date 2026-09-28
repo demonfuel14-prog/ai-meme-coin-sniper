@@ -1,18 +1,16 @@
-﻿"""Strategy-parameter registry for Phase 3 safe testing.
+﻿"""Safe strategy-parameter registry for Phase 3.
 
-This module defines the parameters that the Learning Engine is
-currently allowed to propose for Challenger testing.
+The Learning Engine and Challenger system may inspect and test only
+parameters explicitly registered here.
 
-The registry is intentionally conservative. A parameter should not
-be added here until the Challenger pipeline can actually test it
-safely and consistently.
-
-Validation rejects unsafe or unsupported values. It does not clamp
-or silently repair proposals.
+Registry values use the same canonical units as the live strategy:
+percentage parameters are stored in percentage points. For example,
+7.5 means 7.5%, not 0.075.
 """
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 
@@ -21,10 +19,8 @@ STRATEGY_PARAMETER_REGISTRY_VERSION = (
 )
 
 
-class StrategyParameterValidationError(
-    ValueError
-):
-    """Raised when strategy parameters fail registry validation."""
+class StrategyParameterValidationError(ValueError):
+    """Raised when strategy parameters violate the registry."""
 
 
 STRATEGY_PARAMETER_REGISTRY: dict[
@@ -38,19 +34,28 @@ STRATEGY_PARAMETER_REGISTRY: dict[
         "maximum": 80,
         "step": 5,
         "challenger_testable": True,
-        "description": (
-            "Minimum scanner score required for "
-            "a token to qualify for entry."
-        ),
+    },
+    "stop_loss_pct": {
+        "value_type": "number",
+        "default": 7.5,
+        "minimum": 2.5,
+        "maximum": 25.0,
+        "step": 2.5,
+        "challenger_testable": True,
+    },
+    "take_profit_pct": {
+        "value_type": "number",
+        "default": 20.0,
+        "minimum": 5.0,
+        "maximum": 50.0,
+        "step": 5.0,
+        "challenger_testable": True,
     },
 }
 
 
-def get_parameter_registry() -> dict[
-    str,
-    dict[str, Any],
-]:
-    """Return a copy of the registered parameter definitions."""
+def get_parameter_registry() -> dict[str, dict[str, Any]]:
+    """Return a copy of the strategy-parameter registry."""
 
     return {
         name: dict(definition)
@@ -81,9 +86,9 @@ def _validate_integer_parameter(
     value: Any,
     definition: dict[str, Any],
 ) -> int:
-    if isinstance(value, bool) or not isinstance(
-        value,
-        int,
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, int)
     ):
         raise StrategyParameterValidationError(
             f"{name} must be an integer."
@@ -93,25 +98,107 @@ def _validate_integer_parameter(
     maximum = definition.get("maximum")
     step = definition.get("step")
 
-    if minimum is not None and value < minimum:
+    if (
+        minimum is not None
+        and value < minimum
+    ):
         raise StrategyParameterValidationError(
             f"{name} must be at least {minimum}."
         )
 
-    if maximum is not None and value > maximum:
+    if (
+        maximum is not None
+        and value > maximum
+    ):
         raise StrategyParameterValidationError(
             f"{name} must be at most {maximum}."
         )
 
+    if step is not None:
+        anchor = (
+            minimum
+            if minimum is not None
+            else 0
+        )
+
+        if (value - anchor) % step != 0:
+            raise StrategyParameterValidationError(
+                f"{name} must use step {step}."
+            )
+
+    return value
+
+
+def _validate_number_parameter(
+    name: str,
+    value: Any,
+    definition: dict[str, Any],
+) -> int | float:
     if (
-        step is not None
-        and minimum is not None
-        and (value - minimum) % step != 0
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
     ):
         raise StrategyParameterValidationError(
-            f"{name} must use increments of {step} "
-            f"starting at {minimum}."
+            f"{name} must be a finite number."
         )
+
+    numeric_value = float(value)
+
+    if not math.isfinite(numeric_value):
+        raise StrategyParameterValidationError(
+            f"{name} must be a finite number."
+        )
+
+    minimum = definition.get("minimum")
+    maximum = definition.get("maximum")
+    step = definition.get("step")
+
+    if (
+        minimum is not None
+        and numeric_value < float(minimum)
+    ):
+        raise StrategyParameterValidationError(
+            f"{name} must be at least {minimum}."
+        )
+
+    if (
+        maximum is not None
+        and numeric_value > float(maximum)
+    ):
+        raise StrategyParameterValidationError(
+            f"{name} must be at most {maximum}."
+        )
+
+    if step is not None:
+        step_value = float(step)
+
+        if (
+            not math.isfinite(step_value)
+            or step_value <= 0
+        ):
+            raise StrategyParameterValidationError(
+                f"{name} has an invalid registry step."
+            )
+
+        anchor = float(
+            minimum
+            if minimum is not None
+            else 0.0
+        )
+
+        steps_from_anchor = (
+            numeric_value - anchor
+        ) / step_value
+
+        if not math.isclose(
+            steps_from_anchor,
+            round(steps_from_anchor),
+            rel_tol=0.0,
+            abs_tol=1e-9,
+        ):
+            raise StrategyParameterValidationError(
+                f"{name} must use step {step}."
+            )
 
     return value
 
@@ -120,7 +207,7 @@ def validate_parameter_value(
     name: str,
     value: Any,
 ) -> Any:
-    """Validate and return one parameter value."""
+    """Validate one strategy parameter value."""
 
     definition = get_parameter_definition(
         name
@@ -137,8 +224,15 @@ def validate_parameter_value(
             definition,
         )
 
+    if value_type == "number":
+        return _validate_number_parameter(
+            name,
+            value,
+            definition,
+        )
+
     raise StrategyParameterValidationError(
-        f"{name} has unsupported registry type: "
+        f"{name} has unsupported value type: "
         f"{value_type}"
     )
 
@@ -192,20 +286,21 @@ def validate_strategy_parameters(
                 + ", ".join(missing)
             )
 
-    return {
-        name: validate_parameter_value(
-            name,
-            value,
+    validated: dict[str, Any] = {}
+
+    for name, value in parameters.items():
+        validated[name] = (
+            validate_parameter_value(
+                name,
+                value,
+            )
         )
-        for name, value in parameters.items()
-    }
+
+    return validated
 
 
-def get_default_strategy_parameters() -> dict[
-    str,
-    Any,
-]:
-    """Return validated defaults for testable parameters."""
+def get_default_strategy_parameters() -> dict[str, Any]:
+    """Return the complete validated default configuration."""
 
     defaults = {
         name: definition["default"]
@@ -227,7 +322,7 @@ def merge_strategy_parameters(
     current_parameters: dict[str, Any],
     proposed_changes: dict[str, Any],
 ) -> dict[str, Any]:
-    """Apply proposed changes and validate the complete result."""
+    """Safely merge partial proposed changes into a full config."""
 
     current = validate_strategy_parameters(
         current_parameters,
