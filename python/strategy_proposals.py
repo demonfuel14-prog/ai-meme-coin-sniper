@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import json
+import os
+import tempfile
+from pathlib import Path
 import math
 from datetime import datetime, timezone
 from typing import Any
@@ -38,22 +41,89 @@ def _safe_float(value: Any, default: float = 0.0) -> float:
         return default
 
 
+class StrategyProposalPersistenceError(RuntimeError):
+    """Proposal history could not be read or written safely."""
+
+
 def _load_json(path: Path, default: Any) -> Any:
     if not path.exists():
         return default
 
     try:
-        with path.open("r", encoding="utf-8") as file:
+        with path.open(
+            "r",
+            encoding="utf-8",
+        ) as file:
             return json.load(file)
-    except (json.JSONDecodeError, OSError):
-        return default
+
+    except (
+        json.JSONDecodeError,
+        UnicodeDecodeError,
+        OSError,
+    ) as error:
+        raise StrategyProposalPersistenceError(
+            f"Could not safely read proposal history: {path}"
+        ) from error
 
 
 def _save_json(path: Path, data: Any) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
+    path.parent.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
 
-    with path.open("w", encoding="utf-8") as file:
-        json.dump(data, file, indent=2)
+    temp_path = None
+
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as file:
+            temp_path = Path(
+                file.name
+            )
+
+            json.dump(
+                data,
+                file,
+                indent=2,
+                allow_nan=False,
+            )
+
+            file.write(
+                "\n"
+            )
+
+            file.flush()
+            os.fsync(
+                file.fileno()
+            )
+
+        os.replace(
+            temp_path,
+            path,
+        )
+
+    except (
+        OSError,
+        TypeError,
+        ValueError,
+    ) as error:
+        if temp_path is not None:
+            try:
+                temp_path.unlink(
+                    missing_ok=True
+                )
+            except OSError:
+                pass
+
+        raise StrategyProposalPersistenceError(
+            f"Could not safely write proposal history: {path}"
+        ) from error
 
 
 def analyze_performance(summary: dict[str, Any]) -> dict[str, Any]:
@@ -230,7 +300,9 @@ def active_proposal_exists(
     )
 
     if not isinstance(history, list):
-        return False
+        raise StrategyProposalPersistenceError(
+            "Proposal history must be a JSON list."
+        )
 
     for existing in history:
         if not isinstance(existing, dict):
@@ -257,7 +329,9 @@ def proposal_already_exists(
     )
 
     if not isinstance(history, list):
-        return False
+        raise StrategyProposalPersistenceError(
+            "Proposal history must be a JSON list."
+        )
 
     new_signature = _proposal_signature(proposal)
 
@@ -306,7 +380,9 @@ def save_proposal(
     )
 
     if not isinstance(history, list):
-        history = []
+        raise StrategyProposalPersistenceError(
+            "Proposal history must be a JSON list."
+        )
 
     if proposal_already_exists(proposal):
         return False

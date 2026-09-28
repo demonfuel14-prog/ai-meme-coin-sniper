@@ -34,6 +34,7 @@ python/challenger_test_*_paper_trade_history.json
 # Strategy / experiment histories
 python/strategy_proposal_history.json
 python/experiment_history.json
+python/learning_history.json
 
 # Development backups and snapshots
 python/*_backup.json

@@ -256,12 +256,12 @@ def test_scanner_fails_closed_if_evidence_pipeline_rejects_data():
     )
 
 
-def test_scanner_passes_verified_dataset_to_propose_strategy():
+def test_scanner_passes_verified_dataset_to_learning_evaluation():
     tree = _scanner_tree()
 
     calls = _named_calls(
         tree,
-        "propose_strategy",
+        "evaluate_and_record_learning",
     )
 
     assert len(calls) == 1

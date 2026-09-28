@@ -5,7 +5,9 @@ from pathlib import Path
 from typing import Any
 from python.storage_paths import data_path
 from datetime import datetime, timezone
-from python.strategy_proposals import propose_strategy
+from python.learning_history import (
+    evaluate_and_record_learning,
+)
 from python.proposal_evidence import (
     build_proposal_selection_dataset,
 )
@@ -1171,8 +1173,8 @@ if paper_trader is not None:
                         activity_item,
                     )
 
-        strategy_proposal = (
-            propose_strategy(
+        learning_evaluation = (
+            evaluate_and_record_learning(
                 champion_version=(
                     paper_trader.strategy_version
                 ),
@@ -1192,6 +1194,12 @@ if paper_trader is not None:
                     proposal_selection_dataset
                 ),
             )
+        )
+
+        strategy_proposal = (
+            learning_evaluation[
+                "proposal"
+            ]
         )
 
         if strategy_proposal is not None:
