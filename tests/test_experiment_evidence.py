@@ -240,4 +240,3 @@ def test_statistical_evidence_is_informational_only():
     assert comparison[
         "challenger_beats_champion"
     ] is False
-
