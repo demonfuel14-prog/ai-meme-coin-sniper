@@ -9,6 +9,10 @@ from python.experiment_metrics import (
     calculate_experiment_metrics,
 )
 
+from python.experiment_evidence import (
+    calculate_experiment_evidence,
+)
+
 from python.experiment_contract import (
     ACTIVE_TEST_STATUSES,
     AUTOMATIC_PROMOTION_ALLOWED,
@@ -939,6 +943,13 @@ def compare_final_test_performance(
         )
     )
 
+    statistical_evidence = (
+        calculate_experiment_evidence(
+            test_champion_summary,
+            challenger_summary,
+        )
+    )
+
     champion_pnl = _safe_float(
         test_champion_summary.get(
             "total_pnl",
@@ -1063,6 +1074,9 @@ def compare_final_test_performance(
             challenger_beats_champion
         ),
         "reasons": reasons,
+        "statistical_evidence": (
+            statistical_evidence
+        ),
         "performance_metrics": {
             "champion": (
                 champion_performance_metrics
