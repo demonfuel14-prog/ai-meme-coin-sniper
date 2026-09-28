@@ -7,6 +7,22 @@ SCANNER_PATH = Path(
 )
 
 
+def _named_calls(function_name):
+    matches = []
+
+    for node in ast.walk(_tree()):
+        if not isinstance(node, ast.Call):
+            continue
+
+        if not isinstance(node.func, ast.Name):
+            continue
+
+        if node.func.id == function_name:
+            matches.append(node)
+
+    return matches
+
+
 def _tree():
     return ast.parse(
         SCANNER_PATH.read_text(
@@ -222,3 +238,33 @@ def test_experimental_process_scan_keeps_separate_thresholds():
         challenger_calls[0],
         "score_threshold",
     ) == "challenger_threshold"
+
+def test_scanner_starts_challenger_from_champion_version():
+    call = _assigned_call(
+        "challenger_test_state"
+    )
+
+    assert isinstance(call.func, ast.Name)
+    assert call.func.id == "start_challenger_test"
+
+    assert _keyword_expression(
+        call,
+        "champion_version",
+    ) == "strategy_versions['champion']"
+
+
+def test_challenger_start_precedes_state_fallback():
+    start_calls = _named_calls(
+        "start_challenger_test"
+    )
+    load_calls = _named_calls(
+        "load_challenger_test_state"
+    )
+
+    assert len(start_calls) == 1
+    assert len(load_calls) == 1
+
+    assert (
+        start_calls[0].lineno
+        < load_calls[0].lineno
+    )

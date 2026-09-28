@@ -16,6 +16,7 @@ from python.learning_safeguards import (
 )
 from python.challenger_testing import (
     load_challenger_test_state,
+    start_challenger_test,
     get_challenger_paper_history_path,
     validate_execution_model_snapshot,
     get_challenger_test_result_path,
@@ -25,6 +26,12 @@ from python.challenger_testing import (
     finalize_challenger_test_if_ready,
     decide_challenger_test_if_ready,
     recover_decided_experiment_history,
+)
+from python.experiment_contract import (
+    TEST_STATUS_DECIDED,
+    TEST_STATUS_DRAINING,
+    TEST_STATUS_EVALUATION_READY,
+    TEST_STATUS_TESTING,
 )
 from python.champion_challenger import (
     get_strategy_versions,
@@ -259,8 +266,17 @@ test_champion_trader = None
 challenger_trader = None
 
 challenger_test_state = (
-    load_challenger_test_state()
+    start_challenger_test(
+        champion_version=(
+            strategy_versions["champion"]
+        ),
+    )
 )
+
+if challenger_test_state is None:
+    challenger_test_state = (
+        load_challenger_test_state()
+    )
 
 if isinstance(challenger_test_state, dict):
     validate_execution_model_snapshot(
@@ -270,14 +286,17 @@ if isinstance(challenger_test_state, dict):
 if (
     challenger_test_state is not None
     and challenger_test_state.get("status")
-    == "DECIDED"
+    == TEST_STATUS_DECIDED
 ):
     recover_decided_experiment_history()
 
 if (
     challenger_test_state is not None
     and challenger_test_state.get("status")
-    in {"TESTING", "DRAINING"}
+        in {
+        TEST_STATUS_TESTING,
+        TEST_STATUS_DRAINING,
+    }
 ):
     try:
         challenger_test_id = str(
@@ -895,7 +914,10 @@ if paper_trader is not None:
             and challenger_test_state.get(
                 "status"
             )
-            in {"TESTING", "DRAINING"}
+            in {
+                TEST_STATUS_TESTING,
+                TEST_STATUS_DRAINING,
+            }
         ):
             expected_champion_threshold = int(
                 challenger_test_state[
@@ -930,7 +952,7 @@ if paper_trader is not None:
 
             challenger_observation_result = None
 
-            if current_test_status == "TESTING":
+            if current_test_status == TEST_STATUS_TESTING:
                 challenger_observation_result = (
                     record_challenger_observations(
                         analyzed_tokens
@@ -951,7 +973,7 @@ if paper_trader is not None:
                 )
 
             allow_experimental_entries = (
-                current_test_status == "TESTING"
+                current_test_status == TEST_STATUS_TESTING
                 and bool(
                     admitted_entry_addresses
                 )
@@ -1014,7 +1036,7 @@ if paper_trader is not None:
             or (
                 challenger_test_state is not None
                 and challenger_test_state.get("status")
-                == "EVALUATION_READY"
+                == TEST_STATUS_EVALUATION_READY
             )
         ):
             challenger_decision_result = (
