@@ -1,4 +1,6 @@
-﻿from python.learning_dataset import (
+﻿import pytest
+
+from python.learning_dataset import (
     DATASET_SCHEMA_VERSION,
     build_learning_dataset,
     build_learning_row,
@@ -113,3 +115,35 @@ def test_feature_coverage_distinguishes_missing_from_zero():
     assert coverage["available"] == 1
     assert coverage["missing"] == 1
     assert coverage["coverage_pct"] == 50.0
+
+def test_normalizes_historical_partial_exit_pnl_pct():
+    trade = _trade(
+        trade_id="cassie-style-trade",
+        pnl=-10.38,
+    )
+
+    # Historical records can contain a wildly incorrect
+    # percentage because invested_usd was reduced after
+    # partial exits.
+    trade["realized_pnl_pct"] = -92661.0
+
+    # Original lifecycle cost basis:
+    # $100.00 filled + $0.31 entry fees = $100.31.
+    trade["entry_filled_usd"] = 100.0
+    trade["entry_fees_usd"] = 0.31
+
+    row = build_learning_row(trade)
+
+    expected_pct = (
+        -10.38
+        / 100.31
+        * 100.0
+    )
+
+    assert row["labels"][
+        "realized_pnl_pct"
+    ] == pytest.approx(expected_pct)
+
+    # Building the Learning Dataset must normalize in
+    # memory without rewriting historical trade data.
+    assert trade["realized_pnl_pct"] == -92661.0

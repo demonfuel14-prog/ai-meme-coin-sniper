@@ -373,6 +373,38 @@ class PaperTrader:
                 0.0,
             )
 
+            initial_cost_basis_usd = _number(
+                position.get("initial_cost_basis_usd")
+            )
+
+            if (
+                initial_cost_basis_usd is None
+                or initial_cost_basis_usd <= 0
+            ):
+                entry_filled_usd = (
+                    _number(position.get("entry_filled_usd"))
+                    or 0.0
+                )
+                entry_fees_usd = (
+                    _number(position.get("entry_fees_usd"))
+                    or 0.0
+                )
+
+                initial_cost_basis_usd = (
+                    entry_filled_usd
+                    + entry_fees_usd
+                )
+
+            if initial_cost_basis_usd <= 0:
+                initial_cost_basis_usd = (
+                    _number(position.get("invested_usd"))
+                    or 0.0
+                )
+
+            position["initial_cost_basis_usd"] = (
+                initial_cost_basis_usd
+            )
+
             entry_cost_per_token = (
                 position["invested_usd"]
                 / original_quantity
@@ -463,15 +495,9 @@ class PaperTrader:
                     total_realized_pnl,
                 "realized_pnl_pct": (
                     total_realized_pnl
-                    / (
-                        position["invested_usd"]
-                        + max(
-                            previous_realized_pnl,
-                            0.0,
-                        )
-                    )
+                    / initial_cost_basis_usd
                     * 100
-                    if position["invested_usd"] > 0
+                    if initial_cost_basis_usd > 0
                     else 0.0
                 ),
                 "exit_reason": reason,
@@ -735,6 +761,8 @@ class PaperTrader:
                     entry_price,
                 "quantity": quantity,
                 "invested_usd":
+                    total_entry_cost,
+                "initial_cost_basis_usd":
                     total_entry_cost,
                 "current_price":
                     buy_execution.execution_price,

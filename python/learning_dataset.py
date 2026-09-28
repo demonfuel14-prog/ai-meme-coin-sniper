@@ -46,6 +46,70 @@ def _available(value: Any) -> bool:
     return value is not None
 
 
+def _number(value: Any) -> float | None:
+    try:
+        if value is None:
+            return None
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _initial_cost_basis_usd(
+    trade: dict[str, Any],
+) -> float | None:
+    stored_basis = _number(
+        trade.get("initial_cost_basis_usd")
+    )
+
+    if stored_basis is not None and stored_basis > 0:
+        return stored_basis
+
+    entry_filled_usd = _number(
+        trade.get("entry_filled_usd")
+    )
+    entry_fees_usd = _number(
+        trade.get("entry_fees_usd")
+    )
+
+    if entry_filled_usd is not None:
+        reconstructed_basis = (
+            entry_filled_usd
+            + (entry_fees_usd or 0.0)
+        )
+
+        if reconstructed_basis > 0:
+            return reconstructed_basis
+
+    return None
+
+
+def _normalized_realized_pnl_pct(
+    trade: dict[str, Any],
+) -> float | None:
+    realized_pnl_usd = _number(
+        trade.get("realized_pnl_usd")
+    )
+    initial_cost_basis_usd = (
+        _initial_cost_basis_usd(trade)
+    )
+
+    if (
+        realized_pnl_usd is not None
+        and initial_cost_basis_usd is not None
+        and initial_cost_basis_usd > 0
+    ):
+        return (
+            realized_pnl_usd
+            / initial_cost_basis_usd
+            * 100.0
+        )
+
+    return _number(
+        trade.get("realized_pnl_pct")
+    )
+
+
 def _outcome(realized_pnl_usd: Any) -> str:
     try:
         pnl = float(realized_pnl_usd)
@@ -74,6 +138,10 @@ def build_learning_row(trade: dict[str, Any]) -> dict[str, Any]:
         field: trade.get(field)
         for field in LABEL_FIELDS
     }
+
+    labels["realized_pnl_pct"] = (
+        _normalized_realized_pnl_pct(trade)
+    )
 
     labels["outcome"] = _outcome(
         trade.get("realized_pnl_usd")
