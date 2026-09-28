@@ -5,6 +5,22 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from python.experiment_contract import (
+    ACTIVE_TEST_STATUSES,
+    AUTOMATIC_PROMOTION_ALLOWED,
+    DECISION_ACCEPTED,
+    DECISION_REJECTED,
+    PROPOSAL_STATUS_PROPOSED,
+    PROPOSAL_STATUS_TESTING,
+    TEST_STATUS_DECIDED,
+    TEST_STATUS_EVALUATION_READY,
+    TEST_STATUS_TESTING,
+    promotion_status_for_decision,
+    proposal_status_for_decision,
+    DECISION_PENDING,
+    TEST_STATUS_DRAINING,
+)
+
 from python.execution_simulator import (
     get_execution_model_config,
 )
@@ -188,7 +204,7 @@ def finalize_challenger_test_if_ready(
     if state is None:
         return None
 
-    if state.get("status") != "DRAINING":
+    if state.get("status") != TEST_STATUS_DRAINING:
         return None
 
     if not state.get("ready_for_evaluation", False):
@@ -216,7 +232,7 @@ def finalize_challenger_test_if_ready(
     )
 
     if isinstance(existing_result, dict):
-        state["status"] = "EVALUATION_READY"
+        state["status"] = TEST_STATUS_EVALUATION_READY
         state["final_result_path"] = str(
             result_path
         )
@@ -250,8 +266,8 @@ def finalize_challenger_test_if_ready(
             "proposal_id"
         ),
         "finalized_at": finalized_at,
-        "status": "EVALUATION_READY",
-        "decision": "PENDING",
+        "status": TEST_STATUS_EVALUATION_READY,
+        "decision": DECISION_PENDING,
         "automatic_promotion_allowed": False,
         "comparison": comparison,
         "fair_comparison": state.get(
@@ -340,7 +356,7 @@ def finalize_challenger_test_if_ready(
         result,
     )
 
-    state["status"] = "EVALUATION_READY"
+    state["status"] = TEST_STATUS_EVALUATION_READY
     state["final_result_path"] = str(
         result_path
     )
@@ -363,7 +379,7 @@ def record_challenger_observations(
 
     if (
         state is None
-        or state.get("status") != "TESTING"
+        or state.get("status") != TEST_STATUS_TESTING
     ):
         return None
 
@@ -580,9 +596,9 @@ def record_challenger_observations(
 
     if (
         state["ready_for_evaluation"]
-        and state.get("status") == "TESTING"
+        and state.get("status") == TEST_STATUS_TESTING
     ):
-        state["status"] = "DRAINING"
+        state["status"] = TEST_STATUS_DRAINING
         state["draining_started_at"] = (
             state.get(
                 "observation_collection_completed_at"
@@ -634,7 +650,7 @@ def update_challenger_drain_state(
     if state is None:
         return None
 
-    if state.get("status") != "DRAINING":
+    if state.get("status") != TEST_STATUS_DRAINING:
         return state
 
     champion_open_positions = len(
@@ -701,7 +717,10 @@ def get_active_proposal(
         and proposal.get("champion_version")
         == champion_version
         and proposal.get("status")
-        in {"PROPOSED", "TESTING"}
+        in {
+            PROPOSAL_STATUS_PROPOSED,
+            PROPOSAL_STATUS_TESTING,
+        }
     ]
 
     if not active:
@@ -719,13 +738,8 @@ def get_active_proposal(
 def validate_execution_model_snapshot(
     test_state: dict[str, Any],
 ) -> None:
-    active_statuses = {
-        "TESTING",
-        "DRAINING",
-        "EVALUATION_READY",
-    }
 
-    if test_state.get("status") not in active_statuses:
+    if test_state.get("status") not in ACTIVE_TEST_STATUSES:
         return
 
     frozen_model = test_state.get("execution_model")
@@ -766,7 +780,10 @@ def start_challenger_test(
         and proposal.get("champion_version")
         == champion_version
         and proposal.get("status")
-        in {"PROPOSED", "TESTING"}
+        in {
+            PROPOSAL_STATUS_PROPOSED,
+            PROPOSAL_STATUS_TESTING,
+        }
     ]
 
     if not active_indexes:
@@ -783,7 +800,7 @@ def start_challenger_test(
 
     # If already testing, validate and return the
     # existing state without resetting its progress.
-    if proposal.get("status") == "TESTING":
+    if proposal.get("status") == PROPOSAL_STATUS_TESTING:
         existing_state = _load_json(
             CHALLENGER_TEST_STATE_PATH,
             None,
@@ -840,7 +857,7 @@ def start_challenger_test(
     test_state = {
         "test_id": test_id,
         "proposal_id": proposal["proposal_id"],
-        "status": "TESTING",
+        "status": TEST_STATUS_TESTING,
         "started_at": _now(),
         "champion_version": champion_version,
         "challenger_version": proposal[
@@ -860,10 +877,12 @@ def start_challenger_test(
         "agreements": 0,
         "differences": 0,
         "ready_for_evaluation": False,
-        "automatic_promotion_allowed": False,
+        "automatic_promotion_allowed": (
+            AUTOMATIC_PROMOTION_ALLOWED
+        ),
     }
 
-    proposal["status"] = "TESTING"
+    proposal["status"] = PROPOSAL_STATUS_TESTING
     proposal["test_id"] = test_id
     proposal["testing_started_at"] = (
         test_state["started_at"]
@@ -1057,14 +1076,11 @@ def _update_proposal_after_decision(
         proposal["decision_at"] = decided_at
         proposal[
             "automatic_promotion_allowed"
-        ] = False
+        ] = AUTOMATIC_PROMOTION_ALLOWED
 
-        if decision == "ACCEPTED":
-            proposal["status"] = (
-                "ACCEPTED_PENDING_PROMOTION"
-            )
-        else:
-            proposal["status"] = "REJECTED"
+        proposal["status"] = (
+            proposal_status_for_decision(decision)
+        )
 
         changed = True
         break
@@ -1082,7 +1098,7 @@ def decide_challenger_test_if_ready(
     if state is None:
         return None
 
-    if state.get("status") != "EVALUATION_READY":
+    if state.get("status") != TEST_STATUS_EVALUATION_READY:
         return None
 
     test_id = state.get("test_id")
@@ -1109,8 +1125,8 @@ def decide_challenger_test_if_ready(
     )
 
     if existing_decision in {
-        "ACCEPTED",
-        "REJECTED",
+        DECISION_ACCEPTED,
+        DECISION_REJECTED,
     }:
         decided_at = (
             result.get("decided_at")
@@ -1122,30 +1138,27 @@ def decide_challenger_test_if_ready(
         )
 
         if not promotion_status:
-            if existing_decision == "ACCEPTED":
-                promotion_status = (
-                    "PENDING_MANUAL_PROMOTION"
+            promotion_status = (
+                promotion_status_for_decision(
+                    existing_decision
                 )
-            else:
-                promotion_status = (
-                    "NOT_APPLICABLE"
-                )
+            )
 
-        result["status"] = "DECIDED"
+        result["status"] = TEST_STATUS_DECIDED
         result["decided_at"] = decided_at
         result["promotion_status"] = (
             promotion_status
         )
         result[
             "automatic_promotion_allowed"
-        ] = False
+        ] = AUTOMATIC_PROMOTION_ALLOWED
 
         _save_json(
             result_path,
             result,
         )
 
-        state["status"] = "DECIDED"
+        state["status"] = TEST_STATUS_DECIDED
         state["decision"] = existing_decision
         state["decided_at"] = decided_at
         state["promotion_status"] = (
@@ -1153,7 +1166,7 @@ def decide_challenger_test_if_ready(
         )
         state[
             "automatic_promotion_allowed"
-        ] = False
+        ] = AUTOMATIC_PROMOTION_ALLOWED
 
         _save_json(
             CHALLENGER_TEST_STATE_PATH,
@@ -1183,19 +1196,19 @@ def decide_challenger_test_if_ready(
         )
         is True
     ):
-        decision = "ACCEPTED"
-        promotion_status = (
-            "PENDING_MANUAL_PROMOTION"
-        )
+        decision = DECISION_ACCEPTED
     else:
-        decision = "REJECTED"
-        promotion_status = (
-            "NOT_APPLICABLE"
+        decision = DECISION_REJECTED
+
+    promotion_status = (
+        promotion_status_for_decision(
+            decision
         )
+    )
 
     decided_at = _now()
 
-    result["status"] = "DECIDED"
+    result["status"] = TEST_STATUS_DECIDED
     result["decision"] = decision
     result["decided_at"] = decided_at
     result["promotion_status"] = (
@@ -1203,14 +1216,14 @@ def decide_challenger_test_if_ready(
     )
     result[
         "automatic_promotion_allowed"
-    ] = False
+    ] = AUTOMATIC_PROMOTION_ALLOWED
 
     _save_json(
         result_path,
         result,
     )
 
-    state["status"] = "DECIDED"
+    state["status"] = TEST_STATUS_DECIDED
     state["decision"] = decision
     state["decided_at"] = decided_at
     state["promotion_status"] = (
@@ -1218,7 +1231,7 @@ def decide_challenger_test_if_ready(
     )
     state[
         "automatic_promotion_allowed"
-    ] = False
+    ] = AUTOMATIC_PROMOTION_ALLOWED
 
     _save_json(
         CHALLENGER_TEST_STATE_PATH,
@@ -1240,7 +1253,7 @@ def decide_challenger_test_if_ready(
 def record_decided_experiment(
     result: dict[str, Any],
 ) -> bool:
-    if result.get("status") != "DECIDED":
+    if result.get("status") != TEST_STATUS_DECIDED:
         return False
 
     test_id = result.get("test_id")
@@ -1303,14 +1316,14 @@ def summarize_experiment_history(
         item
         for item in history
         if item.get("decision")
-        == "ACCEPTED"
+        == DECISION_ACCEPTED
     ]
 
     rejected = [
         item
         for item in history
         if item.get("decision")
-        == "REJECTED"
+        == DECISION_REJECTED
     ]
 
     decided_count = (
@@ -1359,7 +1372,7 @@ def recover_decided_experiment_history(
     if state is None:
         return False
 
-    if state.get("status") != "DECIDED":
+    if state.get("status") != TEST_STATUS_DECIDED:
         return False
 
     test_id = state.get("test_id")
@@ -1382,8 +1395,8 @@ def recover_decided_experiment_history(
         return False
 
     if result.get("decision") not in {
-        "ACCEPTED",
-        "REJECTED",
+        DECISION_ACCEPTED,
+        DECISION_REJECTED,
     }:
         return False
 
