@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -84,6 +86,9 @@ def _safe_float(
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
+class ChallengerExperimentPersistenceError(RuntimeError):
+    """Raised when experiment JSON cannot be safely persisted."""
+
 
 def _load_json(
     path: Path,
@@ -106,20 +111,61 @@ def _save_json(
     path: Path,
     data: Any,
 ) -> None:
-    path.parent.mkdir(
-        parents=True,
-        exist_ok=True,
-    )
+    temp_path: Path | None = None
 
-    with path.open(
-        "w",
-        encoding="utf-8",
-    ) as file:
-        json.dump(
-            data,
-            file,
-            indent=2,
+    try:
+        path.parent.mkdir(
+            parents=True,
+            exist_ok=True,
         )
+
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as file:
+            temp_path = Path(file.name)
+
+            json.dump(
+                data,
+                file,
+                indent=2,
+                allow_nan=False,
+            )
+
+            file.write("\n")
+            file.flush()
+
+            os.fsync(
+                file.fileno()
+            )
+
+        os.replace(
+            temp_path,
+            path,
+        )
+
+    except (
+        OSError,
+        TypeError,
+        ValueError,
+    ) as error:
+        if temp_path is not None:
+            try:
+                temp_path.unlink(
+                    missing_ok=True
+                )
+            except OSError:
+                pass
+
+        raise ChallengerExperimentPersistenceError(
+            "Could not safely persist Challenger "
+            f"experiment JSON: {path}"
+        ) from error
+
 
 def load_challenger_test_state(
 ) -> dict[str, Any] | None:
