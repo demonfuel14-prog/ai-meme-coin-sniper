@@ -615,6 +615,102 @@ def ingest_experiment_record(
         database_path
     )
 
+    from python.experiment_database_idempotency import (
+        ExperimentDatabaseIdempotencyError,
+        resolve_experiment_ingestion_replay,
+    )
+
+    expected_source = {
+        "source_record_id": source_record_id,
+        "source_kind": source_kind,
+        "source_locator": source_locator,
+        "source_record_key": source_record_key,
+        "source_hash": source_hash,
+        "payload_json": source_payload_json,
+    }
+
+    expected_experiment = {
+        "record_id": record_id,
+        "test_id": test_id,
+        "proposal_id": proposal_id,
+        "champion_version": champion_version,
+        "challenger_version": challenger_version,
+        "lifecycle_status": lifecycle_status,
+        "decision": decision,
+        "started_at": started_at,
+        "completed_at": completed_at,
+        "champion_parameters_json": champion_parameters_json,
+        "challenger_parameters_json": challenger_parameters_json,
+        "execution_model_json": execution_model_json,
+        "metrics_json": metrics_json,
+        "source_record_id": source_record_id,
+        "payload_json": source_payload_json,
+    }
+
+    try:
+        replay_connection = open_experiment_database(
+            database_path,
+            read_only=True,
+        )
+
+        try:
+            replay = resolve_experiment_ingestion_replay(
+                connection=replay_connection,
+                expected_source=expected_source,
+                expected_experiment=expected_experiment,
+            )
+        finally:
+            replay_connection.close()
+
+    except ExperimentDatabaseIdempotencyError as exc:
+        raise ExperimentDatabaseIngestionError(
+            "Immutable experiment ingestion conflict."
+        ) from exc
+
+    except sqlite3.Error as exc:
+        raise ExperimentDatabaseIngestionError(
+            "Experiment Database replay check failed."
+        ) from exc
+
+    if replay is not None:
+        validation = validate_experiment_database(
+            database_path
+        )
+
+        if validation["integrity_check"] != "ok":
+            raise ExperimentDatabaseIngestionError(
+                "Database integrity validation failed "
+                "after experiment replay."
+            )
+
+        return {
+            "ingestion_version": (
+                EXPERIMENT_DATABASE_INGESTION_VERSION
+            ),
+            "record_id": record_id,
+            "source_record_id": source_record_id,
+            "source_hash": source_hash,
+            "source_kind": source_kind,
+            "source_locator": source_locator,
+            "source_record_key": source_record_key,
+            "test_id": test_id,
+            "proposal_id": proposal_id,
+            "champion_version": champion_version,
+            "challenger_version": challenger_version,
+            "lifecycle_status": lifecycle_status,
+            "decision": decision,
+            "imported_at": replay["imported_at"],
+            "idempotent_replay": True,
+            "source_record_inserted": False,
+            "experiment_record_inserted": False,
+            "database_integrity": "ok",
+            "source_histories_modified": False,
+            "champion_mutation_performed": False,
+            "automatic_promotion_performed": False,
+            "automatic_rollback_performed": False,
+            "real_money_execution_performed": False,
+        }
+
     connection = None
 
     try:
@@ -744,6 +840,9 @@ def ingest_experiment_record(
         "lifecycle_status": lifecycle_status,
         "decision": decision,
         "imported_at": imported_at,
+        "idempotent_replay": False,
+        "source_record_inserted": True,
+        "experiment_record_inserted": True,
         "database_integrity": "ok",
         "source_histories_modified": False,
         "champion_mutation_performed": False,

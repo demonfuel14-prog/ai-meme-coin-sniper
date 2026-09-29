@@ -569,7 +569,7 @@ def test_timezone_is_required_for_persisted_timestamps(
         )
 
 
-def test_duplicate_ingestion_is_rejected_without_mutation(
+def test_duplicate_ingestion_is_idempotent_without_mutation(
     tmp_path,
 ):
     path = make_database(
@@ -580,16 +580,70 @@ def test_duplicate_ingestion_is_rejected_without_mutation(
         path
     )
 
+    kwargs["imported_at"] = (
+        "2026-09-29T01:00:00+00:00"
+    )
+
     first = ingest_experiment_record(
         **kwargs
     )
 
-    with pytest.raises(
-        ExperimentDatabaseIngestionError
-    ):
-        ingest_experiment_record(
-            **kwargs
-        )
+    replay_kwargs = dict(
+        kwargs
+    )
+
+    replay_kwargs["imported_at"] = (
+        "2026-09-29T02:00:00+00:00"
+    )
+
+    replay = ingest_experiment_record(
+        **replay_kwargs
+    )
+
+    assert (
+        first["idempotent_replay"]
+        is False
+    )
+
+    assert (
+        first["source_record_inserted"]
+        is True
+    )
+
+    assert (
+        first["experiment_record_inserted"]
+        is True
+    )
+
+    assert (
+        replay["idempotent_replay"]
+        is True
+    )
+
+    assert (
+        replay["source_record_inserted"]
+        is False
+    )
+
+    assert (
+        replay["experiment_record_inserted"]
+        is False
+    )
+
+    assert (
+        replay["record_id"]
+        == first["record_id"]
+    )
+
+    assert (
+        replay["source_record_id"]
+        == first["source_record_id"]
+    )
+
+    assert (
+        replay["imported_at"]
+        == first["imported_at"]
+    )
 
     connection = open_experiment_database(
         path,
@@ -598,24 +652,22 @@ def test_duplicate_ingestion_is_rejected_without_mutation(
 
     try:
         assert connection.execute(
-            "SELECT COUNT(*) FROM source_records"
+            """
+            SELECT COUNT(*)
+            FROM source_records
+            """
         ).fetchone()[0] == 1
 
         assert connection.execute(
-            "SELECT COUNT(*) FROM experiment_records"
-        ).fetchone()[0] == 1
-
-        stored = connection.execute(
             """
-            SELECT record_id
+            SELECT COUNT(*)
             FROM experiment_records
             """
-        ).fetchone()[0]
-
-        assert stored == first["record_id"]
+        ).fetchone()[0] == 1
 
     finally:
         connection.close()
+
 
 
 def test_ingestion_module_is_append_only():
@@ -639,3 +691,262 @@ def test_ingestion_module_is_append_only():
 
     for statement in forbidden_sql:
         assert statement not in source
+
+def test_changed_payload_for_same_logical_source_is_new_revision(
+    tmp_path,
+):
+    path = make_database(
+        tmp_path
+    )
+
+    first_kwargs = base_kwargs(
+        path
+    )
+
+    first_kwargs["imported_at"] = (
+        "2026-09-29T03:00:00+00:00"
+    )
+
+    first = ingest_experiment_record(
+        **first_kwargs
+    )
+
+    revised_kwargs = dict(
+        first_kwargs
+    )
+
+    revised_payload = dict(
+        first_kwargs[
+            "source_payload"
+        ]
+    )
+
+    revised_payload[
+        "step7_revision_marker"
+    ] = 2
+
+    revised_kwargs[
+        "source_payload"
+    ] = revised_payload
+
+    revised_kwargs["imported_at"] = (
+        "2026-09-29T04:00:00+00:00"
+    )
+
+    revised = ingest_experiment_record(
+        **revised_kwargs
+    )
+
+    assert (
+        first["idempotent_replay"]
+        is False
+    )
+
+    assert (
+        revised["idempotent_replay"]
+        is False
+    )
+
+    assert (
+        revised["source_record_id"]
+        != first["source_record_id"]
+    )
+
+    assert (
+        revised["record_id"]
+        != first["record_id"]
+    )
+
+    assert (
+        revised["test_id"]
+        == first["test_id"]
+    )
+
+    connection = open_experiment_database(
+        path,
+        read_only=True,
+    )
+
+    try:
+        assert connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM source_records
+            """
+        ).fetchone()[0] == 2
+
+        assert connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM experiment_records
+            """
+        ).fetchone()[0] == 2
+
+        assert connection.execute(
+            """
+            SELECT COUNT(DISTINCT test_id)
+            FROM experiment_records
+            """
+        ).fetchone()[0] == 1
+
+    finally:
+        connection.close()
+
+
+def test_exact_replay_rejects_tampered_source_content(
+    tmp_path,
+):
+    path = make_database(
+        tmp_path
+    )
+
+    kwargs = base_kwargs(
+        path
+    )
+
+    first = ingest_experiment_record(
+        **kwargs
+    )
+
+    connection = open_experiment_database(
+        path,
+        read_only=False,
+    )
+
+    try:
+        connection.execute(
+            """
+            UPDATE source_records
+            SET payload_json = ?
+            WHERE source_record_id = ?
+            """,
+            (
+                '{"tampered":true}',
+                first["source_record_id"],
+            ),
+        )
+
+        connection.commit()
+
+    finally:
+        connection.close()
+
+    with pytest.raises(
+        ExperimentDatabaseIngestionError
+    ):
+        ingest_experiment_record(
+            **kwargs
+        )
+
+
+def test_exact_replay_rejects_tampered_normalized_record(
+    tmp_path,
+):
+    path = make_database(
+        tmp_path
+    )
+
+    kwargs = base_kwargs(
+        path
+    )
+
+    first = ingest_experiment_record(
+        **kwargs
+    )
+
+    connection = open_experiment_database(
+        path,
+        read_only=False,
+    )
+
+    try:
+        connection.execute(
+            """
+            UPDATE experiment_records
+            SET lifecycle_status = ?
+            WHERE record_id = ?
+            """,
+            (
+                "TESTING",
+                first["record_id"],
+            ),
+        )
+
+        connection.commit()
+
+    finally:
+        connection.close()
+
+    with pytest.raises(
+        ExperimentDatabaseIngestionError
+    ):
+        ingest_experiment_record(
+            **kwargs
+        )
+
+
+def test_exact_replay_rejects_partial_immutable_state(
+    tmp_path,
+):
+    path = make_database(
+        tmp_path
+    )
+
+    kwargs = base_kwargs(
+        path
+    )
+
+    first = ingest_experiment_record(
+        **kwargs
+    )
+
+    connection = open_experiment_database(
+        path,
+        read_only=False,
+    )
+
+    try:
+        connection.execute(
+            """
+            DELETE FROM experiment_records
+            WHERE record_id = ?
+            """,
+            (
+                first["record_id"],
+            ),
+        )
+
+        connection.commit()
+
+    finally:
+        connection.close()
+
+    with pytest.raises(
+        ExperimentDatabaseIngestionError
+    ):
+        ingest_experiment_record(
+            **kwargs
+        )
+
+    connection = open_experiment_database(
+        path,
+        read_only=True,
+    )
+
+    try:
+        assert connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM source_records
+            """
+        ).fetchone()[0] == 1
+
+        assert connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM experiment_records
+            """
+        ).fetchone()[0] == 0
+
+    finally:
+        connection.close()
