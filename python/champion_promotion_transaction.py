@@ -1,0 +1,291 @@
+﻿"""Phase 5 atomic Champion promotion transaction executor.
+
+This is the first Phase 5 component permitted to mutate the canonical
+Champion configuration.
+
+Promotion remains manually authorized. Automatic promotion, unattended
+promotion, real-money execution, and automatic rollback remain disabled.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from python.champion_config_store import (
+    CHAMPION_CONFIG_PATH,
+    ChampionConfigStoreError,
+    build_champion_config,
+    load_champion_config,
+    replace_champion_config_atomically,
+)
+from python.champion_promotion_contract import (
+    PROMOTION_TX_AUTHORIZED,
+    PROMOTION_TX_PREPARED,
+    PROMOTION_TX_COMMITTING,
+    PROMOTION_TX_RECOVERY_REQUIRED,
+    PROMOTION_TX_COMPLETED,
+    is_valid_promotion_transition,
+)
+from python.promotion_revalidation import (
+    PromotionRevalidationError,
+    revalidate_promotion_request,
+)
+from python.promotion_staleness import (
+    StaleChampionError,
+    verify_champion_not_stale,
+)
+
+
+PROMOTION_TRANSACTION_EXECUTOR_VERSION = (
+    "champion_promotion_transaction_v1"
+)
+
+
+class PromotionTransactionError(RuntimeError):
+    """Fail-closed promotion transaction error."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        status: str | None = None,
+    ):
+        super().__init__(message)
+        self.status = status
+
+
+def _advance_transaction(
+    states: list[str],
+    next_status: str,
+) -> None:
+    current_status = states[-1]
+
+    if not is_valid_promotion_transition(
+        current_status,
+        next_status,
+    ):
+        raise PromotionTransactionError(
+            "Illegal promotion transaction "
+            f"transition: {current_status} "
+            f"-> {next_status}",
+            status=current_status,
+        )
+
+    states.append(
+        next_status
+    )
+
+
+def execute_atomic_champion_promotion(
+    *,
+    experiment_result: dict[str, Any],
+    proposal: dict[str, Any],
+    promotion_request: dict[str, Any],
+    champion_path=CHAMPION_CONFIG_PATH,
+) -> dict[str, Any]:
+    """Execute one manually authorized atomic Champion replacement."""
+
+    current_champion = load_champion_config(
+        champion_path
+    )
+
+    if current_champion is None:
+        raise PromotionTransactionError(
+            "Canonical Champion is missing.",
+            status=PROMOTION_TX_AUTHORIZED,
+        )
+
+    try:
+        revalidation = (
+            revalidate_promotion_request(
+                experiment_result=(
+                    experiment_result
+                ),
+                proposal=proposal,
+                champion_config=(
+                    current_champion
+                ),
+                promotion_request=(
+                    promotion_request
+                ),
+            )
+        )
+    except PromotionRevalidationError as exc:
+        raise PromotionTransactionError(
+            "Promotion revalidation failed.",
+            status=PROMOTION_TX_AUTHORIZED,
+        ) from exc
+
+    if (
+        revalidation.get(
+            "ready_for_promotion_transaction"
+        )
+        is not True
+    ):
+        raise PromotionTransactionError(
+            "Promotion request is not ready "
+            "for a transaction.",
+            status=PROMOTION_TX_AUTHORIZED,
+        )
+
+    try:
+        staleness = (
+            verify_champion_not_stale(
+                experiment_result=(
+                    experiment_result
+                ),
+                proposal=proposal,
+                promotion_request=(
+                    promotion_request
+                ),
+                champion_config=(
+                    current_champion
+                ),
+            )
+        )
+    except StaleChampionError as exc:
+        raise PromotionTransactionError(
+            "Stale Champion protection "
+            "blocked promotion.",
+            status=PROMOTION_TX_AUTHORIZED,
+        ) from exc
+
+    if (
+        staleness.get(
+            "promotion_may_continue"
+        )
+        is not True
+    ):
+        raise PromotionTransactionError(
+            "Stale Champion protection did "
+            "not authorize continuation.",
+            status=PROMOTION_TX_AUTHORIZED,
+        )
+
+    candidate_version = (
+        promotion_request.get(
+            "candidate_version"
+        )
+    )
+
+    candidate_parameters = (
+        promotion_request.get(
+            "candidate_parameters"
+        )
+    )
+
+    candidate = build_champion_config(
+        candidate_version,
+        candidate_parameters,
+    )
+
+    if (
+        candidate["champion_version"]
+        == current_champion[
+            "champion_version"
+        ]
+    ):
+        raise PromotionTransactionError(
+            "Candidate Champion version must "
+            "differ from current Champion.",
+            status=PROMOTION_TX_AUTHORIZED,
+        )
+
+    states = [
+        PROMOTION_TX_AUTHORIZED
+    ]
+
+    _advance_transaction(
+        states,
+        PROMOTION_TX_PREPARED,
+    )
+
+    _advance_transaction(
+        states,
+        PROMOTION_TX_COMMITTING,
+    )
+
+    try:
+        promoted_champion = (
+            replace_champion_config_atomically(
+                expected_champion_version=(
+                    current_champion[
+                        "champion_version"
+                    ]
+                ),
+                expected_parameters_fingerprint=(
+                    current_champion[
+                        "parameters_fingerprint"
+                    ]
+                ),
+                champion_version=(
+                    candidate[
+                        "champion_version"
+                    ]
+                ),
+                parameters=(
+                    candidate["parameters"]
+                ),
+                path=champion_path,
+            )
+        )
+    except ChampionConfigStoreError as exc:
+        if is_valid_promotion_transition(
+            PROMOTION_TX_COMMITTING,
+            PROMOTION_TX_RECOVERY_REQUIRED,
+        ):
+            failure_status = (
+                PROMOTION_TX_RECOVERY_REQUIRED
+            )
+        else:
+            failure_status = (
+                PROMOTION_TX_COMMITTING
+            )
+
+        raise PromotionTransactionError(
+            "Atomic Champion commit failed.",
+            status=failure_status,
+        ) from exc
+
+    _advance_transaction(
+        states,
+        PROMOTION_TX_COMPLETED,
+    )
+
+    return {
+        "transaction_executor_version": (
+            PROMOTION_TRANSACTION_EXECUTOR_VERSION
+        ),
+        "status": PROMOTION_TX_COMPLETED,
+        "state_transitions": states,
+        "request_id": (
+            promotion_request.get(
+                "request_id"
+            )
+        ),
+        "test_id": (
+            promotion_request.get(
+                "test_id"
+            )
+        ),
+        "proposal_id": (
+            promotion_request.get(
+                "proposal_id"
+            )
+        ),
+        "previous_champion": (
+            current_champion
+        ),
+        "new_champion": (
+            promoted_champion
+        ),
+        "revalidation_passed": True,
+        "stale_champion_check_passed": True,
+        "champion_mutation_performed": True,
+        "transaction_executed": True,
+        "rollback_executed": False,
+        "automatic_champion_promotion_allowed": False,
+        "unattended_promotion_allowed": False,
+        "real_money_execution_allowed": False,
+        "automatic_rollback_allowed": False,
+    }

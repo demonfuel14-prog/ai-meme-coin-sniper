@@ -387,3 +387,183 @@ def initialize_champion_config(
         )
 
     return deepcopy(persisted)
+
+def replace_champion_config_atomically(
+    expected_champion_version,
+    expected_parameters_fingerprint,
+    champion_version,
+    parameters,
+    *,
+    path=CHAMPION_CONFIG_PATH,
+):
+    """Atomically replace the canonical Champion using compare-and-swap.
+
+    The existing Champion must exactly match the expected version and
+    parameter fingerprint both before staging and immediately before the
+    atomic os.replace call.
+
+    A failed replacement preserves the previous canonical Champion.
+    """
+
+    config_path = Path(path)
+
+    current = load_champion_config(
+        config_path
+    )
+
+    if current is None:
+        raise ChampionConfigStoreError(
+            "Cannot replace missing canonical "
+            "Champion configuration."
+        )
+
+    if (
+        current["champion_version"]
+        != expected_champion_version
+    ):
+        raise ChampionConfigStoreError(
+            "Canonical Champion version changed "
+            "before atomic replacement."
+        )
+
+    if (
+        current["parameters_fingerprint"]
+        != expected_parameters_fingerprint
+    ):
+        raise ChampionConfigStoreError(
+            "Canonical Champion parameters changed "
+            "before atomic replacement."
+        )
+
+    candidate = build_champion_config(
+        champion_version,
+        parameters,
+    )
+
+    if candidate == current:
+        raise ChampionConfigStoreError(
+            "Atomic Champion replacement cannot "
+            "replace the Champion with itself."
+        )
+
+    config_path.parent.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
+
+    temp_path = None
+
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=config_path.parent,
+            prefix=f".{config_path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as temp_file:
+            temp_path = Path(
+                temp_file.name
+            )
+
+            json.dump(
+                candidate,
+                temp_file,
+                indent=2,
+                sort_keys=True,
+                allow_nan=False,
+            )
+
+            temp_file.write("\n")
+            temp_file.flush()
+
+            os.fsync(
+                temp_file.fileno()
+            )
+
+        try:
+            staged_record = json.loads(
+                temp_path.read_text(
+                    encoding="utf-8"
+                )
+            )
+        except (
+            OSError,
+            json.JSONDecodeError,
+        ) as exc:
+            raise ChampionConfigStoreError(
+                "Staged Champion configuration "
+                "could not be verified."
+            ) from exc
+
+        validate_champion_config(
+            staged_record
+        )
+
+        if staged_record != candidate:
+            raise ChampionConfigStoreError(
+                "Staged Champion configuration "
+                "does not match candidate."
+            )
+
+        # Re-read immediately before commit.
+        # This narrows the stale-write window and
+        # makes the operation compare-and-swap.
+        latest = load_champion_config(
+            config_path
+        )
+
+        if latest is None:
+            raise ChampionConfigStoreError(
+                "Canonical Champion disappeared "
+                "before atomic replacement."
+            )
+
+        if (
+            latest["champion_version"]
+            != expected_champion_version
+        ):
+            raise ChampionConfigStoreError(
+                "Canonical Champion version changed "
+                "during promotion."
+            )
+
+        if (
+            latest["parameters_fingerprint"]
+            != expected_parameters_fingerprint
+        ):
+            raise ChampionConfigStoreError(
+                "Canonical Champion parameters "
+                "changed during promotion."
+            )
+
+        os.replace(
+            temp_path,
+            config_path,
+        )
+
+        temp_path = None
+
+    except ChampionConfigStoreError:
+        raise
+
+    except (
+        OSError,
+        TypeError,
+        ValueError,
+    ) as exc:
+        raise ChampionConfigStoreError(
+            "Atomic Champion replacement failed."
+        ) from exc
+
+    finally:
+        if (
+            temp_path is not None
+            and temp_path.exists()
+        ):
+            try:
+                temp_path.unlink()
+            except OSError:
+                pass
+
+    return candidate
