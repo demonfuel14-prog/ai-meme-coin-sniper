@@ -47,6 +47,11 @@ from python.promotion_idempotency import (
 )
 
 
+from python.proposal_staleness import (
+    PROPOSAL_HISTORY_PATH,
+    ProposalStalenessError,
+    reconcile_stale_proposals_after_promotion,
+)
 from python.promotion_recovery import (
     PROMOTION_RECOVERY_PATH,
     PromotionRecoveryError,
@@ -105,6 +110,7 @@ def execute_atomic_champion_promotion(
     champion_path=CHAMPION_CONFIG_PATH,
     audit_path=None,
     recovery_path=None,
+    proposal_history_path=None,
 ) -> dict[str, Any]:
     """Execute one manually authorized atomic Champion replacement."""
 
@@ -142,6 +148,27 @@ def execute_atomic_champion_promotion(
                 champion_path_object.with_name(
                     Path(
                         PROMOTION_RECOVERY_PATH
+                    ).name
+                )
+            )
+
+    if proposal_history_path is None:
+        champion_path_object = Path(
+            champion_path
+        )
+
+        if (
+            champion_path_object
+            == Path(CHAMPION_CONFIG_PATH)
+        ):
+            proposal_history_path = (
+                PROPOSAL_HISTORY_PATH
+            )
+        else:
+            proposal_history_path = (
+                champion_path_object.with_name(
+                    Path(
+                        PROPOSAL_HISTORY_PATH
                     ).name
                 )
             )
@@ -184,6 +211,26 @@ def execute_atomic_champion_promotion(
         ) from exc
 
     if idempotency["idempotent_replay"]:
+        try:
+            proposal_reconciliation = (
+                reconcile_stale_proposals_after_promotion(
+                    current_champion=current_champion,
+                    promoted_proposal_id=(
+                        promotion_request[
+                            "proposal_id"
+                        ]
+                    ),
+                    path=proposal_history_path,
+                )
+            )
+
+        except ProposalStalenessError as exc:
+            raise PromotionTransactionError(
+                "Completed promotion replay could not "
+                "reconcile stale proposals.",
+                status=PROMOTION_TX_RECOVERY_REQUIRED,
+            ) from exc
+
         return {
             "transaction_executor_version": (
                 PROMOTION_TRANSACTION_EXECUTOR_VERSION
@@ -434,6 +481,26 @@ def execute_atomic_champion_promotion(
             "Champion committed but promotion "
             "audit persistence failed.",
             status=failure_status,
+        ) from exc
+
+    try:
+        proposal_reconciliation = (
+            reconcile_stale_proposals_after_promotion(
+                current_champion=promoted_champion,
+                promoted_proposal_id=(
+                    promotion_request[
+                        "proposal_id"
+                    ]
+                ),
+                path=proposal_history_path,
+            )
+        )
+
+    except ProposalStalenessError as exc:
+        raise PromotionTransactionError(
+            "Champion promotion completed but stale "
+            "proposal reconciliation failed.",
+            status=PROMOTION_TX_RECOVERY_REQUIRED,
         ) from exc
 
     try:
