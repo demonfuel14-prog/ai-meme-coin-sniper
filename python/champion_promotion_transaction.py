@@ -47,6 +47,16 @@ from python.promotion_idempotency import (
 )
 
 
+from python.promotion_recovery import (
+    PROMOTION_RECOVERY_PATH,
+    PromotionRecoveryError,
+    mark_promotion_recovery_committing,
+    mark_promotion_recovery_completed,
+    prepare_promotion_recovery_intent,
+    recover_interrupted_promotion,
+)
+
+
 PROMOTION_TRANSACTION_EXECUTOR_VERSION = (
     "champion_promotion_transaction_v1"
 )
@@ -94,6 +104,7 @@ def execute_atomic_champion_promotion(
     promotion_request: dict[str, Any],
     champion_path=CHAMPION_CONFIG_PATH,
     audit_path=None,
+    recovery_path=None,
 ) -> dict[str, Any]:
     """Execute one manually authorized atomic Champion replacement."""
 
@@ -116,6 +127,25 @@ def execute_atomic_champion_promotion(
                 )
             )
 
+    if recovery_path is None:
+        champion_path_object = Path(
+            champion_path
+        )
+
+        if (
+            champion_path_object
+            == Path(CHAMPION_CONFIG_PATH)
+        ):
+            recovery_path = PROMOTION_RECOVERY_PATH
+        else:
+            recovery_path = (
+                champion_path_object.with_name(
+                    Path(
+                        PROMOTION_RECOVERY_PATH
+                    ).name
+                )
+            )
+
     current_champion = load_champion_config(
         champion_path
     )
@@ -125,6 +155,20 @@ def execute_atomic_champion_promotion(
             "Canonical Champion is missing.",
             status=PROMOTION_TX_AUTHORIZED,
         )
+
+    try:
+        recovery = recover_interrupted_promotion(
+            current_champion=current_champion,
+            promotion_request=promotion_request,
+            audit_path=audit_path,
+            recovery_path=recovery_path,
+        )
+
+    except PromotionRecoveryError as exc:
+        raise PromotionTransactionError(
+            "Promotion restart recovery failed.",
+            status=PROMOTION_TX_RECOVERY_REQUIRED,
+        ) from exc
 
     try:
         idempotency = evaluate_promotion_idempotency(
@@ -280,6 +324,21 @@ def execute_atomic_champion_promotion(
         )
 
 
+    try:
+        prepare_promotion_recovery_intent(
+            previous_champion=current_champion,
+            new_champion=candidate,
+            promotion_request=promotion_request,
+            path=recovery_path,
+        )
+
+    except PromotionRecoveryError as exc:
+        raise PromotionTransactionError(
+            "Promotion recovery intent could "
+            "not be persisted.",
+            status=PROMOTION_TX_RECOVERY_REQUIRED,
+        ) from exc
+
     states = [
         PROMOTION_TX_AUTHORIZED
     ]
@@ -293,6 +352,21 @@ def execute_atomic_champion_promotion(
         states,
         PROMOTION_TX_COMMITTING,
     )
+
+    try:
+        mark_promotion_recovery_committing(
+            request_id=promotion_request[
+                "request_id"
+            ],
+            path=recovery_path,
+        )
+
+    except PromotionRecoveryError as exc:
+        raise PromotionTransactionError(
+            "Promotion recovery state could "
+            "not enter COMMITTING.",
+            status=PROMOTION_TX_RECOVERY_REQUIRED,
+        ) from exc
 
     try:
         promoted_champion = (
@@ -360,6 +434,21 @@ def execute_atomic_champion_promotion(
             "Champion committed but promotion "
             "audit persistence failed.",
             status=failure_status,
+        ) from exc
+
+    try:
+        mark_promotion_recovery_completed(
+            request_id=promotion_request[
+                "request_id"
+            ],
+            path=recovery_path,
+        )
+
+    except PromotionRecoveryError as exc:
+        raise PromotionTransactionError(
+            "Champion and audit committed but "
+            "recovery completion persistence failed.",
+            status=PROMOTION_TX_RECOVERY_REQUIRED,
         ) from exc
 
     _advance_transaction(
