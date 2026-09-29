@@ -9,6 +9,7 @@ promotion, real-money execution, and automatic rollback remain disabled.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from python.champion_config_store import (
@@ -33,6 +34,11 @@ from python.promotion_revalidation import (
 from python.promotion_staleness import (
     StaleChampionError,
     verify_champion_not_stale,
+)
+from python.promotion_audit import (
+    PROMOTION_AUDIT_PATH,
+    PromotionAuditError,
+    append_promotion_audit_record,
 )
 
 
@@ -82,8 +88,28 @@ def execute_atomic_champion_promotion(
     proposal: dict[str, Any],
     promotion_request: dict[str, Any],
     champion_path=CHAMPION_CONFIG_PATH,
+    audit_path=None,
 ) -> dict[str, Any]:
     """Execute one manually authorized atomic Champion replacement."""
+
+    if audit_path is None:
+        champion_path_object = Path(
+            champion_path
+        )
+
+        if (
+            champion_path_object
+            == Path(CHAMPION_CONFIG_PATH)
+        ):
+            audit_path = PROMOTION_AUDIT_PATH
+        else:
+            audit_path = (
+                champion_path_object.with_name(
+                    Path(
+                        PROMOTION_AUDIT_PATH
+                    ).name
+                )
+            )
 
     current_champion = load_champion_config(
         champion_path
@@ -247,6 +273,32 @@ def execute_atomic_champion_promotion(
             status=failure_status,
         ) from exc
 
+    try:
+        audit_record = append_promotion_audit_record(
+            previous_champion=current_champion,
+            new_champion=promoted_champion,
+            promotion_request=promotion_request,
+            path=audit_path,
+        )
+    except PromotionAuditError as exc:
+        if is_valid_promotion_transition(
+            PROMOTION_TX_COMMITTING,
+            PROMOTION_TX_RECOVERY_REQUIRED,
+        ):
+            failure_status = (
+                PROMOTION_TX_RECOVERY_REQUIRED
+            )
+        else:
+            failure_status = (
+                PROMOTION_TX_COMMITTING
+            )
+
+        raise PromotionTransactionError(
+            "Champion committed but promotion "
+            "audit persistence failed.",
+            status=failure_status,
+        ) from exc
+
     _advance_transaction(
         states,
         PROMOTION_TX_COMPLETED,
@@ -283,6 +335,8 @@ def execute_atomic_champion_promotion(
         "stale_champion_check_passed": True,
         "champion_mutation_performed": True,
         "transaction_executed": True,
+        "audit_recorded": True,
+        "audit_record": audit_record,
         "rollback_executed": False,
         "automatic_champion_promotion_allowed": False,
         "unattended_promotion_allowed": False,

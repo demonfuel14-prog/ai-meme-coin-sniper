@@ -279,10 +279,16 @@ def test_atomic_commit_uses_one_replace(
 
     _execute(path)
 
-    assert len(replacements) == 1
+    champion_replacements = [
+        replacement
+        for replacement in replacements
+        if replacement[1] == path
+    ]
+
+    assert len(champion_replacements) == 1
 
     source, destination = (
-        replacements[0]
+        champion_replacements[0]
     )
 
     assert destination == path
