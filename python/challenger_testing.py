@@ -5,6 +5,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from python.experiment_evidence_requirements import (
+    assess_experiment_evidence_requirements,
+)
+
 from python.experiment_metrics import (
     calculate_experiment_metrics,
 )
@@ -221,6 +225,53 @@ def finalize_challenger_test_if_ready(
     if not state.get("drain_complete", False):
         return None
 
+    evidence_requirements = (
+        assess_experiment_evidence_requirements(
+            observations=int(
+                state.get(
+                    "observations",
+                    0,
+                )
+            ),
+            observation_sample_frozen=bool(
+                state.get(
+                    "observation_sample_frozen",
+                    False,
+                )
+            ),
+            drain_complete=bool(
+                state.get(
+                    "drain_complete",
+                    False,
+                )
+            ),
+            champion_summary=(
+                test_champion_summary
+            ),
+            challenger_summary=(
+                challenger_summary
+            ),
+        )
+    )
+
+    state["evidence_requirements"] = (
+        evidence_requirements
+    )
+
+    state["evidence_ready_for_evaluation"] = (
+        evidence_requirements["ready"]
+    )
+
+    state["automatic_promotion_allowed"] = False
+
+    _save_json(
+        CHALLENGER_TEST_STATE_PATH,
+        state,
+    )
+
+    if not evidence_requirements["ready"]:
+        return None
+
     test_id = state.get("test_id")
 
     if not test_id:
@@ -277,6 +328,9 @@ def finalize_challenger_test_if_ready(
         "status": TEST_STATUS_EVALUATION_READY,
         "decision": DECISION_PENDING,
         "automatic_promotion_allowed": False,
+        "evidence_requirements": (
+            evidence_requirements
+        ),
         "comparison": comparison,
         "fair_comparison": state.get(
             "fair_comparison",
