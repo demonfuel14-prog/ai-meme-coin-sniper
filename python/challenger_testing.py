@@ -89,6 +89,9 @@ def _now() -> str:
 class ChallengerExperimentPersistenceError(RuntimeError):
     """Raised when experiment JSON cannot be safely persisted."""
 
+class ChallengerExperimentRecoveryError(RuntimeError):
+    """Raised when experiment state cannot be safely recovered."""
+
 
 def _load_json(
     path: Path,
@@ -872,6 +875,139 @@ def validate_execution_model_snapshot(
             f"current model is "
             f"{current_model.get('version', 'unknown')}."
         )
+        
+def recover_challenger_start_state(
+    champion_version: str,
+) -> dict[str, Any] | None:
+    """Recover a partially persisted Challenger test start."""
+
+    history = _load_json(
+        PROPOSAL_HISTORY_PATH,
+        [],
+    )
+
+    if not isinstance(history, list):
+        raise ChallengerExperimentRecoveryError(
+            "Proposal history is invalid during "
+            "Challenger recovery."
+        )
+
+    active_indexes = [
+        index
+        for index, proposal in enumerate(history)
+        if isinstance(proposal, dict)
+        and proposal.get("champion_version")
+        == champion_version
+        and proposal.get("status")
+        in {
+            PROPOSAL_STATUS_PROPOSED,
+            PROPOSAL_STATUS_TESTING,
+        }
+    ]
+
+    if not active_indexes:
+        return None
+
+    if len(active_indexes) > 1:
+        raise ChallengerExperimentRecoveryError(
+            "Cannot recover Challenger test: "
+            "multiple active proposals exist."
+        )
+
+    index = active_indexes[0]
+    proposal = history[index]
+
+    state = load_challenger_test_state()
+
+    if state is None:
+        if (
+            proposal.get("status")
+            == PROPOSAL_STATUS_TESTING
+        ):
+            raise ChallengerExperimentRecoveryError(
+                "A TESTING proposal exists without "
+                "its Challenger test state."
+            )
+
+        return None
+
+    if state.get("status") not in ACTIVE_TEST_STATUSES:
+        if (
+            proposal.get("status")
+            == PROPOSAL_STATUS_TESTING
+        ):
+            raise ChallengerExperimentRecoveryError(
+                "A TESTING proposal does not have "
+                "a matching active test state."
+            )
+
+        return None
+
+    if (
+        state.get("proposal_id")
+        != proposal.get("proposal_id")
+    ):
+        raise ChallengerExperimentRecoveryError(
+            "Active Challenger state belongs to "
+            "a different proposal."
+        )
+
+    if (
+        state.get("champion_version")
+        != champion_version
+    ):
+        raise ChallengerExperimentRecoveryError(
+            "Active Challenger state belongs to "
+            "a different Champion version."
+        )
+
+    state_test_id = state.get("test_id")
+
+    if not state_test_id:
+        raise ChallengerExperimentRecoveryError(
+            "Active Challenger state is missing test_id."
+        )
+
+    validate_execution_model_snapshot(
+        state
+    )
+
+    if (
+        proposal.get("status")
+        == PROPOSAL_STATUS_TESTING
+    ):
+        if (
+            proposal.get("test_id")
+            != state_test_id
+        ):
+            raise ChallengerExperimentRecoveryError(
+                "TESTING proposal and Challenger "
+                "state have different test IDs."
+            )
+
+        return state
+
+    # The state was persisted but the process crashed
+    # before the proposal could be moved to TESTING.
+    proposal["status"] = (
+        PROPOSAL_STATUS_TESTING
+    )
+    proposal["test_id"] = state_test_id
+    proposal["testing_started_at"] = (
+        state.get("started_at")
+    )
+    proposal[
+        "automatic_promotion_allowed"
+    ] = AUTOMATIC_PROMOTION_ALLOWED
+
+    history[index] = proposal
+
+    _save_json(
+        PROPOSAL_HISTORY_PATH,
+        history,
+    )
+
+    return state
 
 def build_experiment_parameter_snapshots(
     current_parameters: dict[str, Any],
@@ -907,6 +1043,15 @@ def build_experiment_parameter_snapshots(
 def start_challenger_test(
     champion_version: str,
 ) -> dict[str, Any] | None:
+    recovered_state = (
+        recover_challenger_start_state(
+            champion_version
+        )
+    )
+
+    if recovered_state is not None:
+        return recovered_state
+
     history = _load_json(
         PROPOSAL_HISTORY_PATH,
         [],
@@ -940,21 +1085,14 @@ def start_challenger_test(
     index = active_indexes[0]
     proposal = history[index]
 
-    # If already testing, validate and return the
-    # existing state without resetting its progress.
-    if proposal.get("status") == PROPOSAL_STATUS_TESTING:
-        existing_state = _load_json(
-            CHALLENGER_TEST_STATE_PATH,
-            None,
+    if (
+        proposal.get("status")
+        == PROPOSAL_STATUS_TESTING
+    ):
+        raise ChallengerExperimentRecoveryError(
+            "TESTING proposal could not be "
+            "safely recovered."
         )
-
-        if isinstance(existing_state, dict):
-            validate_execution_model_snapshot(
-                existing_state
-            )
-
-        return existing_state
-
 
     current_parameters = proposal.get(
         "current_parameters",
@@ -966,8 +1104,6 @@ def start_challenger_test(
         {},
     )
 
-    # Hydrate legacy partial Champion parameters and
-    # build complete isolated experiment snapshots.
     (
         champion_parameters,
         challenger_parameters,
@@ -978,7 +1114,9 @@ def start_challenger_test(
 
     test_id = (
         "challenger_test_"
-        + datetime.now(timezone.utc).strftime(
+        + datetime.now(
+            timezone.utc
+        ).strftime(
             "%Y%m%d_%H%M%S"
         )
     )
@@ -998,8 +1136,12 @@ def start_challenger_test(
         "challenger_parameters": dict(
             challenger_parameters
         ),
-        "execution_model": get_execution_model_config(),
-        "minimum_observations": MIN_TEST_OBSERVATIONS,
+        "execution_model": (
+            get_execution_model_config()
+        ),
+        "minimum_observations": (
+            MIN_TEST_OBSERVATIONS
+        ),
         "observations": 0,
         "champion_passes": 0,
         "challenger_passes": 0,
@@ -1011,22 +1153,30 @@ def start_challenger_test(
         ),
     }
 
-    proposal["status"] = PROPOSAL_STATUS_TESTING
+    # Persist state first. If the following proposal
+    # write fails, restart recovery can reconcile the
+    # PROPOSED proposal with this existing state.
+    _save_json(
+        CHALLENGER_TEST_STATE_PATH,
+        test_state,
+    )
+
+    proposal["status"] = (
+        PROPOSAL_STATUS_TESTING
+    )
     proposal["test_id"] = test_id
     proposal["testing_started_at"] = (
         test_state["started_at"]
     )
+    proposal[
+        "automatic_promotion_allowed"
+    ] = AUTOMATIC_PROMOTION_ALLOWED
 
     history[index] = proposal
 
     _save_json(
         PROPOSAL_HISTORY_PATH,
         history,
-    )
-
-    _save_json(
-        CHALLENGER_TEST_STATE_PATH,
-        test_state,
     )
 
     return test_state
@@ -1207,9 +1357,9 @@ def _update_proposal_after_decision(
     proposal_id: str | None,
     decision: str,
     decided_at: str,
-) -> None:
+) -> bool:
     if not proposal_id:
-        return
+        return False
 
     history = _load_json(
         PROPOSAL_HISTORY_PATH,
@@ -1217,7 +1367,13 @@ def _update_proposal_after_decision(
     )
 
     if not isinstance(history, list):
-        return
+        return False
+
+    target_status = (
+        proposal_status_for_decision(
+            decision
+        )
+    )
 
     changed = False
 
@@ -1231,17 +1387,20 @@ def _update_proposal_after_decision(
         ):
             continue
 
-        proposal["decision"] = decision
-        proposal["decision_at"] = decided_at
-        proposal[
-            "automatic_promotion_allowed"
-        ] = AUTOMATIC_PROMOTION_ALLOWED
+        updates = {
+            "decision": decision,
+            "decision_at": decided_at,
+            "automatic_promotion_allowed": (
+                AUTOMATIC_PROMOTION_ALLOWED
+            ),
+            "status": target_status,
+        }
 
-        proposal["status"] = (
-            proposal_status_for_decision(decision)
-        )
+        for key, value in updates.items():
+            if proposal.get(key) != value:
+                proposal[key] = value
+                changed = True
 
-        changed = True
         break
 
     if changed:
@@ -1249,6 +1408,8 @@ def _update_proposal_after_decision(
             PROPOSAL_HISTORY_PATH,
             history,
         )
+
+    return changed
 
 def decide_challenger_test_if_ready(
 ) -> dict[str, Any] | None:
@@ -1565,7 +1726,10 @@ def recover_decided_experiment_history(
     if state is None:
         return False
 
-    if state.get("status") != TEST_STATUS_DECIDED:
+    if (
+        state.get("status")
+        != TEST_STATUS_DECIDED
+    ):
         return False
 
     test_id = state.get("test_id")
@@ -1587,12 +1751,43 @@ def recover_decided_experiment_history(
     if not isinstance(result, dict):
         return False
 
-    if result.get("decision") not in {
+    if (
+        result.get("status")
+        != TEST_STATUS_DECIDED
+    ):
+        return False
+
+    decision = result.get(
+        "decision"
+    )
+
+    if decision not in {
         DECISION_ACCEPTED,
         DECISION_REJECTED,
     }:
         return False
 
-    return record_decided_experiment(
-        result
+    decided_at = (
+        result.get("decided_at")
+        or state.get("decided_at")
+        or _now()
+    )
+
+    proposal_repaired = (
+        _update_proposal_after_decision(
+            state.get("proposal_id"),
+            decision,
+            decided_at,
+        )
+    )
+
+    history_recorded = (
+        record_decided_experiment(
+            result
+        )
+    )
+
+    return (
+        proposal_repaired
+        or history_recorded
     )
