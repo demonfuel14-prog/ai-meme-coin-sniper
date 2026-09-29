@@ -49,6 +49,11 @@ from python.daily_limits import (
     get_daily_limits,
 )
 
+from python.experiment_database_dashboard import (
+    build_experiment_database_dashboard_status,
+)
+
+
 app = Flask(__name__)
 
 BASE_DIR = Path(__file__).parent
@@ -397,6 +402,13 @@ def learning_engine_data():
         "evidence": evidence,
     })
 
+
+
+@app.route("/api/experiment-database")
+def experiment_database_status():
+    return jsonify(
+        build_experiment_database_dashboard_status()
+    )
 
 
 @app.route("/api/phase4-experiment")
@@ -1314,7 +1326,110 @@ DASHBOARD_HTML = """
         <span id="ccDecision">Checking...</span><br>
 
         Auto Promotion:
-        <span id="ccAutoPromotion">Checking...</span>
+        <span id="ccAutoPromotion">Checking..
+<section id="experimentDatabasePanel">
+    <h2>🧠 Experiment Database — Historical Memory</h2>
+
+    <div class="muted">
+        READ-ONLY HISTORICAL MEMORY — this panel can inspect prior
+        experiments and evidence only. It has no Champion or execution
+        authority.
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <div class="label">DATABASE STATUS</div>
+            <div class="value" id="experimentDatabaseStatus">
+                LOADING
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="label">IMMUTABLE REVISIONS</div>
+            <div class="value" id="experimentDatabaseRevisions">
+                0
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="label">UNIQUE TESTS</div>
+            <div class="value" id="experimentDatabaseTests">
+                0
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="label">REJECTED REVISIONS</div>
+            <div class="value" id="experimentDatabaseRejected">
+                0
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="label">SOURCE EVIDENCE IDENTITY</div>
+        <div
+            id="experimentDatabaseSourceHash"
+            style="overflow-wrap:anywhere;"
+        >
+            —
+        </div>
+    </div>
+
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Test</th>
+                    <th>Proposal</th>
+                    <th>Champion</th>
+                    <th>Challenger</th>
+                    <th>Status</th>
+                    <th>Decision</th>
+                    <th>Parameter Identity</th>
+                </tr>
+            </thead>
+            <tbody id="experimentDatabaseRows">
+                <tr>
+                    <td colspan="7">
+                        Loading historical experiment memory...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <details>
+        <summary>Champion / Challenger relationship memory</summary>
+        <pre
+            id="experimentDatabaseRelationshipSummary"
+            style="white-space:pre-wrap;overflow-wrap:anywhere;"
+        >Loading...</pre>
+    </details>
+
+    <details>
+        <summary>Proposal → experiment → decision linkage</summary>
+        <pre
+            id="experimentDatabaseLifecycleSummary"
+            style="white-space:pre-wrap;overflow-wrap:anywhere;"
+        >Loading...</pre>
+    </details>
+
+    <details>
+        <summary>Rejected / negative experiment memory</summary>
+        <pre
+            id="experimentDatabaseNegativeSummary"
+            style="white-space:pre-wrap;overflow-wrap:anywhere;"
+        >Loading...</pre>
+    </details>
+
+    <div class="muted">
+        Historical memory is informational only. Existing source histories
+        remain authoritative.
+    </div>
+</section>
+
+.</span>
     </div>
 
     <div class="muted">
@@ -2646,6 +2761,242 @@ async function updatePhase5ChampionStatus() {
         );
     }
 }
+
+
+async function updateExperimentDatabaseDashboard() {
+    const setText = (id, value) => {
+        const element = document.getElementById(id);
+
+        if (element) {
+            element.textContent =
+                value === null || value === undefined
+                    ? "—"
+                    : String(value);
+        }
+    };
+
+    const setJson = (id, value) => {
+        const element = document.getElementById(id);
+
+        if (!element) {
+            return;
+        }
+
+        if (value === null || value === undefined) {
+            element.textContent = "UNAVAILABLE";
+            return;
+        }
+
+        element.textContent = JSON.stringify(
+            value,
+            null,
+            2
+        );
+    };
+
+    try {
+        const response = await fetch(
+            "/api/experiment-database"
+        );
+
+        const data = await response.json();
+
+        if (!data.available) {
+            setText(
+                "experimentDatabaseStatus",
+                "UNAVAILABLE"
+            );
+
+            setText(
+                "experimentDatabaseRevisions",
+                0
+            );
+
+            setText(
+                "experimentDatabaseTests",
+                0
+            );
+
+            setText(
+                "experimentDatabaseRejected",
+                0
+            );
+
+            setText(
+                "experimentDatabaseSourceHash",
+                "UNAVAILABLE"
+            );
+
+            const rows = document.getElementById(
+                "experimentDatabaseRows"
+            );
+
+            if (rows) {
+                rows.replaceChildren();
+
+                const row = document.createElement(
+                    "tr"
+                );
+
+                const cell = document.createElement(
+                    "td"
+                );
+
+                cell.colSpan = 7;
+                cell.textContent =
+                    "Experiment Database unavailable — "
+                    + "historical memory remains fail-closed.";
+
+                row.appendChild(cell);
+                rows.appendChild(row);
+            }
+
+            setJson(
+                "experimentDatabaseRelationshipSummary",
+                null
+            );
+
+            setJson(
+                "experimentDatabaseLifecycleSummary",
+                null
+            );
+
+            setJson(
+                "experimentDatabaseNegativeSummary",
+                null
+            );
+
+            return;
+        }
+
+        setText(
+            "experimentDatabaseStatus",
+            "READ ONLY"
+        );
+
+        setText(
+            "experimentDatabaseRevisions",
+            data.experiment_revision_count ?? 0
+        );
+
+        setText(
+            "experimentDatabaseTests",
+            data.unique_test_count ?? 0
+        );
+
+        setText(
+            "experimentDatabaseRejected",
+            data.rejected_revisions ?? 0
+        );
+
+        setText(
+            "experimentDatabaseSourceHash",
+            data.source_evidence_sha256 ?? "—"
+        );
+
+        const rows = document.getElementById(
+            "experimentDatabaseRows"
+        );
+
+        if (rows) {
+            rows.replaceChildren();
+
+            const experiments =
+                data.recent_experiments || [];
+
+            if (experiments.length === 0) {
+                const row = document.createElement(
+                    "tr"
+                );
+
+                const cell = document.createElement(
+                    "td"
+                );
+
+                cell.colSpan = 7;
+                cell.textContent =
+                    "No indexed experiment history.";
+
+                row.appendChild(cell);
+                rows.appendChild(row);
+            } else {
+                experiments.forEach(
+                    (experiment) => {
+                        const row =
+                            document.createElement(
+                                "tr"
+                            );
+
+                        const values = [
+                            experiment.test_id ?? "—",
+                            experiment.proposal_id ?? "—",
+                            experiment.champion_version ?? "—",
+                            experiment.challenger_version ?? "—",
+                            experiment.lifecycle_status ?? "—",
+                            experiment.decision ?? "—",
+                            (
+                                experiment
+                                .parameter_only_configuration_fingerprint
+                                ?? "—"
+                            ),
+                        ];
+
+                        values.forEach(
+                            (value) => {
+                                const cell =
+                                    document.createElement(
+                                        "td"
+                                    );
+
+                                cell.textContent =
+                                    String(value);
+
+                                row.appendChild(
+                                    cell
+                                );
+                            }
+                        );
+
+                        rows.appendChild(row);
+                    }
+                );
+            }
+        }
+
+        setJson(
+            "experimentDatabaseRelationshipSummary",
+            data.relationship_summary
+        );
+
+        setJson(
+            "experimentDatabaseLifecycleSummary",
+            data.lifecycle_summary
+        );
+
+        setJson(
+            "experimentDatabaseNegativeSummary",
+            data.negative_memory_summary
+        );
+
+    } catch (error) {
+        console.error(
+            "Experiment Database dashboard update failed:",
+            error
+        );
+
+        setText(
+            "experimentDatabaseStatus",
+            "UNAVAILABLE"
+        );
+    }
+}
+
+updateExperimentDatabaseDashboard();
+
+setInterval(
+    updateExperimentDatabaseDashboard,
+    60000
+);
 
 document.addEventListener(
     "DOMContentLoaded",
