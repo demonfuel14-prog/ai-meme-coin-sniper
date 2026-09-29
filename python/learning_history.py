@@ -908,7 +908,7 @@ def recover_learning_history_from_proposal_history(
 
     return summary
 
-def evaluate_and_record_learning(
+def _evaluate_and_record_learning_without_experiment_database_context(
     champion_version: str,
     current_parameters: dict[str, Any],
     paper_summary: dict[str, Any],
@@ -1135,3 +1135,89 @@ def evaluate_and_record_learning(
         ),
         "recovery": recovery,
     }
+
+
+def evaluate_and_record_learning(
+    champion_version: str,
+    current_parameters: dict[str, Any],
+    paper_summary: dict[str, Any],
+    selection_dataset: dict[str, Any],
+    learning_history_path: Path = LEARNING_HISTORY_PATH,
+    candidate: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Run Learning Engine evaluation with read-only experiment memory.
+
+    The existing persistence/recovery evaluator remains authoritative.
+    Experiment Database memory is attached only as informational context
+    after the protected evaluation completes. Historical memory cannot
+    accept/reject proposals, mutate Champion, promote, roll back, or trade.
+    """
+    from python.experiment_database import (
+        EXPERIMENT_DATABASE_PATH,
+    )
+    from python.execution_simulator import (
+        get_execution_model_config,
+    )
+    from python.learning_experiment_database_context import (
+        build_learning_experiment_database_context,
+    )
+
+    result = (
+        _evaluate_and_record_learning_without_experiment_database_context(
+            champion_version=champion_version,
+            current_parameters=current_parameters,
+            paper_summary=paper_summary,
+            selection_dataset=selection_dataset,
+            learning_history_path=learning_history_path,
+            candidate=candidate,
+        )
+    )
+
+    proposal = result.get(
+        "proposal"
+    )
+
+    proposed_parameters = None
+
+    if isinstance(
+        proposal,
+        dict,
+    ):
+        value = proposal.get(
+            "proposed_parameters"
+        )
+
+        if isinstance(
+            value,
+            dict,
+        ):
+            proposed_parameters = dict(
+                value
+            )
+
+    experiment_database_context = (
+        build_learning_experiment_database_context(
+            current_parameters=(
+                current_parameters
+            ),
+            proposed_parameters=(
+                proposed_parameters
+            ),
+            execution_model=(
+                get_execution_model_config()
+            ),
+            database_path=(
+                EXPERIMENT_DATABASE_PATH
+            ),
+        )
+    )
+
+    enriched = deepcopy(
+        result
+    )
+
+    enriched[
+        "experiment_database_context"
+    ] = experiment_database_context
+
+    return enriched
