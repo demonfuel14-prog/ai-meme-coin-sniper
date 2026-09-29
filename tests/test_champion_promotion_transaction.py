@@ -689,3 +689,233 @@ def test_deterministic_target_version_is_committed(
         second["new_champion"]["champion_version"]
         == "strategy_15"
     )
+
+
+def test_rollback_snapshot_exists_before_champion_commit(
+    tmp_path,
+    monkeypatch,
+):
+    import python.champion_promotion_transaction as transaction_module
+
+    from python.champion_config_store import (
+        ChampionConfigStoreError,
+        initialize_champion_config,
+        load_champion_config,
+    )
+    from python.champion_promotion_transaction import (
+        PromotionTransactionError,
+    )
+    from python.rollback_snapshot import (
+        load_rollback_snapshot_history,
+    )
+
+    champion_path = (
+        tmp_path / "champion_config.json"
+    )
+    audit_path = (
+        tmp_path / "promotion_audit_history.json"
+    )
+    recovery_path = (
+        tmp_path / "promotion_recovery_state.json"
+    )
+    proposal_history_path = (
+        tmp_path / "strategy_proposal_history.json"
+    )
+    challenger_state_path = (
+        tmp_path / "challenger_test_state.json"
+    )
+    rollback_path = (
+        tmp_path / "rollback_snapshot_history.json"
+    )
+
+    request = _request()
+    request["target_champion_version"] = (
+        "strategy_15"
+    )
+
+    initialize_champion_config(
+        request["from_champion_version"],
+        request["from_parameters"],
+        path=champion_path,
+    )
+
+    observed = {}
+
+    def fail_after_snapshot(**kwargs):
+        history = (
+            load_rollback_snapshot_history(
+                rollback_path
+            )
+        )
+
+        assert len(history) == 1
+        assert (
+            history[0]["source_champion"][
+                "champion_version"
+            ]
+            == "strategy_14"
+        )
+        assert (
+            history[0]["target_champion"][
+                "champion_version"
+            ]
+            == "strategy_15"
+        )
+
+        canonical = load_champion_config(
+            champion_path
+        )
+
+        assert (
+            canonical["champion_version"]
+            == "strategy_14"
+        )
+
+        observed["snapshot_before_commit"] = True
+
+        raise ChampionConfigStoreError(
+            "forced commit failure"
+        )
+
+    monkeypatch.setattr(
+        transaction_module,
+        "replace_champion_config_atomically",
+        fail_after_snapshot,
+    )
+
+    with pytest.raises(
+        PromotionTransactionError
+    ):
+        transaction_module.execute_atomic_champion_promotion(
+            experiment_result=_experiment(),
+            proposal=_proposal(),
+            promotion_request=request,
+            champion_path=champion_path,
+            audit_path=audit_path,
+            recovery_path=recovery_path,
+            proposal_history_path=(
+                proposal_history_path
+            ),
+            challenger_test_state_path=(
+                challenger_state_path
+            ),
+            rollback_snapshot_path=(
+                rollback_path
+            ),
+        )
+
+    assert (
+        observed["snapshot_before_commit"]
+        is True
+    )
+
+    canonical = load_champion_config(
+        champion_path
+    )
+
+    assert (
+        canonical["champion_version"]
+        == "strategy_14"
+    )
+
+    history = (
+        load_rollback_snapshot_history(
+            rollback_path
+        )
+    )
+
+    assert len(history) == 1
+    assert (
+        history[0]["automatic_rollback_allowed"]
+        is False
+    )
+    assert (
+        history[0]["rollback_executed"]
+        is False
+    )
+
+
+def test_snapshot_failure_blocks_champion_mutation(
+    tmp_path,
+    monkeypatch,
+):
+    import python.champion_promotion_transaction as transaction_module
+
+    from python.champion_config_store import (
+        initialize_champion_config,
+        load_champion_config,
+    )
+    from python.champion_promotion_contract import (
+        PROMOTION_TX_PREPARED,
+    )
+    from python.champion_promotion_transaction import (
+        PromotionTransactionError,
+    )
+    from python.rollback_snapshot import (
+        RollbackSnapshotError,
+    )
+
+    champion_path = (
+        tmp_path / "champion_config.json"
+    )
+
+    request = _request()
+    request["target_champion_version"] = (
+        "strategy_15"
+    )
+
+    initialize_champion_config(
+        request["from_champion_version"],
+        request["from_parameters"],
+        path=champion_path,
+    )
+
+    def fail_snapshot(**kwargs):
+        raise RollbackSnapshotError(
+            "forced snapshot failure"
+        )
+
+    monkeypatch.setattr(
+        transaction_module,
+        "append_pre_promotion_rollback_snapshot",
+        fail_snapshot,
+    )
+
+    with pytest.raises(
+        PromotionTransactionError
+    ) as error:
+        transaction_module.execute_atomic_champion_promotion(
+            experiment_result=_experiment(),
+            proposal=_proposal(),
+            promotion_request=request,
+            champion_path=champion_path,
+            audit_path=(
+                tmp_path / "audit.json"
+            ),
+            recovery_path=(
+                tmp_path / "recovery.json"
+            ),
+            proposal_history_path=(
+                tmp_path / "proposals.json"
+            ),
+            challenger_test_state_path=(
+                tmp_path / "challenger.json"
+            ),
+            rollback_snapshot_path=(
+                tmp_path / "rollback.json"
+            ),
+        )
+
+    assert (
+        error.value.status
+        == PROMOTION_TX_PREPARED
+    )
+
+    canonical = load_champion_config(
+        champion_path
+    )
+
+    assert (
+        canonical["champion_version"]
+        == "strategy_14"
+    )

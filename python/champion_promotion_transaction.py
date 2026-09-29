@@ -8,6 +8,7 @@ promotion, real-money execution, and automatic rollback remain disabled.
 """
 
 from __future__ import annotations
+from python.rollback_snapshot import ROLLBACK_SNAPSHOT_HISTORY_PATH, RollbackSnapshotError, append_pre_promotion_rollback_snapshot
 from python.champion_versioning import resolve_promotion_target_version
 
 from pathlib import Path
@@ -118,8 +119,13 @@ def execute_atomic_champion_promotion(
     recovery_path=None,
     proposal_history_path=None,
     challenger_test_state_path=None,
+    rollback_snapshot_path=None,
 ) -> dict[str, Any]:
     """Execute one manually authorized atomic Champion replacement."""
+
+    champion_path_object = Path(
+        champion_path
+    )
 
     if audit_path is None:
         champion_path_object = Path(
@@ -200,6 +206,23 @@ def execute_atomic_champion_promotion(
                     ).name
                 )
             )
+    if rollback_snapshot_path is None:
+        if (
+            champion_path_object
+            == Path(CHAMPION_CONFIG_PATH)
+        ):
+            rollback_snapshot_path = (
+                ROLLBACK_SNAPSHOT_HISTORY_PATH
+            )
+        else:
+            rollback_snapshot_path = (
+                champion_path_object.with_name(
+                    Path(
+                        ROLLBACK_SNAPSHOT_HISTORY_PATH
+                    ).name
+                )
+            )
+
     current_champion = load_champion_config(
         champion_path
     )
@@ -457,6 +480,23 @@ def execute_atomic_champion_promotion(
         states,
         PROMOTION_TX_PREPARED,
     )
+
+    try:
+        rollback_snapshot = (
+            append_pre_promotion_rollback_snapshot(
+                previous_champion=current_champion,
+                new_champion=candidate,
+                promotion_request=promotion_request,
+                path=rollback_snapshot_path,
+            )
+        )
+
+    except RollbackSnapshotError as exc:
+        raise PromotionTransactionError(
+            "Pre-promotion rollback snapshot "
+            "could not be persisted.",
+            status=PROMOTION_TX_PREPARED,
+        ) from exc
 
     _advance_transaction(
         states,
