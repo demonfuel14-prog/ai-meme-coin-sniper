@@ -1,10 +1,11 @@
-"""Phase 5 accepted-experiment promotion revalidation.
+"""Final pre-transaction revalidation for Phase 5 Champion promotion.
 
-This module revalidates a Phase 4 accepted Challenger experiment before
-a protected Champion-promotion transaction may proceed.
+This module verifies that the accepted experiment, proposal, canonical
+Champion, and authorized promotion request still describe exactly the same
+promotion.
 
-It does not mutate the Champion, persist a promotion, execute trades,
-perform rollback, or replace the stale-Champion protection added later.
+It performs no Champion mutation, persistence, trading, promotion, or
+rollback.
 """
 
 from __future__ import annotations
@@ -12,8 +13,16 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
-from python.challenger_testing import (
-    compare_final_test_performance,
+from python.champion_config_store import (
+    ChampionConfigStoreError,
+    build_parameter_fingerprint,
+    validate_champion_config,
+)
+from python.champion_promotion_contract import (
+    AUTOMATIC_CHAMPION_PROMOTION_ALLOWED,
+    AUTOMATIC_ROLLBACK_ALLOWED,
+    REAL_MONEY_EXECUTION_ALLOWED,
+    UNATTENDED_PROMOTION_ALLOWED,
 )
 from python.experiment_contract import (
     DECISION_ACCEPTED,
@@ -21,19 +30,17 @@ from python.experiment_contract import (
     PROPOSAL_STATUS_ACCEPTED_PENDING_PROMOTION,
     TEST_STATUS_DECIDED,
 )
-from python.experiment_decision import (
-    evaluate_final_experiment_decision,
-)
-from python.experiment_evidence_requirements import (
-    assess_experiment_evidence_requirements,
-)
-from python.experiment_rejection_rules import (
-    evaluate_experiment_rejection_rules,
+from python.manual_promotion import (
+    MANUAL_PROMOTION_GATE_VERSION,
 )
 from python.promotion_request import (
     PROMOTION_REQUEST_STATUS_AUTHORIZED,
-    PROMOTION_REQUEST_STATUS_BLOCKED,
-    evaluate_promotion_request,
+    PROMOTION_REQUEST_VERSION,
+)
+from python.strategy_parameter_registry import (
+    StrategyParameterValidationError,
+    merge_strategy_parameters,
+    validate_strategy_parameters,
 )
 
 
@@ -41,262 +48,234 @@ PROMOTION_REVALIDATION_VERSION = (
     "promotion_revalidation_v1"
 )
 
-REVALIDATION_STATUS_READY = "REVALIDATED"
-REVALIDATION_STATUS_BLOCKED = "BLOCKED"
+
+class PromotionRevalidationError(RuntimeError):
+    """Raised when a promotion fails final pre-transaction validation."""
 
 
-def _append_reason(
-    reasons: list[str],
-    reason: str,
-) -> None:
-    if reason not in reasons:
-        reasons.append(reason)
+def _require_dict(
+    value: Any,
+    name: str,
+) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise PromotionRevalidationError(
+            f"{name} must be a dictionary."
+        )
+
+    return value
 
 
-def _nonempty_string(value: Any) -> bool:
-    return (
-        isinstance(value, str)
-        and bool(value.strip())
-        and value == value.strip()
-    )
+def _require_identifier(
+    value: Any,
+    name: str,
+) -> str:
+    if (
+        not isinstance(value, str)
+        or not value.strip()
+        or value != value.strip()
+    ):
+        raise PromotionRevalidationError(
+            f"{name} must be a non-empty trimmed string."
+        )
+
+    return value
 
 
-def _drain_is_complete(
-    draining: dict[str, Any],
-) -> bool:
-    completed_at = draining.get(
-        "completed_at"
-    )
-
+def _complete_parameters(
+    value: Any,
+    name: str,
+) -> dict[str, Any]:
     try:
-        champion_open = int(
-            draining.get(
-                "champion_open_positions",
-                -1,
-            )
+        validated = validate_strategy_parameters(
+            value,
+            require_all=True,
         )
-        challenger_open = int(
-            draining.get(
-                "challenger_open_positions",
-                -1,
-            )
+    except (
+        StrategyParameterValidationError,
+        TypeError,
+        ValueError,
+    ) as error:
+        raise PromotionRevalidationError(
+            f"{name} must contain a complete "
+            "valid strategy configuration."
+        ) from error
+
+    return dict(validated)
+
+
+def _require_false(
+    record: dict[str, Any],
+    key: str,
+    source: str,
+) -> None:
+    if record.get(key) is not False:
+        raise PromotionRevalidationError(
+            f"{source}.{key} must be False."
         )
-    except (TypeError, ValueError):
-        return False
-
-    return (
-        _nonempty_string(completed_at)
-        and champion_open == 0
-        and challenger_open == 0
-    )
 
 
-def revalidate_accepted_experiment(
+def _require_optional_false(
+    record: dict[str, Any],
+    key: str,
+    source: str,
+) -> None:
+    if (
+        key in record
+        and record.get(key) is not False
+    ):
+        raise PromotionRevalidationError(
+            f"{source}.{key} cannot enable "
+            "a protected safety capability."
+        )
+
+
+def _require_global_safety() -> None:
+    if AUTOMATIC_CHAMPION_PROMOTION_ALLOWED is not False:
+        raise PromotionRevalidationError(
+            "Automatic Champion promotion must remain disabled."
+        )
+
+    if UNATTENDED_PROMOTION_ALLOWED is not False:
+        raise PromotionRevalidationError(
+            "Unattended promotion must remain disabled."
+        )
+
+    if REAL_MONEY_EXECUTION_ALLOWED is not False:
+        raise PromotionRevalidationError(
+            "Real-money execution must remain disabled."
+        )
+
+    if AUTOMATIC_ROLLBACK_ALLOWED is not False:
+        raise PromotionRevalidationError(
+            "Automatic rollback must remain disabled."
+        )
+
+
+def revalidate_promotion_request(
     *,
     experiment_result: dict[str, Any],
     proposal: dict[str, Any],
+    champion_config: dict[str, Any],
     promotion_request: dict[str, Any],
 ) -> dict[str, Any]:
-    """Revalidate an accepted experiment from its protected evidence.
+    """Revalidate every protected fact immediately before a transaction.
 
-    This function deliberately does not compare against the *current*
-    canonical Champion. Stale-Champion protection is a separate Phase 5
-    boundary and is added in Step 6.
+    Success means only that a later protected transaction may be prepared.
+    It does not authorize automatic execution and does not change Champion.
     """
 
-    reasons: list[str] = []
+    _require_global_safety()
 
-    if not isinstance(
+    experiment = _require_dict(
         experiment_result,
-        dict,
-    ):
-        return {
-            "revalidation_version": (
-                PROMOTION_REVALIDATION_VERSION
-            ),
-            "ready": False,
-            "status": (
-                REVALIDATION_STATUS_BLOCKED
-            ),
-            "reasons": [
-                "invalid_experiment_result"
-            ],
-            "recomputed_evidence_requirements": None,
-            "recomputed_comparison": None,
-            "recomputed_rejection_rules": None,
-            "recomputed_final_decision": None,
-            "champion_mutation_performed": False,
-            "transaction_executed": False,
-        }
+        "experiment_result",
+    )
 
-    if not isinstance(proposal, dict):
-        _append_reason(
-            reasons,
-            "invalid_proposal",
-        )
+    proposal_record = _require_dict(
+        proposal,
+        "proposal",
+    )
 
-    if not isinstance(
+    request = _require_dict(
         promotion_request,
-        dict,
-    ):
-        _append_reason(
-            reasons,
-            "invalid_promotion_request",
-        )
+        "promotion_request",
+    )
 
-    if reasons:
-        return {
-            "revalidation_version": (
-                PROMOTION_REVALIDATION_VERSION
-            ),
-            "ready": False,
-            "status": (
-                REVALIDATION_STATUS_BLOCKED
-            ),
-            "reasons": reasons,
-            "recomputed_evidence_requirements": None,
-            "recomputed_comparison": None,
-            "recomputed_rejection_rules": None,
-            "recomputed_final_decision": None,
-            "champion_mutation_performed": False,
-            "transaction_executed": False,
-        }
+    try:
+        canonical_champion = (
+            validate_champion_config(
+                champion_config
+            )
+        )
+    except ChampionConfigStoreError as error:
+        raise PromotionRevalidationError(
+            "Canonical Champion configuration is invalid."
+        ) from error
 
     # ------------------------------------------------------------
-    # Stored Phase 4 terminal state
+    # Validate authorized Phase 5 request
     # ------------------------------------------------------------
 
     if (
-        experiment_result.get("status")
-        != TEST_STATUS_DECIDED
+        request.get("request_version")
+        != PROMOTION_REQUEST_VERSION
     ):
-        _append_reason(
-            reasons,
-            "experiment_not_decided",
+        raise PromotionRevalidationError(
+            "Promotion request version mismatch."
         )
 
     if (
-        experiment_result.get("decision")
-        != DECISION_ACCEPTED
-    ):
-        _append_reason(
-            reasons,
-            "experiment_not_accepted",
-        )
-
-    if (
-        experiment_result.get(
-            "promotion_status"
-        )
-        != PROMOTION_STATUS_PENDING_MANUAL
-    ):
-        _append_reason(
-            reasons,
-            "promotion_not_pending_manual",
-        )
-
-    if (
-        experiment_result.get(
-            "automatic_promotion_allowed"
-        )
-        is not False
-    ):
-        _append_reason(
-            reasons,
-            "unsafe_experiment_promotion_flag",
-        )
-
-    if (
-        experiment_result.get(
-            "fair_comparison"
-        )
-        is not True
-    ):
-        _append_reason(
-            reasons,
-            "fair_comparison_not_verified",
-        )
-
-    # ------------------------------------------------------------
-    # Proposal state
-    # ------------------------------------------------------------
-
-    if (
-        proposal.get("status")
-        != PROPOSAL_STATUS_ACCEPTED_PENDING_PROMOTION
-    ):
-        _append_reason(
-            reasons,
-            "proposal_not_pending_promotion",
-        )
-
-    if (
-        proposal.get("decision")
-        != DECISION_ACCEPTED
-    ):
-        _append_reason(
-            reasons,
-            "proposal_not_accepted",
-        )
-
-    if (
-        proposal.get(
-            "automatic_promotion_allowed"
-        )
-        is not False
-    ):
-        _append_reason(
-            reasons,
-            "unsafe_proposal_promotion_flag",
-        )
-
-    # ------------------------------------------------------------
-    # Promotion request safety
-    # ------------------------------------------------------------
-
-    if (
-        promotion_request.get("status")
+        request.get("status")
         != PROMOTION_REQUEST_STATUS_AUTHORIZED
     ):
-        _append_reason(
-            reasons,
-            "promotion_request_not_authorized",
+        raise PromotionRevalidationError(
+            "Promotion request is not authorized "
+            "for transaction preparation."
+        )
+
+    request_id = _require_identifier(
+        request.get("request_id"),
+        "promotion_request.request_id",
+    )
+
+    test_id = _require_identifier(
+        request.get("test_id"),
+        "promotion_request.test_id",
+    )
+
+    proposal_id = _require_identifier(
+        request.get("proposal_id"),
+        "promotion_request.proposal_id",
+    )
+
+    from_champion_version = _require_identifier(
+        request.get("from_champion_version"),
+        "promotion_request.from_champion_version",
+    )
+
+    candidate_version = _require_identifier(
+        request.get("candidate_version"),
+        "promotion_request.candidate_version",
+    )
+
+    if candidate_version == from_champion_version:
+        raise PromotionRevalidationError(
+            "Candidate version must differ from Champion."
         )
 
     if (
-        promotion_request.get(
-            "manual_approval_received"
+        request.get("manual_gate_version")
+        != MANUAL_PROMOTION_GATE_VERSION
+    ):
+        raise PromotionRevalidationError(
+            "Manual promotion gate version mismatch."
         )
+
+    if (
+        request.get("manual_approval_received")
         is not True
     ):
-        _append_reason(
-            reasons,
-            "manual_approval_not_verified",
+        raise PromotionRevalidationError(
+            "Explicit manual approval is required."
         )
 
     if (
-        promotion_request.get(
-            "requires_manual_execution"
-        )
+        request.get("requires_manual_execution")
         is not True
     ):
-        _append_reason(
-            reasons,
-            "manual_execution_not_required",
+        raise PromotionRevalidationError(
+            "Promotion must require manual execution."
         )
 
     if (
-        promotion_request.get(
-            "automatic_execution"
-        )
+        request.get("automatic_execution")
         is not False
     ):
-        _append_reason(
-            reasons,
-            "automatic_execution_enabled",
+        raise PromotionRevalidationError(
+            "Automatic promotion execution is prohibited."
         )
 
-    unsafe_false_fields = (
+    for key in (
         "automatic_champion_promotion_allowed",
         "unattended_promotion_allowed",
         "real_money_execution_allowed",
@@ -304,610 +283,380 @@ def revalidate_accepted_experiment(
         "champion_mutation_performed",
         "transaction_executed",
         "rollback_executed",
-    )
-
-    for field in unsafe_false_fields:
-        if (
-            promotion_request.get(field)
-            is not False
-        ):
-            _append_reason(
-                reasons,
-                f"unsafe_request_field:{field}",
-            )
+    ):
+        _require_false(
+            request,
+            key,
+            "promotion_request",
+        )
 
     # ------------------------------------------------------------
-    # Cross-layer identity binding
+    # Revalidate canonical current Champion
     # ------------------------------------------------------------
 
-    result_test_id = (
-        experiment_result.get("test_id")
-    )
-    result_proposal_id = (
-        experiment_result.get("proposal_id")
-    )
-    result_champion_version = (
-        experiment_result.get(
+    canonical_version = (
+        canonical_champion[
             "champion_version"
-        )
-    )
-    result_challenger_version = (
-        experiment_result.get(
-            "challenger_version"
-        )
+        ]
     )
 
-    if not _nonempty_string(
-        result_test_id
+    canonical_parameters = deepcopy(
+        canonical_champion[
+            "parameters"
+        ]
+    )
+
+    canonical_fingerprint = (
+        canonical_champion[
+            "parameters_fingerprint"
+        ]
+    )
+
+    if (
+        from_champion_version
+        != canonical_version
     ):
-        _append_reason(
-            reasons,
-            "invalid_experiment_test_id",
+        raise PromotionRevalidationError(
+            "Promotion request Champion version "
+            "does not match the canonical Champion."
         )
 
-    if not _nonempty_string(
-        result_proposal_id
-    ):
-        _append_reason(
-            reasons,
-            "invalid_experiment_proposal_id",
+    request_from_parameters = (
+        _complete_parameters(
+            request.get("from_parameters"),
+            "promotion_request.from_parameters",
         )
+    )
 
-    if not _nonempty_string(
-        result_champion_version
+    if (
+        request_from_parameters
+        != canonical_parameters
     ):
-        _append_reason(
-            reasons,
-            "invalid_experiment_champion_version",
-        )
-
-    if not _nonempty_string(
-        result_challenger_version
-    ):
-        _append_reason(
-            reasons,
-            "invalid_experiment_challenger_version",
+        raise PromotionRevalidationError(
+            "Promotion request Champion parameters "
+            "do not match the canonical Champion."
         )
 
     if (
-        promotion_request.get("test_id")
-        != result_test_id
+        request.get(
+            "from_parameters_fingerprint"
+        )
+        != canonical_fingerprint
     ):
-        _append_reason(
-            reasons,
-            "test_id_mismatch",
+        raise PromotionRevalidationError(
+            "Promotion request Champion fingerprint "
+            "does not match the canonical Champion."
+        )
+
+    # ------------------------------------------------------------
+    # Revalidate candidate snapshot + fingerprint
+    # ------------------------------------------------------------
+
+    candidate_parameters = (
+        _complete_parameters(
+            request.get(
+                "candidate_parameters"
+            ),
+            "promotion_request.candidate_parameters",
+        )
+    )
+
+    candidate_fingerprint = (
+        build_parameter_fingerprint(
+            candidate_parameters
+        )
+    )
+
+    if (
+        request.get(
+            "candidate_parameters_fingerprint"
+        )
+        != candidate_fingerprint
+    ):
+        raise PromotionRevalidationError(
+            "Candidate parameter fingerprint "
+            "integrity check failed."
+        )
+
+    # ------------------------------------------------------------
+    # Revalidate final accepted experiment
+    # ------------------------------------------------------------
+
+    if (
+        experiment.get("status")
+        != TEST_STATUS_DECIDED
+    ):
+        raise PromotionRevalidationError(
+            "Experiment is not in DECIDED state."
         )
 
     if (
-        proposal.get("proposal_id")
-        != result_proposal_id
-        or promotion_request.get(
-            "proposal_id"
-        )
-        != result_proposal_id
+        experiment.get("decision")
+        != DECISION_ACCEPTED
     ):
-        _append_reason(
-            reasons,
-            "proposal_id_mismatch",
+        raise PromotionRevalidationError(
+            "Experiment is not ACCEPTED."
         )
 
     if (
-        proposal.get("champion_version")
-        != result_champion_version
-        or promotion_request.get(
-            "from_champion_version"
-        )
-        != result_champion_version
+        experiment.get("promotion_status")
+        != PROMOTION_STATUS_PENDING_MANUAL
     ):
-        _append_reason(
-            reasons,
-            "experiment_champion_identity_mismatch",
+        raise PromotionRevalidationError(
+            "Experiment is not pending manual promotion."
+        )
+
+    _require_false(
+        experiment,
+        "automatic_promotion_allowed",
+        "experiment_result",
+    )
+
+    _require_optional_false(
+        experiment,
+        "experiment_can_mutate_champion",
+        "experiment_result",
+    )
+
+    _require_optional_false(
+        experiment,
+        "real_money_execution_allowed",
+        "experiment_result",
+    )
+
+    if experiment.get("test_id") != test_id:
+        raise PromotionRevalidationError(
+            "Experiment test ID does not match request."
         )
 
     if (
-        proposal.get(
+        experiment.get("proposal_id")
+        != proposal_id
+    ):
+        raise PromotionRevalidationError(
+            "Experiment proposal ID does not match request."
+        )
+
+    if (
+        experiment.get("champion_version")
+        != canonical_version
+    ):
+        raise PromotionRevalidationError(
+            "Experiment Champion version does "
+            "not match canonical Champion."
+        )
+
+    if (
+        experiment.get("challenger_version")
+        != candidate_version
+    ):
+        raise PromotionRevalidationError(
+            "Experiment Challenger version does "
+            "not match promotion candidate."
+        )
+
+    experiment_champion_parameters = (
+        _complete_parameters(
+            experiment.get(
+                "champion_parameters"
+            ),
+            "experiment_result.champion_parameters",
+        )
+    )
+
+    if (
+        experiment_champion_parameters
+        != canonical_parameters
+    ):
+        raise PromotionRevalidationError(
+            "Experiment Champion parameters "
+            "do not match canonical Champion."
+        )
+
+    experiment_candidate_parameters = (
+        _complete_parameters(
+            experiment.get(
+                "challenger_parameters"
+            ),
+            "experiment_result.challenger_parameters",
+        )
+    )
+
+    if (
+        experiment_candidate_parameters
+        != candidate_parameters
+    ):
+        raise PromotionRevalidationError(
+            "Experiment Challenger parameters "
+            "do not match promotion request."
+        )
+
+    # ------------------------------------------------------------
+    # Revalidate accepted proposal
+    # ------------------------------------------------------------
+
+    if (
+        proposal_record.get("status")
+        != PROPOSAL_STATUS_ACCEPTED_PENDING_PROMOTION
+    ):
+        raise PromotionRevalidationError(
+            "Proposal is not accepted pending promotion."
+        )
+
+    _require_false(
+        proposal_record,
+        "automatic_promotion_allowed",
+        "proposal",
+    )
+
+    if (
+        proposal_record.get("proposal_id")
+        != proposal_id
+    ):
+        raise PromotionRevalidationError(
+            "Proposal ID does not match request."
+        )
+
+    if (
+        proposal_record.get("test_id")
+        != test_id
+    ):
+        raise PromotionRevalidationError(
+            "Proposal test ID does not match request."
+        )
+
+    if (
+        proposal_record.get("champion_version")
+        != canonical_version
+    ):
+        raise PromotionRevalidationError(
+            "Proposal Champion version does "
+            "not match canonical Champion."
+        )
+
+    if (
+        proposal_record.get(
             "proposed_challenger_version"
         )
-        != result_challenger_version
-        or promotion_request.get(
-            "candidate_version"
-        )
-        != result_challenger_version
+        != candidate_version
     ):
-        _append_reason(
-            reasons,
-            "challenger_identity_mismatch",
+        raise PromotionRevalidationError(
+            "Proposal Challenger version does "
+            "not match promotion candidate."
         )
 
-    # ------------------------------------------------------------
-    # Parameter binding
-    # ------------------------------------------------------------
-
-    champion_parameters = (
-        experiment_result.get(
-            "champion_parameters"
-        )
-    )
-    challenger_parameters = (
-        experiment_result.get(
-            "challenger_parameters"
+    current_parameters = (
+        proposal_record.get(
+            "current_parameters"
         )
     )
 
     if not isinstance(
-        champion_parameters,
+        current_parameters,
         dict,
     ):
-        _append_reason(
-            reasons,
-            "invalid_experiment_champion_parameters",
+        raise PromotionRevalidationError(
+            "Proposal current parameters are invalid."
         )
 
-    if not isinstance(
-        challenger_parameters,
-        dict,
-    ):
-        _append_reason(
-            reasons,
-            "invalid_experiment_challenger_parameters",
-        )
-
-    if isinstance(
-        champion_parameters,
-        dict,
-    ):
-        if (
-            promotion_request.get(
-                "from_parameters"
-            )
-            != champion_parameters
-        ):
-            _append_reason(
-                reasons,
-                "champion_parameter_mismatch",
-            )
-
-    if isinstance(
-        challenger_parameters,
-        dict,
-    ):
-        if (
-            promotion_request.get(
-                "candidate_parameters"
-            )
-            != challenger_parameters
-        ):
-            _append_reason(
-                reasons,
-                "candidate_parameter_mismatch",
-            )
-
-        proposed_changes = (
-            proposal.get(
-                "proposed_parameters"
+    try:
+        reconstructed_current = (
+            merge_strategy_parameters(
+                canonical_parameters,
+                current_parameters,
             )
         )
-
-        if not isinstance(
-            proposed_changes,
-            dict,
-        ):
-            _append_reason(
-                reasons,
-                "invalid_proposed_parameters",
-            )
-        else:
-            for key, value in (
-                proposed_changes.items()
-            ):
-                if (
-                    challenger_parameters.get(
-                        key
-                    )
-                    != value
-                ):
-                    _append_reason(
-                        reasons,
-                        "proposal_candidate_parameter_mismatch",
-                    )
-                    break
-
-    # ------------------------------------------------------------
-    # Recompute minimum evidence from stored raw summaries
-    # ------------------------------------------------------------
-
-    observation_sample = (
-        experiment_result.get(
-            "observation_sample"
-        )
-    )
-    draining = experiment_result.get(
-        "draining"
-    )
-    champion_summary = (
-        experiment_result.get(
-            "test_champion_summary"
-        )
-    )
-    challenger_summary = (
-        experiment_result.get(
-            "challenger_summary"
-        )
-    )
-
-    if not isinstance(
-        observation_sample,
-        dict,
-    ):
-        _append_reason(
-            reasons,
-            "missing_observation_sample",
-        )
-
-    if not isinstance(
-        draining,
-        dict,
-    ):
-        _append_reason(
-            reasons,
-            "missing_draining_state",
-        )
-
-    if not isinstance(
-        champion_summary,
-        dict,
-    ):
-        _append_reason(
-            reasons,
-            "missing_champion_summary",
-        )
-
-    if not isinstance(
-        challenger_summary,
-        dict,
-    ):
-        _append_reason(
-            reasons,
-            "missing_challenger_summary",
-        )
-
-    stored_evidence = (
-        experiment_result.get(
-            "evidence_requirements"
-        )
-    )
+    except (
+        StrategyParameterValidationError,
+        TypeError,
+        ValueError,
+    ) as error:
+        raise PromotionRevalidationError(
+            "Proposal current parameters "
+            "could not be validated."
+        ) from error
 
     if (
-        not isinstance(
-            stored_evidence,
-            dict,
-        )
-        or stored_evidence.get("ready")
-        is not True
+        dict(reconstructed_current)
+        != canonical_parameters
     ):
-        _append_reason(
-            reasons,
-            "stored_evidence_not_ready",
+        raise PromotionRevalidationError(
+            "Proposal was generated against "
+            "different Champion parameters."
         )
 
-    recomputed_evidence = None
-    recomputed_comparison = None
-    recomputed_rejection = None
-    recomputed_decision = None
-
-    prerequisites_ready = (
-        isinstance(
-            observation_sample,
-            dict,
-        )
-        and isinstance(
-            draining,
-            dict,
-        )
-        and isinstance(
-            champion_summary,
-            dict,
-        )
-        and isinstance(
-            challenger_summary,
-            dict,
+    proposed_parameters = (
+        proposal_record.get(
+            "proposed_parameters"
         )
     )
 
-    if prerequisites_ready:
-        try:
-            observations = int(
-                observation_sample.get(
-                    "observations",
-                    0,
-                )
+    if not isinstance(
+        proposed_parameters,
+        dict,
+    ):
+        raise PromotionRevalidationError(
+            "Proposal candidate parameters are invalid."
+        )
+
+    try:
+        reconstructed_candidate = (
+            merge_strategy_parameters(
+                canonical_parameters,
+                proposed_parameters,
             )
+        )
+    except (
+        StrategyParameterValidationError,
+        TypeError,
+        ValueError,
+    ) as error:
+        raise PromotionRevalidationError(
+            "Proposal candidate parameters "
+            "could not be reconstructed."
+        ) from error
 
-            sample_frozen = (
-                observation_sample.get(
-                    "sample_frozen"
-                )
-                is True
-            )
-
-            drain_complete = (
-                _drain_is_complete(
-                    draining
-                )
-            )
-
-            recomputed_evidence = (
-                assess_experiment_evidence_requirements(
-                    observations=observations,
-                    observation_sample_frozen=(
-                        sample_frozen
-                    ),
-                    drain_complete=(
-                        drain_complete
-                    ),
-                    champion_summary=(
-                        champion_summary
-                    ),
-                    challenger_summary=(
-                        challenger_summary
-                    ),
-                )
-            )
-
-            if (
-                recomputed_evidence.get(
-                    "ready"
-                )
-                is not True
-            ):
-                _append_reason(
-                    reasons,
-                    "recomputed_evidence_not_ready",
-                )
-
-            recomputed_comparison = (
-                compare_final_test_performance(
-                    champion_summary,
-                    challenger_summary,
-                )
-            )
-
-            recomputed_rejection = (
-                evaluate_experiment_rejection_rules(
-                    comparison=(
-                        recomputed_comparison
-                    ),
-                    evidence_requirements=(
-                        recomputed_evidence
-                    ),
-                )
-            )
-
-            recomputed_decision = (
-                evaluate_final_experiment_decision(
-                    comparison=(
-                        recomputed_comparison
-                    ),
-                    evidence_requirements=(
-                        recomputed_evidence
-                    ),
-                    rejection_rules=(
-                        recomputed_rejection
-                    ),
-                )
-            )
-
-            if (
-                recomputed_decision.get(
-                    "decision_ready"
-                )
-                is not True
-            ):
-                _append_reason(
-                    reasons,
-                    "recomputed_decision_not_ready",
-                )
-
-            if (
-                recomputed_decision.get(
-                    "decision"
-                )
-                != DECISION_ACCEPTED
-            ):
-                _append_reason(
-                    reasons,
-                    "recomputed_decision_not_accepted",
-                )
-
-            if (
-                recomputed_decision.get(
-                    "automatic_promotion_allowed"
-                )
-                is not False
-            ):
-                _append_reason(
-                    reasons,
-                    "unsafe_recomputed_decision",
-                )
-
-        except (
-            ArithmeticError,
-            KeyError,
-            TypeError,
-            ValueError,
-        ):
-            _append_reason(
-                reasons,
-                "experiment_recomputation_failed",
-            )
-
-    ready = not reasons
+    if (
+        dict(reconstructed_candidate)
+        != candidate_parameters
+    ):
+        raise PromotionRevalidationError(
+            "Proposal candidate parameters "
+            "do not match promotion request."
+        )
 
     return {
         "revalidation_version": (
             PROMOTION_REVALIDATION_VERSION
         ),
-        "ready": ready,
-        "status": (
-            REVALIDATION_STATUS_READY
-            if ready
-            else REVALIDATION_STATUS_BLOCKED
-        ),
-        "test_id": result_test_id,
-        "proposal_id": result_proposal_id,
+        "ready_for_promotion_transaction": True,
+        "request_id": request_id,
+        "test_id": test_id,
+        "proposal_id": proposal_id,
         "champion_version": (
-            result_champion_version
+            canonical_version
         ),
-        "challenger_version": (
-            result_challenger_version
+        "candidate_version": (
+            candidate_version
         ),
-        "reasons": reasons,
-        "recomputed_evidence_requirements": (
-            deepcopy(
-                recomputed_evidence
-            )
+        "champion_parameters_fingerprint": (
+            canonical_fingerprint
         ),
-        "recomputed_comparison": (
-            deepcopy(
-                recomputed_comparison
-            )
+        "candidate_parameters_fingerprint": (
+            candidate_fingerprint
         ),
-        "recomputed_rejection_rules": (
-            deepcopy(
-                recomputed_rejection
-            )
-        ),
-        "recomputed_final_decision": (
-            deepcopy(
-                recomputed_decision
-            )
-        ),
-        "stale_champion_checked": False,
+        "experiment_accepted": True,
+        "proposal_accepted": True,
+        "manual_approval_verified": True,
+        "champion_identity_verified": True,
+        "candidate_identity_verified": True,
+        "parameter_snapshots_verified": True,
+        "safety_boundaries_verified": True,
+        "automatic_champion_promotion_allowed": False,
+        "unattended_promotion_allowed": False,
+        "real_money_execution_allowed": False,
+        "automatic_rollback_allowed": False,
         "champion_mutation_performed": False,
         "transaction_executed": False,
+        "rollback_executed": False,
     }
-
-
-def evaluate_revalidated_promotion_request(
-    *,
-    experiment_result: dict[str, Any],
-    proposal: dict[str, Any],
-    champion_config: dict[str, Any],
-    requested_test_id: str,
-    requested_proposal_id: str,
-    manual_approval: bool,
-) -> dict[str, Any]:
-    """Create a promotion request only if fresh revalidation succeeds."""
-
-    initial = evaluate_promotion_request(
-        experiment_result=experiment_result,
-        proposal=proposal,
-        champion_config=champion_config,
-        requested_test_id=requested_test_id,
-        requested_proposal_id=requested_proposal_id,
-        manual_approval=manual_approval,
-    )
-
-    result = deepcopy(initial)
-
-    request = result.get(
-        "promotion_request"
-    )
-
-    if (
-        result.get("request_ready")
-        is not True
-        or not isinstance(request, dict)
-    ):
-        result[
-            "experiment_revalidation"
-        ] = {
-            "revalidation_version": (
-                PROMOTION_REVALIDATION_VERSION
-            ),
-            "ready": False,
-            "status": (
-                REVALIDATION_STATUS_BLOCKED
-            ),
-            "reasons": [
-                "promotion_request_not_authorized"
-            ],
-            "stale_champion_checked": False,
-            "champion_mutation_performed": False,
-            "transaction_executed": False,
-        }
-
-        return result
-
-    revalidation = (
-        revalidate_accepted_experiment(
-            experiment_result=(
-                experiment_result
-            ),
-            proposal=proposal,
-            promotion_request=request,
-        )
-    )
-
-    result[
-        "experiment_revalidation"
-    ] = revalidation
-
-    if revalidation["ready"] is not True:
-        existing_reasons = result.get(
-            "reasons",
-            [],
-        )
-
-        if not isinstance(
-            existing_reasons,
-            list,
-        ):
-            existing_reasons = []
-
-        result["request_ready"] = False
-        result["status"] = (
-            PROMOTION_REQUEST_STATUS_BLOCKED
-        )
-        result["promotion_request"] = None
-        result["reasons"] = (
-            list(existing_reasons)
-            + [
-                "experiment_revalidation_failed"
-            ]
-            + list(
-                revalidation["reasons"]
-            )
-        )
-
-        return result
-
-    protected_request = deepcopy(
-        request
-    )
-
-    protected_request[
-        "experiment_revalidated"
-    ] = True
-
-    protected_request[
-        "experiment_revalidation_version"
-    ] = PROMOTION_REVALIDATION_VERSION
-
-    protected_request[
-        "stale_champion_checked"
-    ] = False
-
-    protected_request[
-        "champion_mutation_performed"
-    ] = False
-
-    protected_request[
-        "transaction_executed"
-    ] = False
-
-    result["promotion_request"] = (
-        protected_request
-    )
-
-    return result
