@@ -265,7 +265,7 @@ def test_scanner_starts_challenger_from_champion_version():
     assert _keyword_expression(
         call,
         "champion_version",
-    ) == "strategy_versions['champion']"
+    ) == "runtime_champion_version"
 
 
 def test_challenger_start_precedes_state_fallback():

@@ -4,6 +4,9 @@ import os
 from pathlib import Path
 from typing import Any
 from python.storage_paths import data_path
+from python.champion_runtime import (
+    resolve_runtime_champion_config,
+)
 from datetime import datetime, timezone
 from python.learning_history import (
     evaluate_and_record_learning,
@@ -238,6 +241,60 @@ settings = get_settings()
 strategy_versions = get_strategy_versions()
 
 
+runtime_champion = (
+    resolve_runtime_champion_config(
+        legacy_champion_version=(
+            strategy_versions["champion"]
+        ),
+        legacy_parameters={
+            "score_threshold": SCORE_THRESHOLD,
+            "stop_loss_pct": settings.stop_loss,
+            "take_profit_pct": settings.take_profit,
+        },
+    )
+)
+
+runtime_champion_version = runtime_champion[
+    "champion_version"
+]
+
+runtime_champion_parameters = runtime_champion[
+    "parameters"
+]
+
+runtime_score_threshold = int(
+    runtime_champion_parameters[
+        "score_threshold"
+    ]
+)
+
+runtime_stop_loss_pct = float(
+    runtime_champion_parameters[
+        "stop_loss_pct"
+    ]
+)
+
+runtime_take_profit_pct = float(
+    runtime_champion_parameters[
+        "take_profit_pct"
+    ]
+)
+
+print()
+print(
+    "Champion runtime source:",
+    runtime_champion["source"],
+)
+print(
+    "Champion runtime version:",
+    runtime_champion_version,
+)
+print(
+    "Champion runtime parameters:",
+    runtime_champion_parameters,
+)
+
+
 print("🚀 AI MEME COIN SNIPER")
 print("======================")
 print("Simulation only - no wallet or real trades")
@@ -250,9 +307,9 @@ try:
         history_path=PAPER_HISTORY_PATH,
         starting_balance=STARTING_BALANCE,
         position_size_usd=SIMULATED_POSITION_SIZE_USD,
-        stop_loss_pct=settings.stop_loss,
-        take_profit_pct=settings.take_profit,
-        strategy_version=strategy_versions["champion"],
+        stop_loss_pct=runtime_stop_loss_pct,
+        take_profit_pct=runtime_take_profit_pct,
+        strategy_version=runtime_champion_version,
         enforce_daily_limits=True,
     )
 
@@ -268,7 +325,7 @@ challenger_trader = None
 challenger_test_state = (
     start_challenger_test(
         champion_version=(
-            strategy_versions["champion"]
+            runtime_champion_version
         ),
     )
 )
@@ -634,7 +691,7 @@ for token_address in solana_tokens:
                 ),
             })
 
-        passed = score >= SCORE_THRESHOLD
+        passed = score >= runtime_score_threshold
 
 
         analyzed_tokens.append(
@@ -880,7 +937,7 @@ if paper_trader is not None:
         trade_activity = (
             paper_trader.process_scan(
                 analyzed_tokens,
-                score_threshold=SCORE_THRESHOLD,
+                score_threshold=runtime_score_threshold,
             )
         )
 
@@ -927,7 +984,7 @@ if paper_trader is not None:
 
             if (
                 expected_champion_threshold
-                != SCORE_THRESHOLD
+                != runtime_score_threshold
             ):
                 raise RuntimeError(
                     "Challenger test configuration "
@@ -935,7 +992,7 @@ if paper_trader is not None:
                     f"threshold "
                     f"{expected_champion_threshold}, "
                     f"but scanner uses "
-                    f"{SCORE_THRESHOLD}."
+                    f"{runtime_score_threshold}."
                 )
 
             challenger_threshold = int(
@@ -1088,7 +1145,7 @@ if paper_trader is not None:
 
             print(
                 "Champion threshold:",
-                SCORE_THRESHOLD,
+                runtime_score_threshold,
             )
 
             print(
@@ -1202,13 +1259,13 @@ if paper_trader is not None:
                 ),
                 current_parameters={
                     "score_threshold": (
-                        SCORE_THRESHOLD
+                        runtime_score_threshold
                     ),
                     "stop_loss_pct": (
-                        settings.stop_loss
+                        runtime_stop_loss_pct
                     ),
                     "take_profit_pct": (
-                        settings.take_profit
+                        runtime_take_profit_pct
                     ),
                 },
                 paper_summary=paper_summary,

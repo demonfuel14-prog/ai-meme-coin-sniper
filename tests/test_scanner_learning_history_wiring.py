@@ -291,23 +291,21 @@ def test_scanner_passes_runtime_inputs_to_learning_evaluation():
         parameter_items[
             "score_threshold"
         ],
-        "SCORE_THRESHOLD",
+        "runtime_score_threshold",
     )
 
-    assert _is_attribute(
+    assert _is_name(
         parameter_items[
             "stop_loss_pct"
         ],
-        "settings",
-        "stop_loss",
+        "runtime_stop_loss_pct",
     )
 
-    assert _is_attribute(
+    assert _is_name(
         parameter_items[
             "take_profit_pct"
         ],
-        "settings",
-        "take_profit",
+        "runtime_take_profit_pct",
     )
 
     assert paper_summary is not None
