@@ -14,6 +14,14 @@ from python.challenger_testing import (
     compare_final_test_performance,
 )
 
+from python.challenger_testing import (
+    load_challenger_test_state,
+    summarize_experiment_history,
+)
+from python.experiment_dashboard import (
+    build_experiment_dashboard_snapshot,
+)
+
 from python.champion_challenger import (
     summarize_shadow_performance,
     get_validation_run_status,
@@ -328,6 +336,42 @@ def learning_engine_data():
         ),
         "evidence": evidence,
     })
+
+
+
+@app.route("/api/phase4-experiment")
+def phase4_experiment_status():
+    state = (
+        load_challenger_test_state()
+    )
+
+    history = (
+        load_experiment_history()
+    )
+
+    latest = (
+        history[-1]
+        if history
+        else None
+    )
+
+    history_summary = (
+        summarize_experiment_history()
+    )
+
+    snapshot = (
+        build_experiment_dashboard_snapshot(
+            state=state,
+            history_summary=(
+                history_summary
+            ),
+            latest_result=latest,
+        )
+    )
+
+    return jsonify(
+        snapshot
+    )
 
 
 @app.route("/api/validation-status")
@@ -936,6 +980,110 @@ DASHBOARD_HTML = """
 </section>
 
 <<section>
+
+<div
+    id="phase4ExperimentPanel"
+    style="
+        margin: 20px 0;
+        padding: 18px;
+        border: 1px solid #444;
+        border-radius: 12px;
+    "
+>
+    <h2>
+        Phase 4 Challenger Experiment Engine
+    </h2>
+
+    <div
+        style="
+            display: grid;
+            grid-template-columns:
+                repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+        "
+    >
+        <div>
+            <strong>Status</strong><br>
+            <span id="phase4Status">-</span>
+        </div>
+
+        <div>
+            <strong>Decision</strong><br>
+            <span id="phase4Decision">-</span>
+        </div>
+
+        <div>
+            <strong>Champion</strong><br>
+            <span id="phase4Champion">-</span>
+        </div>
+
+        <div>
+            <strong>Challenger</strong><br>
+            <span id="phase4Challenger">-</span>
+        </div>
+
+        <div>
+            <strong>Observations</strong><br>
+            <span id="phase4Observations">-</span>
+        </div>
+
+        <div>
+            <strong>Evidence Ready</strong><br>
+            <span id="phase4EvidenceReady">-</span>
+        </div>
+
+        <div>
+            <strong>Champion Closed Trades</strong><br>
+            <span id="phase4ChampionTrades">-</span>
+        </div>
+
+        <div>
+            <strong>Challenger Closed Trades</strong><br>
+            <span id="phase4ChallengerTrades">-</span>
+        </div>
+
+        <div>
+            <strong>Promotion Status</strong><br>
+            <span id="phase4PromotionStatus">-</span>
+        </div>
+
+        <div>
+            <strong>Completed Experiments</strong><br>
+            <span id="phase4HistoryTotal">-</span>
+        </div>
+    </div>
+
+    <div style="margin-top: 14px;">
+        <strong>Evidence Blockers</strong><br>
+        <span id="phase4EvidenceBlockers">
+            -
+        </span>
+    </div>
+
+    <div style="margin-top: 10px;">
+        <strong>Decision Reasons</strong><br>
+        <span id="phase4DecisionReasons">
+            -
+        </span>
+    </div>
+
+    <div style="margin-top: 10px;">
+        <strong>Rejection Reasons</strong><br>
+        <span id="phase4RejectionReasons">
+            -
+        </span>
+    </div>
+
+    <div style="margin-top: 14px;">
+        <strong>Safety:</strong>
+        <span id="phase4Safety">
+            automatic promotion disabled /
+            Champion mutation disabled /
+            real-money execution disabled
+        </span>
+    </div>
+</div>
+
     <h2>⚔️ Champion vs. Challenger — Realistic Execution Simulation</h2>
 
     <div class="grid">
@@ -1907,6 +2055,213 @@ async function updateLearningEngine() {
     }
 }
 
+
+async function updatePhase4Experiment() {
+    const setText = (
+        id,
+        value,
+        fallback = "-"
+    ) => {
+        const element =
+            document.getElementById(id);
+
+        if (!element) {
+            return;
+        }
+
+        if (
+            value === null
+            || value === undefined
+            || value === ""
+        ) {
+            element.textContent =
+                fallback;
+            return;
+        }
+
+        element.textContent =
+            String(value);
+    };
+
+    const joinReasons = (items) => {
+        if (
+            !Array.isArray(items)
+            || items.length === 0
+        ) {
+            return "None";
+        }
+
+        return items.join(", ");
+    };
+
+    try {
+        const response = await fetch(
+            "/api/phase4-experiment"
+        );
+
+        const data =
+            await response.json();
+
+        if (!data.available) {
+            setText(
+                "phase4Status",
+                "No experiment yet"
+            );
+
+            setText(
+                "phase4Decision",
+                "PENDING"
+            );
+
+            setText(
+                "phase4EvidenceBlockers",
+                "None"
+            );
+
+            setText(
+                "phase4DecisionReasons",
+                "None"
+            );
+
+            setText(
+                "phase4RejectionReasons",
+                "None"
+            );
+
+            return;
+        }
+
+        setText(
+            "phase4Status",
+            data.status
+        );
+
+        setText(
+            "phase4Decision",
+            data.decision || "PENDING"
+        );
+
+        setText(
+            "phase4Champion",
+            data.champion_version
+        );
+
+        setText(
+            "phase4Challenger",
+            data.challenger_version
+        );
+
+        setText(
+            "phase4Observations",
+            (
+                String(
+                    data.observations ?? 0
+                )
+                + " / "
+                + String(
+                    data.minimum_observations ?? 0
+                )
+                + " ("
+                + String(
+                    data.observation_progress_pct ?? 0
+                )
+                + "%)"
+            )
+        );
+
+        setText(
+            "phase4EvidenceReady",
+            (
+                data.evidence_ready
+                ? "YES"
+                : "NO"
+            )
+        );
+
+        setText(
+            "phase4ChampionTrades",
+            data.champion_closed_trades
+        );
+
+        setText(
+            "phase4ChallengerTrades",
+            data.challenger_closed_trades
+        );
+
+        setText(
+            "phase4PromotionStatus",
+            (
+                data.promotion_status
+                || "NOT APPLICABLE"
+            )
+        );
+
+        setText(
+            "phase4HistoryTotal",
+            (
+                data.history
+                ? data.history.total_experiments
+                : 0
+            )
+        );
+
+        setText(
+            "phase4EvidenceBlockers",
+            joinReasons(
+                data.evidence_blockers
+            )
+        );
+
+        setText(
+            "phase4DecisionReasons",
+            joinReasons(
+                data.decision_reasons
+            )
+        );
+
+        setText(
+            "phase4RejectionReasons",
+            joinReasons(
+                data.rejection_reasons
+            )
+        );
+
+        const safetyProtected = (
+            data.automatic_promotion_allowed
+                === false
+            && data.experiment_can_mutate_champion
+                === false
+            && data.real_money_execution_allowed
+                === false
+        );
+
+        setText(
+            "phase4Safety",
+            (
+                safetyProtected
+                ? (
+                    "PROTECTED - automatic promotion "
+                    + "disabled / Champion mutation "
+                    + "disabled / real-money execution "
+                    + "disabled"
+                )
+                : "WARNING - safety boundary changed"
+            )
+        );
+
+    } catch (error) {
+        console.error(
+            "Phase 4 dashboard update failed:",
+            error
+        );
+
+        setText(
+            "phase4Status",
+            "Dashboard data unavailable"
+        );
+    }
+}
+
 async function updateChampionChallenger() {
     try {
         const response = await fetch(
@@ -2077,6 +2432,12 @@ updateExecutionMetrics();
 updateExecutionMetrics();
 updateValidationStatus();
 updateLearningEngine();
+updatePhase4Experiment();
+setInterval(
+    updatePhase4Experiment,
+    60000
+);
+
 updateChampionChallenger();
 updateDashboard();
 
