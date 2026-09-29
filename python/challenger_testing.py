@@ -15,6 +15,10 @@ from python.experiment_metrics import (
     calculate_experiment_metrics,
 )
 
+from python.experiment_queue import (
+    build_experiment_queue,
+)
+
 from python.experiment_rejection_rules import (
     evaluate_experiment_rejection_rules,
 )
@@ -892,74 +896,130 @@ def recover_challenger_start_state(
             "Challenger recovery."
         )
 
-    active_indexes = [
-        index
-        for index, proposal in enumerate(history)
-        if isinstance(proposal, dict)
-        and proposal.get("champion_version")
-        == champion_version
-        and proposal.get("status")
-        in {
-            PROPOSAL_STATUS_PROPOSED,
-            PROPOSAL_STATUS_TESTING,
-        }
+    queue = build_experiment_queue(
+        history,
+        champion_version,
+    )
+
+    active_proposal_id = queue[
+        "active_proposal_id"
     ]
-
-    if not active_indexes:
-        return None
-
-    if len(active_indexes) > 1:
-        raise ChallengerExperimentRecoveryError(
-            "Cannot recover Challenger test: "
-            "multiple active proposals exist."
-        )
-
-    index = active_indexes[0]
-    proposal = history[index]
 
     state = load_challenger_test_state()
 
-    if state is None:
-        if (
-            proposal.get("status")
+    if active_proposal_id is not None:
+        matches = [
+            proposal
+            for proposal in history
+            if isinstance(proposal, dict)
+            and proposal.get("proposal_id")
+            == active_proposal_id
+            and proposal.get("status")
             == PROPOSAL_STATUS_TESTING
-        ):
+        ]
+
+        if len(matches) != 1:
+            raise ChallengerExperimentRecoveryError(
+                "Active TESTING proposal could "
+                "not be uniquely recovered."
+            )
+
+        proposal = matches[0]
+
+        if state is None:
             raise ChallengerExperimentRecoveryError(
                 "A TESTING proposal exists without "
                 "its Challenger test state."
             )
 
-        return None
-
-    if state.get("status") not in ACTIVE_TEST_STATUSES:
         if (
-            proposal.get("status")
-            == PROPOSAL_STATUS_TESTING
+            state.get("status")
+            not in ACTIVE_TEST_STATUSES
         ):
             raise ChallengerExperimentRecoveryError(
                 "A TESTING proposal does not have "
                 "a matching active test state."
             )
 
+        if (
+            state.get("proposal_id")
+            != proposal.get("proposal_id")
+        ):
+            raise ChallengerExperimentRecoveryError(
+                "Active Challenger state belongs "
+                "to a different proposal."
+            )
+
+        if (
+            state.get("champion_version")
+            != champion_version
+        ):
+            raise ChallengerExperimentRecoveryError(
+                "Active Challenger state belongs "
+                "to a different Champion version."
+            )
+
+        if (
+            proposal.get("test_id")
+            != state.get("test_id")
+        ):
+            raise ChallengerExperimentRecoveryError(
+                "TESTING proposal and Challenger "
+                "state have different test IDs."
+            )
+
+        validate_execution_model_snapshot(
+            state
+        )
+
+        return state
+
+    if state is None:
         return None
 
     if (
-        state.get("proposal_id")
-        != proposal.get("proposal_id")
+        state.get("status")
+        not in ACTIVE_TEST_STATUSES
     ):
-        raise ChallengerExperimentRecoveryError(
-            "Active Challenger state belongs to "
-            "a different proposal."
-        )
+        return None
 
     if (
         state.get("champion_version")
         != champion_version
     ):
         raise ChallengerExperimentRecoveryError(
-            "Active Challenger state belongs to "
-            "a different Champion version."
+            "Unclaimed active Challenger state "
+            "belongs to a different Champion version."
         )
+
+    state_proposal_id = state.get(
+        "proposal_id"
+    )
+
+    matches = [
+        (
+            index,
+            proposal,
+        )
+        for index, proposal in enumerate(
+            history
+        )
+        if isinstance(proposal, dict)
+        and proposal.get("proposal_id")
+        == state_proposal_id
+        and proposal.get("champion_version")
+        == champion_version
+        and proposal.get("status")
+        == PROPOSAL_STATUS_PROPOSED
+    ]
+
+    if len(matches) != 1:
+        raise ChallengerExperimentRecoveryError(
+            "Active Challenger state does not "
+            "match exactly one queued proposal."
+        )
+
+    index, proposal = matches[0]
 
     state_test_id = state.get("test_id")
 
@@ -972,23 +1032,8 @@ def recover_challenger_start_state(
         state
     )
 
-    if (
-        proposal.get("status")
-        == PROPOSAL_STATUS_TESTING
-    ):
-        if (
-            proposal.get("test_id")
-            != state_test_id
-        ):
-            raise ChallengerExperimentRecoveryError(
-                "TESTING proposal and Challenger "
-                "state have different test IDs."
-            )
-
-        return state
-
-    # The state was persisted but the process crashed
-    # before the proposal could be moved to TESTING.
+    # State-first crash recovery owns the experiment
+    # slot even when other proposals remain queued.
     proposal["status"] = (
         PROPOSAL_STATUS_TESTING
     )
@@ -1060,39 +1105,51 @@ def start_challenger_test(
     if not isinstance(history, list):
         return None
 
-    active_indexes = [
-        index
-        for index, proposal in enumerate(history)
+    queue = build_experiment_queue(
+        history,
+        champion_version,
+    )
+
+    if (
+        queue["active_proposal_id"]
+        is not None
+    ):
+        raise ChallengerExperimentRecoveryError(
+            "Active Challenger experiment was "
+            "not recovered before queue selection."
+        )
+
+    next_proposal_id = queue[
+        "next_proposal_id"
+    ]
+
+    if next_proposal_id is None:
+        return None
+
+    matches = [
+        (
+            index,
+            proposal,
+        )
+        for index, proposal in enumerate(
+            history
+        )
         if isinstance(proposal, dict)
+        and proposal.get("proposal_id")
+        == next_proposal_id
         and proposal.get("champion_version")
         == champion_version
         and proposal.get("status")
-        in {
-            PROPOSAL_STATUS_PROPOSED,
-            PROPOSAL_STATUS_TESTING,
-        }
+        == PROPOSAL_STATUS_PROPOSED
     ]
 
-    if not active_indexes:
-        return None
-
-    if len(active_indexes) > 1:
-        raise RuntimeError(
-            "Cannot start Challenger test: "
-            "multiple active proposals exist."
-        )
-
-    index = active_indexes[0]
-    proposal = history[index]
-
-    if (
-        proposal.get("status")
-        == PROPOSAL_STATUS_TESTING
-    ):
+    if len(matches) != 1:
         raise ChallengerExperimentRecoveryError(
-            "TESTING proposal could not be "
-            "safely recovered."
+            "Next queued proposal could not "
+            "be uniquely selected."
         )
+
+    index, proposal = matches[0]
 
     current_parameters = proposal.get(
         "current_parameters",
@@ -1153,9 +1210,7 @@ def start_challenger_test(
         ),
     }
 
-    # Persist state first. If the following proposal
-    # write fails, restart recovery can reconcile the
-    # PROPOSED proposal with this existing state.
+    # State first preserves Step 12 crash recovery.
     _save_json(
         CHALLENGER_TEST_STATE_PATH,
         test_state,
