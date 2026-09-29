@@ -12,6 +12,7 @@ TEST_STATUS_TESTING = "TESTING"
 TEST_STATUS_DRAINING = "DRAINING"
 TEST_STATUS_EVALUATION_READY = "EVALUATION_READY"
 TEST_STATUS_DECIDED = "DECIDED"
+TEST_STATUS_STALE_CHAMPION = "STALE_CHAMPION"
 
 ACTIVE_TEST_STATUSES = frozenset(
     {
@@ -24,6 +25,7 @@ ACTIVE_TEST_STATUSES = frozenset(
 TERMINAL_TEST_STATUSES = frozenset(
     {
         TEST_STATUS_DECIDED,
+        TEST_STATUS_STALE_CHAMPION,
     }
 )
 
@@ -70,23 +72,31 @@ ALLOWED_TEST_TRANSITIONS = {
         {
             TEST_STATUS_TESTING,
             TEST_STATUS_DRAINING,
+            TEST_STATUS_STALE_CHAMPION,
         }
     ),
     TEST_STATUS_DRAINING: frozenset(
         {
             TEST_STATUS_DRAINING,
             TEST_STATUS_EVALUATION_READY,
+            TEST_STATUS_STALE_CHAMPION,
         }
     ),
     TEST_STATUS_EVALUATION_READY: frozenset(
         {
             TEST_STATUS_EVALUATION_READY,
             TEST_STATUS_DECIDED,
+            TEST_STATUS_STALE_CHAMPION,
         }
     ),
     TEST_STATUS_DECIDED: frozenset(
         {
             TEST_STATUS_DECIDED,
+        }
+    ),
+    TEST_STATUS_STALE_CHAMPION: frozenset(
+        {
+            TEST_STATUS_STALE_CHAMPION,
         }
     ),
 }

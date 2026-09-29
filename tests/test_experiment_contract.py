@@ -20,6 +20,7 @@ from python.experiment_contract import (
     is_valid_test_transition,
     promotion_status_for_decision,
     proposal_status_for_decision,
+    TEST_STATUS_STALE_CHAMPION,
 )
 
 
@@ -39,6 +40,7 @@ def test_active_and_terminal_statuses_are_explicit():
 
     assert TERMINAL_TEST_STATUSES == {
         TEST_STATUS_DECIDED,
+        TEST_STATUS_STALE_CHAMPION,
     }
 
 
@@ -148,3 +150,51 @@ def test_phase4_safety_boundaries_are_fail_closed():
     assert AUTOMATIC_PROMOTION_ALLOWED is False
     assert REAL_MONEY_EXECUTION_ALLOWED is False
     assert EXPERIMENT_CAN_MUTATE_CHAMPION is False
+
+@pytest.mark.parametrize(
+    "active_status",
+    [
+        TEST_STATUS_TESTING,
+        TEST_STATUS_DRAINING,
+        TEST_STATUS_EVALUATION_READY,
+    ],
+)
+def test_active_tests_can_be_invalidated_by_champion_promotion(
+    active_status,
+):
+    assert is_valid_test_transition(
+        active_status,
+        TEST_STATUS_STALE_CHAMPION,
+    )
+
+
+def test_stale_champion_status_is_terminal_and_restart_safe():
+    assert is_valid_test_transition(
+        TEST_STATUS_STALE_CHAMPION,
+        TEST_STATUS_STALE_CHAMPION,
+    )
+
+    assert not is_valid_test_transition(
+        TEST_STATUS_STALE_CHAMPION,
+        TEST_STATUS_TESTING,
+    )
+
+    assert not is_valid_test_transition(
+        TEST_STATUS_STALE_CHAMPION,
+        TEST_STATUS_DRAINING,
+    )
+
+    assert not is_valid_test_transition(
+        TEST_STATUS_STALE_CHAMPION,
+        TEST_STATUS_EVALUATION_READY,
+    )
+
+    assert not is_valid_test_transition(
+        TEST_STATUS_STALE_CHAMPION,
+        TEST_STATUS_DECIDED,
+    )
+
+    assert not is_valid_test_transition(
+        TEST_STATUS_DECIDED,
+        TEST_STATUS_STALE_CHAMPION,
+    )

@@ -60,6 +60,11 @@ from python.promotion_recovery import (
     prepare_promotion_recovery_intent,
     recover_interrupted_promotion,
 )
+from python.experiment_staleness import (
+    CHALLENGER_TEST_STATE_PATH,
+    ExperimentStalenessError,
+    reconcile_stale_active_experiment_after_promotion,
+)
 
 
 PROMOTION_TRANSACTION_EXECUTOR_VERSION = (
@@ -111,6 +116,7 @@ def execute_atomic_champion_promotion(
     audit_path=None,
     recovery_path=None,
     proposal_history_path=None,
+    challenger_test_state_path=None,
 ) -> dict[str, Any]:
     """Execute one manually authorized atomic Champion replacement."""
 
@@ -173,6 +179,26 @@ def execute_atomic_champion_promotion(
                 )
             )
 
+    if challenger_test_state_path is None:
+        champion_path_object = Path(
+            champion_path
+        )
+
+        if (
+            champion_path_object
+            == Path(CHAMPION_CONFIG_PATH)
+        ):
+            challenger_test_state_path = (
+                CHALLENGER_TEST_STATE_PATH
+            )
+        else:
+            challenger_test_state_path = (
+                champion_path_object.with_name(
+                    Path(
+                        CHALLENGER_TEST_STATE_PATH
+                    ).name
+                )
+            )
     current_champion = load_champion_config(
         champion_path
     )
@@ -231,6 +257,30 @@ def execute_atomic_champion_promotion(
                 status=PROMOTION_TX_RECOVERY_REQUIRED,
             ) from exc
 
+        try:
+            experiment_reconciliation = (
+                reconcile_stale_active_experiment_after_promotion(
+                    current_champion=current_champion,
+                    promoted_proposal_id=(
+                        promotion_request[
+                            "proposal_id"
+                        ]
+                    ),
+                    challenger_test_state_path=(
+                        challenger_test_state_path
+                    ),
+                    proposal_history_path=(
+                        proposal_history_path
+                    ),
+                )
+            )
+        except ExperimentStalenessError as exc:
+            raise PromotionTransactionError(
+                "Completed promotion replay could "
+                "not reconcile stale Challenger "
+                "experiment.",
+                status=PROMOTION_TX_RECOVERY_REQUIRED,
+            ) from exc
         return {
             "transaction_executor_version": (
                 PROMOTION_TRANSACTION_EXECUTOR_VERSION
@@ -503,6 +553,30 @@ def execute_atomic_champion_promotion(
             status=PROMOTION_TX_RECOVERY_REQUIRED,
         ) from exc
 
+    try:
+        experiment_reconciliation = (
+            reconcile_stale_active_experiment_after_promotion(
+                current_champion=promoted_champion,
+                promoted_proposal_id=(
+                    promotion_request[
+                        "proposal_id"
+                    ]
+                ),
+                challenger_test_state_path=(
+                    challenger_test_state_path
+                ),
+                proposal_history_path=(
+                    proposal_history_path
+                ),
+            )
+        )
+    except ExperimentStalenessError as exc:
+        raise PromotionTransactionError(
+            "Champion promotion completed but "
+            "stale Challenger experiment "
+            "reconciliation failed.",
+            status=PROMOTION_TX_RECOVERY_REQUIRED,
+        ) from exc
     try:
         mark_promotion_recovery_completed(
             request_id=promotion_request[

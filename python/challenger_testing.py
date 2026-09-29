@@ -55,6 +55,7 @@ from python.storage_paths import (
     data_path,
     ensure_data_subdir,
 )
+from python.champion_config_store import load_champion_config
 
 EXPERIMENT_HISTORY_PATH = data_path(
     "experiment_history.json"
@@ -273,6 +274,10 @@ def finalize_challenger_test_if_ready(
     challenger_summary: dict[str, Any],
 ) -> dict[str, Any] | None:
     state = load_challenger_test_state()
+    validate_champion_baseline_snapshot(
+        state
+    )
+
 
     if state is None:
         return None
@@ -499,6 +504,10 @@ def record_challenger_observations(
     tokens: list[dict[str, Any]],
 ) -> dict[str, Any] | None:
     state = load_challenger_test_state()
+    validate_champion_baseline_snapshot(
+        state
+    )
+
 
     if (
         state is None
@@ -769,6 +778,10 @@ def update_challenger_drain_state(
     challenger_summary: dict[str, Any],
 ) -> dict[str, Any] | None:
     state = load_challenger_test_state()
+    validate_champion_baseline_snapshot(
+        state
+    )
+
 
     if state is None:
         return None
@@ -857,6 +870,69 @@ def get_active_proposal(
 
     return active[0]
 
+
+def validate_requested_champion_version(
+    champion_version: str,
+) -> None:
+    canonical_champion = (
+        load_champion_config()
+    )
+
+    # Preserve compatibility before the canonical
+    # Phase 5 Champion store has been initialized.
+    if canonical_champion is None:
+        return
+
+    if (
+        canonical_champion.get(
+            "champion_version"
+        )
+        != champion_version
+    ):
+        raise RuntimeError(
+            "Cannot start Challenger test "
+            "against a stale Champion."
+        )
+
+
+def validate_champion_baseline_snapshot(
+    test_state: dict[str, Any] | None,
+) -> None:
+    if not isinstance(
+        test_state,
+        dict,
+    ):
+        return
+
+    if (
+        test_state.get("status")
+        not in ACTIVE_TEST_STATUSES
+    ):
+        return
+
+    canonical_champion = (
+        load_champion_config()
+    )
+
+    # Preserve compatibility before the canonical
+    # Phase 5 Champion store has been initialized.
+    if canonical_champion is None:
+        return
+
+    if (
+        test_state.get(
+            "champion_version"
+        )
+        != canonical_champion.get(
+            "champion_version"
+        )
+    ):
+        raise RuntimeError(
+            "Champion changed during an active "
+            "Challenger test. The experiment "
+            "baseline is stale and must be "
+            "reconciled before continuing."
+        )
 
 def validate_execution_model_snapshot(
     test_state: dict[str, Any],
@@ -1092,6 +1168,10 @@ def build_experiment_parameter_snapshots(
 def start_challenger_test(
     champion_version: str,
 ) -> dict[str, Any] | None:
+    validate_requested_champion_version(
+        champion_version
+    )
+
     recovered_state = (
         recover_challenger_start_state(
             champion_version
@@ -1473,6 +1553,10 @@ def _update_proposal_after_decision(
 def decide_challenger_test_if_ready(
 ) -> dict[str, Any] | None:
     state = load_challenger_test_state()
+    validate_champion_baseline_snapshot(
+        state
+    )
+
 
     if state is None:
         return None
