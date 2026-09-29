@@ -13,6 +13,10 @@ from python.experiment_metrics import (
     calculate_experiment_metrics,
 )
 
+from python.experiment_rejection_rules import (
+    evaluate_experiment_rejection_rules,
+)
+
 from python.experiment_evidence import (
     calculate_experiment_evidence,
 )
@@ -1299,7 +1303,38 @@ def decide_challenger_test_if_ready(
     if not isinstance(comparison, dict):
         return None
 
+    evidence_requirements = result.get(
+        "evidence_requirements"
+    )
+
+    if not isinstance(
+        evidence_requirements,
+        dict,
+    ):
+        return None
+
+    if evidence_requirements.get("ready") is not True:
+        return None
+
+    rejection_rules = (
+        evaluate_experiment_rejection_rules(
+            comparison=comparison,
+            evidence_requirements=(
+                evidence_requirements
+            ),
+        )
+    )
+
+    result["rejection_rules"] = rejection_rules
+
     if (
+        rejection_rules.get(
+            "automatic_rejection"
+        )
+        is True
+    ):
+        decision = DECISION_REJECTED
+    elif (
         comparison.get(
             "challenger_beats_champion"
         )
@@ -1334,6 +1369,9 @@ def decide_challenger_test_if_ready(
 
     state["status"] = TEST_STATUS_DECIDED
     state["decision"] = decision
+    state["rejection_rules"] = (
+        rejection_rules
+    )
     state["decided_at"] = decided_at
     state["promotion_status"] = (
         promotion_status
