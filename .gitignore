@@ -41,3 +41,4 @@ python/*_backup.json
 python/*_snapshot.json
 python/challenger_test_state_before_*.json
 python/strategy_proposal_history_before_*.json
+python/champion_config.json
