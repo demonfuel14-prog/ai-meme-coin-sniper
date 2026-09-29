@@ -48,3 +48,6 @@ python/experiment_database.sqlite3
 python/experiment_database.sqlite3-journal
 python/experiment_database.sqlite3-wal
 python/experiment_database.sqlite3-shm
+python/experiment_database_recovery_state.json
+python/experiment_database.sqlite3.recovery-candidate*
+python/.experiment_database_recovery_state.json.*.tmp
