@@ -1,6 +1,7 @@
 ﻿"""Phase 5 immutable Champion promotion audit history."""
 
 from __future__ import annotations
+from python.champion_versioning import resolve_promotion_target_version
 
 from copy import deepcopy
 from datetime import datetime, timezone
@@ -172,8 +173,8 @@ def build_promotion_audit_record(
         )
 
     if (
-        request.get(
-            "candidate_version"
+        resolve_promotion_target_version(
+            request
         )
         != new[
             "champion_version"

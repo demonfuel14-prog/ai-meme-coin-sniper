@@ -8,6 +8,7 @@ audit history, experiment state, proposal state, or trading state.
 """
 
 from __future__ import annotations
+from python.champion_versioning import resolve_promotion_target_version
 
 from copy import deepcopy
 from pathlib import Path
@@ -223,7 +224,7 @@ def _validate_replay_record(
         ),
         (
             "to_champion_version",
-            "candidate_version",
+            "target_champion_version",
         ),
         (
             "from_parameters_fingerprint",
@@ -375,6 +376,22 @@ def evaluate_promotion_idempotency(
     request = _require_mapping(
         promotion_request,
         "promotion_request",
+    )
+    request = dict(request)
+
+    resolved_target_champion_version = (
+        resolve_promotion_target_version(
+            request
+        )
+    )
+
+    if resolved_target_champion_version is None:
+        raise PromotionIdempotencyError(
+            "Promotion target Champion version is invalid."
+        )
+
+    request["target_champion_version"] = (
+        resolved_target_champion_version
     )
 
     try:

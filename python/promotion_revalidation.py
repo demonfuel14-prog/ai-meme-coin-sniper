@@ -9,6 +9,7 @@ rollback.
 """
 
 from __future__ import annotations
+from python.champion_versioning import resolve_promotion_target_version
 
 from copy import deepcopy
 from typing import Any
@@ -237,6 +238,16 @@ def revalidate_promotion_request(
         request.get("candidate_version"),
         "promotion_request.candidate_version",
     )
+    target_champion_version = (
+        resolve_promotion_target_version(
+            request
+        )
+    )
+
+    if target_champion_version is None:
+        raise PromotionRevalidationError(
+            "Promotion target Champion version is invalid."
+        )
 
     if candidate_version == from_champion_version:
         raise PromotionRevalidationError(

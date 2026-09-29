@@ -8,6 +8,7 @@ promotion, real-money execution, and automatic rollback remain disabled.
 """
 
 from __future__ import annotations
+from python.champion_versioning import resolve_promotion_target_version
 
 from pathlib import Path
 from typing import Any
@@ -403,8 +404,20 @@ def execute_atomic_champion_promotion(
         )
     )
 
+    target_champion_version = (
+        resolve_promotion_target_version(
+            promotion_request
+        )
+    )
+
+    if target_champion_version is None:
+        raise PromotionTransactionError(
+            "Promotion target Champion version is invalid.",
+            status=PROMOTION_TX_AUTHORIZED,
+        )
+
     candidate = build_champion_config(
-        candidate_version,
+        target_champion_version,
         candidate_parameters,
     )
 

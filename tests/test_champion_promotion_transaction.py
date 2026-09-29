@@ -612,3 +612,80 @@ def test_compare_and_swap_rejects_wrong_fingerprint(
         load_champion_config(path)
         == old
     )
+
+def test_deterministic_target_version_is_committed(
+    tmp_path,
+):
+    from python.champion_config_store import (
+        initialize_champion_config,
+    )
+    from python.champion_promotion_transaction import (
+        execute_atomic_champion_promotion,
+    )
+
+    champion_path = tmp_path / "champion_config.json"
+    audit_path = tmp_path / "promotion_audit_history.json"
+    recovery_path = tmp_path / "promotion_recovery_state.json"
+    proposal_history_path = (
+        tmp_path / "strategy_proposal_history.json"
+    )
+    challenger_state_path = (
+        tmp_path / "challenger_test_state.json"
+    )
+
+    request = _request()
+    request["target_champion_version"] = "strategy_15"
+
+    initialize_champion_config(
+        request["from_champion_version"],
+        request["from_parameters"],
+        path=champion_path,
+    )
+
+    first = execute_atomic_champion_promotion(
+        experiment_result=_experiment(),
+        proposal=_proposal(),
+        promotion_request=request,
+        champion_path=champion_path,
+        audit_path=audit_path,
+        recovery_path=recovery_path,
+        proposal_history_path=proposal_history_path,
+        challenger_test_state_path=challenger_state_path,
+    )
+
+    assert (
+        first["new_champion"]["champion_version"]
+        == "strategy_15"
+    )
+    assert (
+        first["audit_record"]["to_champion_version"]
+        == "strategy_15"
+    )
+    assert (
+        first["audit_record"]["from_champion_version"]
+        == "strategy_14"
+    )
+
+    # The tested Challenger identity remains unchanged.
+    assert request["candidate_version"] == (
+        "strategy_14_candidate"
+    )
+
+    second = execute_atomic_champion_promotion(
+        experiment_result=_experiment(),
+        proposal=_proposal(),
+        promotion_request=request,
+        champion_path=champion_path,
+        audit_path=audit_path,
+        recovery_path=recovery_path,
+        proposal_history_path=proposal_history_path,
+        challenger_test_state_path=challenger_state_path,
+    )
+
+    assert second["idempotent_replay"] is True
+    assert second["transaction_executed"] is False
+    assert second["champion_mutation_performed"] is False
+    assert (
+        second["new_champion"]["champion_version"]
+        == "strategy_15"
+    )

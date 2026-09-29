@@ -248,6 +248,7 @@ def test_authorized_gate_builds_request(
         captured["manual_approval"]
         is True
     )
+    assert request["target_champion_version"] == "strategy_15"
 
 
 def test_blocked_gate_creates_no_request(

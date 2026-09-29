@@ -11,6 +11,7 @@ No rollback is performed here.
 """
 
 from __future__ import annotations
+from python.champion_versioning import ChampionVersionError, generate_next_champion_version
 
 from copy import deepcopy
 import hashlib
@@ -366,6 +367,17 @@ def evaluate_promotion_request(
             "promotion_plan.candidate_version",
         )
     )
+    try:
+        target_champion_version = (
+            generate_next_champion_version(
+                from_champion_version
+            )
+        )
+    except ChampionVersionError as exc:
+        raise PromotionRequestError(
+            "Current Champion version cannot produce "
+            "a deterministic successor."
+        ) from exc
 
     if plan_test_id != test_id:
         raise PromotionRequestError(
@@ -500,6 +512,7 @@ def evaluate_promotion_request(
         "champion_mutation_performed": False,
         "transaction_executed": False,
         "rollback_executed": False,
+        "target_champion_version": target_champion_version,
     }
 
     result = dict(base_result)

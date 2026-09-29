@@ -1,6 +1,7 @@
 ﻿"""Durable Phase 5 Champion-promotion crash recovery journal."""
 
 from __future__ import annotations
+from python.champion_versioning import resolve_promotion_target_version
 
 from copy import deepcopy
 from datetime import datetime, timezone
@@ -229,7 +230,9 @@ def _validate_request_against_champions(
         )
 
     if (
-        request.get("candidate_version")
+        resolve_promotion_target_version(
+            request
+        )
         != target["champion_version"]
     ):
         raise PromotionRecoveryError(
