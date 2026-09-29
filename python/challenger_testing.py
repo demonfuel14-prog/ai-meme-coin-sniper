@@ -7,6 +7,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from python.experiment_decision import (
+    evaluate_final_experiment_decision,
+)
+
 from python.experiment_evidence_requirements import (
     assess_experiment_evidence_requirements,
 )
@@ -1589,22 +1593,39 @@ def decide_challenger_test_if_ready(
 
     result["rejection_rules"] = rejection_rules
 
+    final_decision = (
+        evaluate_final_experiment_decision(
+            comparison=comparison,
+            evidence_requirements=(
+                evidence_requirements
+            ),
+            rejection_rules=(
+                rejection_rules
+            ),
+        )
+    )
+
+    result["decision_engine"] = (
+        final_decision
+    )
+
     if (
-        rejection_rules.get(
-            "automatic_rejection"
+        final_decision.get(
+            "decision_ready"
         )
-        is True
+        is not True
     ):
-        decision = DECISION_REJECTED
-    elif (
-        comparison.get(
-            "challenger_beats_champion"
-        )
-        is True
-    ):
-        decision = DECISION_ACCEPTED
-    else:
-        decision = DECISION_REJECTED
+        return None
+
+    decision = final_decision.get(
+        "decision"
+    )
+
+    if decision not in {
+        DECISION_ACCEPTED,
+        DECISION_REJECTED,
+    }:
+        return None
 
     promotion_status = (
         promotion_status_for_decision(
@@ -1633,6 +1654,9 @@ def decide_challenger_test_if_ready(
     state["decision"] = decision
     state["rejection_rules"] = (
         rejection_rules
+    )
+    state["decision_engine"] = (
+        final_decision
     )
     state["decided_at"] = decided_at
     state["promotion_status"] = (
