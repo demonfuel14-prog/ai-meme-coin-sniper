@@ -40,6 +40,11 @@ from python.promotion_audit import (
     PromotionAuditError,
     append_promotion_audit_record,
 )
+from python.promotion_idempotency import (
+    PROMOTION_IDEMPOTENCY_VERSION,
+    PromotionIdempotencyError,
+    evaluate_promotion_idempotency,
+)
 
 
 PROMOTION_TRANSACTION_EXECUTOR_VERSION = (
@@ -120,6 +125,63 @@ def execute_atomic_champion_promotion(
             "Canonical Champion is missing.",
             status=PROMOTION_TX_AUTHORIZED,
         )
+
+    try:
+        idempotency = evaluate_promotion_idempotency(
+            current_champion=current_champion,
+            promotion_request=promotion_request,
+            audit_path=audit_path,
+        )
+
+    except PromotionIdempotencyError as exc:
+        raise PromotionTransactionError(
+            "Promotion idempotency validation failed.",
+            status=PROMOTION_TX_RECOVERY_REQUIRED,
+        ) from exc
+
+    if idempotency["idempotent_replay"]:
+        return {
+            "transaction_executor_version": (
+                PROMOTION_TRANSACTION_EXECUTOR_VERSION
+            ),
+            "status": PROMOTION_TX_COMPLETED,
+            "state_transitions": [
+                PROMOTION_TX_COMPLETED
+            ],
+            "request_id": promotion_request[
+                "request_id"
+            ],
+            "test_id": promotion_request[
+                "test_id"
+            ],
+            "proposal_id": promotion_request[
+                "proposal_id"
+            ],
+            "previous_champion": idempotency[
+                "previous_champion"
+            ],
+            "new_champion": current_champion,
+            "revalidation_passed": True,
+            "revalidation_reused_from_audit": True,
+            "stale_champion_check_passed": True,
+            "stale_check_replaced_by_idempotency_proof": True,
+            "idempotency_version": (
+                PROMOTION_IDEMPOTENCY_VERSION
+            ),
+            "idempotent_replay": True,
+            "champion_mutation_performed": False,
+            "transaction_executed": False,
+            "audit_recorded": True,
+            "audit_record_appended": False,
+            "audit_record": idempotency[
+                "audit_record"
+            ],
+            "rollback_executed": False,
+            "automatic_champion_promotion_allowed": False,
+            "unattended_promotion_allowed": False,
+            "real_money_execution_allowed": False,
+            "automatic_rollback_allowed": False,
+        }
 
     try:
         revalidation = (
@@ -216,6 +278,7 @@ def execute_atomic_champion_promotion(
             "differ from current Champion.",
             status=PROMOTION_TX_AUTHORIZED,
         )
+
 
     states = [
         PROMOTION_TX_AUTHORIZED
@@ -334,8 +397,13 @@ def execute_atomic_champion_promotion(
         "revalidation_passed": True,
         "stale_champion_check_passed": True,
         "champion_mutation_performed": True,
+        "idempotency_version": (
+            PROMOTION_IDEMPOTENCY_VERSION
+        ),
+        "idempotent_replay": False,
         "transaction_executed": True,
         "audit_recorded": True,
+        "audit_record_appended": True,
         "audit_record": audit_record,
         "rollback_executed": False,
         "automatic_champion_promotion_allowed": False,
