@@ -1,4 +1,4 @@
-# AI Meme Coin Sniper
+﻿# AI Meme Coin Sniper
 
 An experimental Python meme-coin trading research project with paper trading, simulated execution, Champion/Challenger strategy testing, and a protected Learning Engine.
 
@@ -166,3 +166,29 @@ complete repository regression suite.
 Release tag: `phase4-complete`
 
 <!-- PHASE4_CHALLENGER_EXPERIMENT_ENGINE_END -->
+
+<!-- PHASE5-RELEASE-START -->
+## Phase 5 — Champion Promotion Control Plane
+
+Phase 5 adds a protected, auditable Champion lifecycle to the
+paper/simulation system.
+
+Implemented capabilities include canonical Champion persistence,
+manual promotion, stale-Champion protection, deterministic Champion
+versioning, immutable promotion audits, crash recovery, rollback
+snapshots, protected manual rollback, immutable rollback audits,
+runtime Champion loading, read-only dashboard status, deterministic
+lifecycle scenarios, and fresh-process restart integration.
+
+Safety remains fail-closed:
+
+- automatic Champion promotion: **disabled**
+- unattended promotion: **disabled**
+- automatic rollback: **disabled**
+- real-money execution: **disabled**
+- manual rollback approval: **required**
+
+See [`docs/PHASE5_RELEASE.md`](docs/PHASE5_RELEASE.md) for the complete
+Phase 5 architecture, safety contract, recovery model, and release
+boundary.
+<!-- PHASE5-RELEASE-END -->
