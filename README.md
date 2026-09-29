@@ -89,3 +89,80 @@ Phase 2 added realistic execution and paper-trade accounting work.
 Phase 3 adds the protected Learning Engine and strategy-proposal pipeline.
 
 The Learning Engine is a research and testing system. Generated candidates are proposals for Challenger evaluation, not evidence that a strategy change is profitable and not permission for automatic promotion.
+
+<!-- PHASE4_CHALLENGER_EXPERIMENT_ENGINE_START -->
+
+## Phase 4 - Challenger Experiment Engine
+
+Phase 4 adds the protected Challenger Experiment Engine on top of the
+Phase 3 Learning Engine.
+
+The Phase 4 pipeline is:
+
+`Learning Engine -> proposal -> Challenger experiment -> evidence -> decision`
+
+### Experiment lifecycle
+
+Challenger experiments use an explicit lifecycle:
+
+`TESTING -> DRAINING -> EVALUATION_READY -> DECIDED`
+
+The engine keeps the Champion and Challenger experiment configurations
+isolated and freezes the execution-model assumptions used by an active
+experiment.
+
+### Experiment evaluation
+
+Phase 4 includes:
+
+- paired Champion-versus-Challenger observation collection
+- frozen execution assumptions
+- realized performance metrics
+- statistical evidence
+- minimum evidence requirements
+- automatic rejection safeguards
+- a centralized final decision engine
+- deterministic historical scenarios
+- restart and crash recovery
+- a single-slot experiment queue
+- experiment history persistence
+- dashboard experiment status and results
+
+The final comparison retains the protected Challenger comparison rule while
+also requiring the Phase 4 evidence and rejection layers to be satisfied.
+
+### Restart and persistence safety
+
+Experiment state and history use protected persistence and recovery behavior.
+
+Phase 4 tests restart scenarios across experiment creation, queue ownership,
+decision recovery, experiment history, and the surrounding integration
+layers. Cross-layer tests also verify deterministic behavior across fresh
+Python processes.
+
+### Manual promotion boundary
+
+An accepted Challenger is not automatically promoted.
+
+Accepted experiments remain behind the protected manual-promotion boundary.
+The automatic experiment path cannot silently replace the Champion.
+
+The Phase 4 safety contract keeps:
+
+- automatic promotion disabled
+- real-money execution disabled
+- automatic Champion mutation disabled
+
+Phase 4 therefore evaluates Challenger strategies in the protected
+paper/simulation workflow while leaving any Champion promotion behind an
+explicit manual gate.
+
+### Phase 4 completion
+
+Phase 4 includes full calculation/decision tests, deterministic historical
+scenarios, restart/recovery tests, cross-layer integration tests, and the
+complete repository regression suite.
+
+Release tag: `phase4-complete`
+
+<!-- PHASE4_CHALLENGER_EXPERIMENT_ENGINE_END -->
