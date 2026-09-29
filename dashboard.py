@@ -89,6 +89,66 @@ def execution_metrics():
     )
 
 
+@app.route("/api/champion-status")
+def champion_status_data():
+    """
+    Read-only Phase 5 Champion/promotion/rollback status.
+
+    This endpoint exposes validated status only. It cannot
+    promote, roll back, or mutate the canonical Champion.
+    """
+    from flask import jsonify
+
+    try:
+        from python.champion_dashboard_status import (
+            build_champion_dashboard_status,
+        )
+
+        payload = (
+            build_champion_dashboard_status()
+        )
+
+        return jsonify(payload)
+
+    except Exception:
+        app.logger.exception(
+            "Phase 5 Champion status read failed."
+        )
+
+        return jsonify(
+            {
+                "available": False,
+                "read_only": True,
+                "status": "INTEGRITY_OR_LOAD_ERROR",
+                "champion": {
+                    "configured": False,
+                    "champion_version": None,
+                    "parameters": None,
+                    "parameters_fingerprint": None,
+                },
+                "promotion": {
+                    "history_count": 0,
+                    "latest": None,
+                    "recovery": None,
+                },
+                "rollback": {
+                    "snapshot_available": False,
+                    "snapshot_count": 0,
+                    "latest_snapshot": None,
+                    "history_count": 0,
+                    "latest": None,
+                },
+                "safety": {
+                    "automatic_champion_promotion_allowed": False,
+                    "unattended_promotion_allowed": False,
+                    "real_money_execution_allowed": False,
+                    "automatic_rollback_allowed": False,
+                    "rollback_requires_manual_approval": True,
+                },
+            }
+        ), 503
+
+
 @app.route("/api/champion-challenger")
 def champion_challenger_data():
     history = load_experiment_history()
@@ -1083,6 +1143,93 @@ DASHBOARD_HTML = """
         </span>
     </div>
 </div>
+
+
+    <div
+        class="card"
+        id="phase5ChampionControlPlane"
+        style="margin-bottom: 18px;"
+    >
+        <h3>🛡️ Phase 5 Champion Control Plane</h3>
+
+        <div class="grid">
+            <div>
+                <strong>Canonical Champion</strong><br>
+
+                Version:
+                <span id="phase5ChampionVersion">
+                    Checking...
+                </span><br>
+
+                Fingerprint:
+                <span id="phase5ChampionFingerprint">
+                    Checking...
+                </span><br>
+
+                Parameters:
+                <span id="phase5ChampionParameters">
+                    Checking...
+                </span>
+            </div>
+
+            <div>
+                <strong>Promotion Status</strong><br>
+
+                History:
+                <span id="phase5PromotionHistory">
+                    Checking...
+                </span><br>
+
+                Recovery:
+                <span id="phase5PromotionRecovery">
+                    Checking...
+                </span>
+            </div>
+
+            <div>
+                <strong>Rollback Status</strong><br>
+
+                Snapshots:
+                <span id="phase5RollbackSnapshots">
+                    Checking...
+                </span><br>
+
+                History:
+                <span id="phase5RollbackHistory">
+                    Checking...
+                </span>
+            </div>
+        </div>
+
+        <div style="margin-top: 12px;">
+            <strong>Safety Controls</strong><br>
+
+            Automatic promotion:
+            <span id="phase5PromotionSafety">
+                Checking...
+            </span><br>
+
+            Automatic rollback:
+            <span id="phase5RollbackSafety">
+                Checking...
+            </span><br>
+
+            Manual rollback:
+            <span id="phase5ManualRollbackSafety">
+                Checking...
+            </span><br>
+
+            Real-money execution:
+            <span id="phase5RealMoneySafety">
+                Checking...
+            </span>
+        </div>
+
+        <div class="muted" style="margin-top: 10px;">
+            Read-only status only. This dashboard cannot
+            promote or roll back the Champion.
+        </div>
+    </div>
 
     <h2>⚔️ Champion vs. Challenger — Realistic Execution Simulation</h2>
 
@@ -2261,6 +2408,256 @@ async function updatePhase4Experiment() {
         );
     }
 }
+
+
+async function updatePhase5ChampionStatus() {
+    const setText = (id, value) => {
+        const element = document.getElementById(id);
+
+        if (element) {
+            element.textContent = value;
+        }
+    };
+
+    try {
+        const response = await fetch(
+            "/api/champion-status"
+        );
+
+        const data = await response.json();
+
+        if (!response.ok || !data.available) {
+            throw new Error(
+                data.status ||
+                "Champion status unavailable"
+            );
+        }
+
+        const champion = data.champion || {};
+        const promotion = data.promotion || {};
+        const rollback = data.rollback || {};
+        const safety = data.safety || {};
+
+        setText(
+            "phase5ChampionVersion",
+            champion.configured
+                ? (
+                    champion.champion_version ??
+                    "UNKNOWN"
+                )
+                : "NOT INITIALIZED"
+        );
+
+        setText(
+            "phase5ChampionFingerprint",
+            champion.parameters_fingerprint ??
+            "NONE"
+        );
+
+        const parameters =
+            champion.parameters || {};
+
+        const parameterText =
+            Object.entries(parameters)
+                .map(
+                    ([key, value]) =>
+                        key + "=" + value
+                )
+                .join(" / ");
+
+        setText(
+            "phase5ChampionParameters",
+            parameterText ||
+            "USING SAFE COMPATIBILITY DEFAULTS"
+        );
+
+        const latestPromotion =
+            promotion.latest || null;
+
+        if (latestPromotion) {
+            setText(
+                "phase5PromotionHistory",
+                (
+                    promotion.history_count ?? 0
+                ) +
+                " RECORDED — " +
+                (
+                    latestPromotion
+                        .from_champion_version ??
+                    "UNKNOWN"
+                ) +
+                " → " +
+                (
+                    latestPromotion
+                        .to_champion_version ??
+                    "UNKNOWN"
+                )
+            );
+        } else {
+            setText(
+                "phase5PromotionHistory",
+                "NO PROMOTIONS RECORDED"
+            );
+        }
+
+        const recovery =
+            promotion.recovery || null;
+
+        setText(
+            "phase5PromotionRecovery",
+            recovery
+                ? (
+                    recovery.status ??
+                    "UNKNOWN"
+                )
+                : "NO RECOVERY JOURNAL"
+        );
+
+        setText(
+            "phase5RollbackSnapshots",
+            rollback.snapshot_available
+                ? (
+                    (
+                        rollback.snapshot_count ??
+                        0
+                    ) +
+                    " AVAILABLE"
+                )
+                : "NONE"
+        );
+
+        const latestRollback =
+            rollback.latest || null;
+
+        if (latestRollback) {
+            setText(
+                "phase5RollbackHistory",
+                (
+                    rollback.history_count ?? 0
+                ) +
+                " RECORDED — " +
+                (
+                    latestRollback
+                        .from_champion_version ??
+                    "UNKNOWN"
+                ) +
+                " → " +
+                (
+                    latestRollback
+                        .to_champion_version ??
+                    "UNKNOWN"
+                )
+            );
+        } else {
+            setText(
+                "phase5RollbackHistory",
+                "NO ROLLBACKS RECORDED"
+            );
+        }
+
+        setText(
+            "phase5PromotionSafety",
+            safety
+                .automatic_champion_promotion_allowed
+                ? "ENABLED"
+                : "DISABLED"
+        );
+
+        setText(
+            "phase5RollbackSafety",
+            safety.automatic_rollback_allowed
+                ? "ENABLED"
+                : "DISABLED"
+        );
+
+        setText(
+            "phase5ManualRollbackSafety",
+            safety.rollback_requires_manual_approval
+                ? "MANUAL APPROVAL REQUIRED"
+                : "UNSAFE"
+        );
+
+        setText(
+            "phase5RealMoneySafety",
+            safety.real_money_execution_allowed
+                ? "ENABLED"
+                : "DISABLED"
+        );
+
+    } catch (error) {
+        console.error(
+            "Phase 5 Champion status update failed:",
+            error
+        );
+
+        setText(
+            "phase5ChampionVersion",
+            "STATUS UNAVAILABLE"
+        );
+
+        setText(
+            "phase5ChampionFingerprint",
+            "INTEGRITY / LOAD ERROR"
+        );
+
+        setText(
+            "phase5ChampionParameters",
+            "NOT DISPLAYED"
+        );
+
+        setText(
+            "phase5PromotionHistory",
+            "STATUS UNAVAILABLE"
+        );
+
+        setText(
+            "phase5PromotionRecovery",
+            "STATUS UNAVAILABLE"
+        );
+
+        setText(
+            "phase5RollbackSnapshots",
+            "STATUS UNAVAILABLE"
+        );
+
+        setText(
+            "phase5RollbackHistory",
+            "STATUS UNAVAILABLE"
+        );
+
+        setText(
+            "phase5PromotionSafety",
+            "DISABLED"
+        );
+
+        setText(
+            "phase5RollbackSafety",
+            "DISABLED"
+        );
+
+        setText(
+            "phase5ManualRollbackSafety",
+            "MANUAL APPROVAL REQUIRED"
+        );
+
+        setText(
+            "phase5RealMoneySafety",
+            "DISABLED"
+        );
+    }
+}
+
+document.addEventListener(
+    "DOMContentLoaded",
+    () => {
+        updatePhase5ChampionStatus();
+
+        setInterval(
+            updatePhase5ChampionStatus,
+            10000
+        );
+    }
+);
 
 async function updateChampionChallenger() {
     try {
