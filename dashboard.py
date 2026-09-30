@@ -6000,7 +6000,7 @@ setInterval(
 
 async function promotePhase23Strategy(strategyId) {
     const ok = window.confirm(
-        "Promote this researched Top-5 strategy to the NORMAL PAPER BOT Champion?\n\n" +
+        "Promote this researched Top-5 strategy to the NORMAL PAPER BOT Champion?\\n\\n" +
         "A rollback snapshot will be created. Research will continue. Real-money execution remains disabled."
     );
     if (!ok) return;
@@ -6017,8 +6017,8 @@ async function promotePhase23Strategy(strategyId) {
         return;
     }
     window.alert(
-        "PROMOTED: " + data.strategy_id + "\n" +
-        data.previous_champion_version + " â†’ " + data.new_champion_version + "\n\n" +
+        "PROMOTED: " + data.strategy_id + "\\n" +
+        data.previous_champion_version + " â†’ " + data.new_champion_version + "\\n\\n" +
         "Rollback snapshot created. The normal paper bot will load it on its next scanner cycle. Evolution research is still running."
     );
     await updatePhase23Evolution();

@@ -38,3 +38,22 @@ def test_phase23_engine_uses_protected_transaction_and_no_live_authority():
     assert "execute_atomic_champion_promotion" in s
     for x in ("send_transaction","sign_transaction","private_key","seed_phrase","wallet.connect"):
         assert x not in s
+
+
+def test_phase23_rendered_javascript_preserves_newline_escapes():
+    from dashboard import app as dashboard_app
+
+    response = dashboard_app.test_client().get("/")
+    assert response.status_code == 200
+
+    html = response.get_data(as_text=True)
+
+    # The browser must receive JS escape sequences, not literal newlines
+    # inside quoted JavaScript strings.
+    assert 'Champion?\\n\\n" +' in html
+    assert 'data.strategy_id + "\\n" +' in html
+    assert 'data.new_champion_version + "\\n\\n" +' in html
+
+    assert 'Champion?\n\n" +' not in html
+    assert 'data.strategy_id + "\n" +' not in html
+    assert 'data.new_champion_version + "\n\n" +' not in html
