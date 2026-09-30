@@ -50,6 +50,7 @@ PHASE18_EXECUTION_INTERFACE = ExecutionInterfaceSimulator()
 
 from python.phase19_acceptance import phase19_status
 from python.phase20_safety_review import phase20_status
+from python.phase21_overnight_research import start_worker, status as phase21_status
 
 SCAN_INTERVAL_SECONDS = int(
     os.environ.get(
@@ -199,6 +200,8 @@ def scanner_loop():
 
 if __name__ == "__main__":
 
+    start_worker()
+
     try:
         initialize_production_runtime()
     except Exception as error:
@@ -297,6 +300,10 @@ if __name__ == "__main__":
     @app.after_request
     def phase17_security_headers(response):
         return apply_security_headers(response)
+
+    @app.get("/phase21/research")
+    def phase21_research_status():
+        return phase21_status(), 200
 
     @app.get("/phase20/safety")
     def phase20_safety_status():

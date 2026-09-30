@@ -1,0 +1,3 @@
+from pathlib import Path
+def test_step19():
+ s=Path("run_bot.py").read_text(encoding="utf-8-sig"); m=Path("python/phase21_overnight_research.py").read_text().lower(); assert "start_worker()" in s and '@app.get("/phase21/research")' in s and '@app.get("/phase20/safety")' in s and "phase18_execution_interface.execute(" not in s.lower() and all(x not in m for x in ("promote_challenger","send_transaction","sign_transaction","private_key","seed_phrase"))
