@@ -35,6 +35,12 @@ from python.phase16_monitoring import (
     phase16_startup_failure,
     phase16_status,
 )
+from python.phase17_security import (
+    apply_security_headers,
+    initialize_phase17_security,
+    phase17_status,
+    public_phase16_status,
+)
 
 SCAN_INTERVAL_SECONDS = int(
     os.environ.get(
@@ -200,6 +206,16 @@ if __name__ == "__main__":
         discord_sender=send_discord_alert,
     )
 
+    try:
+        initialize_phase17_security()
+    except Exception as error:
+        phase16_startup_failure(
+            heartbeat_url=HEARTBEAT_URL,
+            error=error,
+            discord_sender=send_discord_alert,
+        )
+        raise
+
     rollover_result = perform_startup_rollover_if_requested(
         Path(__file__).with_name(
             "production_paper_rollover_request.json"
@@ -269,9 +285,23 @@ if __name__ == "__main__":
 
     scanner_thread.start()
 
+    @app.after_request
+    def phase17_security_headers(response):
+        return apply_security_headers(response)
+
+    @app.get("/phase17/security")
+    def phase17_security_status():
+        report = phase17_status()
+        return (
+            report,
+            200 if report["ready"] else 503,
+        )
+
     @app.get("/phase16/monitoring")
     def phase16_monitoring_status():
-        report = phase16_status()
+        report = public_phase16_status(
+            phase16_status()
+        )
         return (
             report,
             200 if report["ready"] else 503,
