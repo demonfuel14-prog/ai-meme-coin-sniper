@@ -1,0 +1,4 @@
+# Phase 21 â€” Overnight Strategy Research Loop
+1. Freeze Phase 20 baseline. 2. Audit research surfaces. 3. Research-only contract. 4. Normalize outcomes. 5. Feature completeness. 6. Chronological dev/validation/sealed-holdout split. 7. Win-rate/Wilson/expectancy/PF/drawdown metrics. 8. Candidate filters. 9. Sample gates. 10. Overfit guard. 11. Validation ranking. 12. Isolated research Champion. 13. Evidence fingerprint/leaderboard. 14. No-new-data idempotency. 15. Atomic state/restart recovery. 16. Hourly coordinator. 17. Failure isolation. 18. Read-only status. 19. Background Railway integration. 20. Regression/deploy/acceptance/tag.
+
+The production Champion is never automatically changed. The final holdout is not used for overnight ranking. Real-money execution remains disabled.
