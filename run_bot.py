@@ -26,6 +26,15 @@ from python.production_runtime_hardening import (
     production_shutdown_requested,
     production_shutdown_wait,
 )
+from python.phase16_monitoring import (
+    initialize_phase16_monitoring,
+    phase16_poll,
+    phase16_scan_failure,
+    phase16_scan_started,
+    phase16_scan_success,
+    phase16_startup_failure,
+    phase16_status,
+)
 
 SCAN_INTERVAL_SECONDS = int(
     os.environ.get(
@@ -87,6 +96,7 @@ def send_heartbeat():
 
 def run_scanner():
     mark_scan_started()
+    phase16_scan_started()
 
     try:
         result = subprocess.run(
@@ -100,6 +110,7 @@ def run_scanner():
 
         if result.returncode == 0:
             mark_scan_success()
+            phase16_scan_success()
             send_heartbeat()
             return True
 
@@ -110,6 +121,7 @@ def run_scanner():
 
         print(error)
         mark_scan_failure(error)
+        phase16_scan_failure(error)
 
         return False
 
@@ -121,6 +133,7 @@ def run_scanner():
 
         print(error)
         mark_scan_failure(error)
+        phase16_scan_failure(error)
 
         return False
 
@@ -133,6 +146,7 @@ def run_scanner():
         mark_scan_failure(
             str(error)
         )
+        phase16_scan_failure(str(error))
 
         return False
 
@@ -154,6 +168,9 @@ def scanner_loop():
             mark_scan_failure(
                 str(error)
             )
+            phase16_scan_failure(str(error))
+
+        phase16_poll()
 
         print(
             f"Next scan in "
@@ -167,7 +184,21 @@ def scanner_loop():
 
 if __name__ == "__main__":
 
-    initialize_production_runtime()
+    try:
+        initialize_production_runtime()
+    except Exception as error:
+        phase16_startup_failure(
+            heartbeat_url=HEARTBEAT_URL,
+            error=error,
+            discord_sender=send_discord_alert,
+        )
+        raise
+
+    initialize_phase16_monitoring(
+        heartbeat_url=HEARTBEAT_URL,
+        scan_interval_seconds=SCAN_INTERVAL_SECONDS,
+        discord_sender=send_discord_alert,
+    )
 
     rollover_result = perform_startup_rollover_if_requested(
         Path(__file__).with_name(
@@ -237,6 +268,14 @@ if __name__ == "__main__":
     )
 
     scanner_thread.start()
+
+    @app.get("/phase16/monitoring")
+    def phase16_monitoring_status():
+        report = phase16_status()
+        return (
+            report,
+            200 if report["ready"] else 503,
+        )
 
     @app.get("/phase15/health")
     def phase15_health():
