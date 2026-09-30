@@ -797,6 +797,26 @@ class PaperTrader:
                     buy_execution.partial_fill,
                 "liquidity_at_entry":
                     liquidity_usd,
+                "volume_at_entry": _number(token.get("volume_24h")),
+                "volume_24h_at_entry": _number(token.get("volume_24h")),
+                "buys_at_entry": _number(token.get("buys")),
+                "sells_at_entry": _number(token.get("sells")),
+                "transactions_at_entry": _number(token.get("transactions")),
+                "buy_sell_ratio_at_entry": (
+                    (_number(token.get("buys")) or 0.0)
+                    / (_number(token.get("sells")) or 1.0)
+                    if (_number(token.get("sells")) or 0.0) > 0
+                    else None
+                ),
+                "momentum_at_entry": (
+                    (token.get("phase22_features") or {}).get("price_change_m5_pct")
+                ),
+                "token_age_at_entry": (
+                    (token.get("phase22_features") or {}).get("token_age_minutes")
+                ),
+                "phase22_features_at_entry": dict(
+                    token.get("phase22_features") or {}
+                ),
                 "volume_24h_at_entry":
                     volume_24h_at_entry,
                 "buys_at_entry":

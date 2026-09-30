@@ -5,6 +5,13 @@ from pathlib import Path
 from typing import Any
 from python.storage_paths import data_path
 from python.phase22_counterfactual import record_scan as record_phase22_counterfactual_scan
+from python.phase22_winrate_intelligence import (
+    attach_features_to_tokens as attach_phase22_features,
+    enrich_counterfactual_entries as enrich_phase22_counterfactual_entries,
+    maybe_run_research_cycle as maybe_run_phase22_research_cycle,
+    observe_pending_counterfactuals as observe_phase22_pending_counterfactuals,
+    record_market_snapshots as record_phase22_market_snapshots,
+)
 from python.champion_runtime import (
     resolve_runtime_champion_config,
 )
@@ -708,6 +715,15 @@ for token_address in solana_tokens:
                 "transactions": total_transactions,
                 "score": score,
                 "strategy_comparison": comparison,
+                "volume_windows": pair.get("volume") or {},
+                "transaction_windows": pair.get("txns") or {},
+                "price_change": pair.get("priceChange") or {},
+                "pair_created_at": pair.get("pairCreatedAt"),
+                "fdv": pair.get("fdv"),
+                "market_cap": pair.get("marketCap"),
+                "boosts_active": (pair.get("boosts") or {}).get("active", 0),
+                "website_count": len((pair.get("info") or {}).get("websites") or []),
+                "social_count": len((pair.get("info") or {}).get("socials") or []),
             }
         )
 
@@ -929,15 +945,44 @@ for token in analyzed_tokens:
         )
 
 
+# ---------------- PHASE 22 MARKET INTELLIGENCE ----------------
+
+try:
+    phase22_market_snapshot_result = (
+        record_phase22_market_snapshots(
+            analyzed_tokens
+        )
+    )
+    attach_phase22_features(
+        analyzed_tokens
+    )
+except Exception as error:
+    phase22_market_snapshot_result = {
+        "simulation_only": True,
+        "error": str(error),
+    }
+
+# Observe existing rejected candidates BEFORE the Step 1
+# scanner updater so expired samples are censored first.
+try:
+    phase22_observer_result = (
+        observe_phase22_pending_counterfactuals()
+    )
+except Exception as error:
+    phase22_observer_result = {
+        "simulation_only": True,
+        "error": str(error),
+    }
+
 # ---------------- PHASE 22 COUNTERFACTUAL RESEARCH ----------------
 
 try:
     phase22_counterfactual_result = (
         record_phase22_counterfactual_scan(
             analyzed_tokens,
-            score_threshold=SCORE_THRESHOLD,
-            stop_loss_pct=settings.stop_loss,
-            take_profit_pct=settings.take_profit,
+            score_threshold=runtime_score_threshold,
+            stop_loss_pct=runtime_stop_loss_pct,
+            take_profit_pct=runtime_take_profit_pct,
         )
     )
 except Exception as error:
@@ -947,6 +992,31 @@ except Exception as error:
         "simulation_only": True,
         "error": str(error),
     }
+
+
+# ---------------- PHASE 22 RESEARCH CYCLE ----------------
+
+try:
+    from python.phase22_winrate_intelligence import (
+        maybe_run_research_cycle
+        as maybe_run_phase22_research_cycle,
+    )
+
+    phase22_research_cycle_result = (
+        maybe_run_phase22_research_cycle()
+    )
+
+except Exception as error:
+
+    # Phase 22 is research-only.
+    # Failure here must never interrupt paper trading.
+    phase22_research_cycle_result = {
+        "ran": False,
+        "research_only": True,
+        "simulation_only": True,
+        "error": str(error),
+    }
+
 
 # ---------------- PAPER TRADING ----------------
 

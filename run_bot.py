@@ -51,6 +51,7 @@ PHASE18_EXECUTION_INTERFACE = ExecutionInterfaceSimulator()
 from python.phase19_acceptance import phase19_status
 from python.phase20_safety_review import phase20_status
 from python.phase21_overnight_research import start_worker, status as phase21_status
+from python.phase22_winrate_intelligence import status as phase22_status
 
 SCAN_INTERVAL_SECONDS = int(
     os.environ.get(
@@ -300,6 +301,10 @@ if __name__ == "__main__":
     @app.after_request
     def phase17_security_headers(response):
         return apply_security_headers(response)
+
+    @app.get("/phase22/win-rate")
+    def phase22_win_rate_status():
+        return phase22_status(), 200
 
     @app.get("/phase21/research")
     def phase21_research_status():
