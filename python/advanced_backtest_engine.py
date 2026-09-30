@@ -52,11 +52,13 @@ class AdvancedBacktestEngine:
         execution_adapter=None,
         exit_policy=None,
         position_sizer=None,
+        portfolio_risk_manager=None,
     ):
         self.strategy = strategy_adapter or HistoricalStrategyAdapter()
         self.execution = execution_adapter or BacktestExecutionAdapter()
         self.exit_policy = exit_policy or BacktestExitPolicy()
         self.position_sizer = position_sizer or FixedDollarPositionSizer()
+        self.portfolio_risk_manager = portfolio_risk_manager
 
     @staticmethod
     def _seed(config: AdvancedBacktestConfig, index: int, side: str) -> int:
@@ -92,6 +94,12 @@ class AdvancedBacktestEngine:
             price = float(row["price"])
             liquidity = float(row["liquidity_usd"])
             last_prices[address] = price
+
+            if self.portfolio_risk_manager is not None:
+                self.portfolio_risk_manager.observe_portfolio(
+                    portfolio,
+                    last_prices,
+                )
 
             position = portfolio.positions.get(address)
 
@@ -143,6 +151,22 @@ class AdvancedBacktestEngine:
             )
 
             requested_usd = size_decision.requested_usd
+
+            if self.portfolio_risk_manager is not None:
+                risk_decision = (
+                    self.portfolio_risk_manager.evaluate_entry(
+                        timestamp=row["timestamp"],
+                        address=address,
+                        portfolio=portfolio,
+                        prices=last_prices,
+                        proposed_entry_usd=requested_usd,
+                        stop_loss_pct=config.stop_loss_pct,
+                    )
+                )
+
+                requested_usd = (
+                    risk_decision.approved_entry_usd
+                )
 
             if requested_usd <= 0:
                 continue
