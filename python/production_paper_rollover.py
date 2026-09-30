@@ -84,9 +84,12 @@ def _load_json(
         return default
 
     try:
+        # utf-8-sig accepts normal UTF-8 and safely strips
+        # a UTF-8 BOM if an external editor or Windows tool
+        # wrote one.
         with path.open(
             "r",
-            encoding="utf-8",
+            encoding="utf-8-sig",
         ) as handle:
             return json.load(handle)
 

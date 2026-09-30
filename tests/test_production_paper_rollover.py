@@ -739,3 +739,30 @@ def test_run_bot_executes_rollover_before_dashboard_and_scanner():
         'os.environ["VALIDATION_RUN_ID"] = validation_run_id'
         in source
     )
+
+
+
+def test_rollover_json_loader_accepts_utf8_bom(
+    tmp_path,
+):
+    from python.production_paper_rollover import (
+        _load_json,
+    )
+
+    path = (
+        tmp_path
+        / "bom_request.json"
+    )
+
+    path.write_bytes(
+        b"\xef\xbb\xbf"
+        + b'{"simulation_only": true}'
+    )
+
+    loaded = _load_json(
+        path
+    )
+
+    assert loaded == {
+        "simulation_only": True
+    }
