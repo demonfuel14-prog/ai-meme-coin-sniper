@@ -4,6 +4,10 @@ from python.advanced_backtest_contract import (
     ADVANCED_BACKTEST_CONTRACT_VERSION,
 )
 from python.advanced_backtest_models import AdvancedBacktestConfig
+from python.backtest_metrics import (
+    AdvancedBacktestMetrics,
+    calculate_backtest_metrics,
+)
 from python.backtest_execution_adapter import BacktestExecutionAdapter
 from python.backtest_portfolio import BacktestPortfolio
 from python.backtest_position_sizing import FixedDollarPositionSizer
@@ -37,6 +41,7 @@ class AdvancedBacktestResult:
     dataset_id: str
     config: AdvancedBacktestConfig
     summary: AdvancedBacktestSummary
+    metrics: AdvancedBacktestMetrics
 
 
 class AdvancedBacktestEngine:
@@ -165,6 +170,13 @@ class AdvancedBacktestEngine:
 
         ending_equity = portfolio.equity_usd(last_prices)
 
+        metrics = calculate_backtest_metrics(
+            starting_balance_usd=config.starting_balance_usd,
+            ending_equity_usd=ending_equity,
+            closed_trade_pnls=portfolio.closed_trade_pnls,
+            realized_pnl_usd=portfolio.realized_pnl_usd,
+        )
+
         return AdvancedBacktestResult(
             engine_version=ADVANCED_BACKTEST_ENGINE_VERSION,
             contract_version=ADVANCED_BACKTEST_CONTRACT_VERSION,
@@ -182,4 +194,5 @@ class AdvancedBacktestEngine:
                 realized_pnl_usd=portfolio.realized_pnl_usd,
                 ending_equity_usd=ending_equity,
             ),
+            metrics=metrics,
         )

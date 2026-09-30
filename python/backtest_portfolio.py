@@ -19,6 +19,7 @@ class BacktestPortfolio:
         self.positions: dict[str, BacktestPosition] = {}
         self.realized_pnl_usd = 0.0
         self.closed_positions = 0
+        self.closed_trade_pnls: list[float] = []
 
     def apply_failed_execution(self, execution: BacktestExecutionOutcome) -> None:
         if execution.success:
@@ -77,6 +78,9 @@ class BacktestPortfolio:
         self.realized_pnl_usd += result.realized_pnl_delta_usd
 
         if result.closed:
+            self.closed_trade_pnls.append(
+                result.position.realized_pnl_usd
+            )
             del self.positions[address]
             self.closed_positions += 1
         else:
