@@ -52,6 +52,7 @@ from python.phase19_acceptance import phase19_status
 from python.phase20_safety_review import phase20_status
 from python.phase21_overnight_research import start_worker, status as phase21_status
 from python.phase22_winrate_intelligence import status as phase22_status
+from python.phase23_evolution_engine import start_worker as start_phase23_worker
 
 SCAN_INTERVAL_SECONDS = int(
     os.environ.get(
@@ -202,6 +203,7 @@ def scanner_loop():
 if __name__ == "__main__":
 
     start_worker()
+    start_phase23_worker()
 
     try:
         initialize_production_runtime()

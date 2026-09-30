@@ -1,4 +1,8 @@
 from flask import Flask, jsonify, render_template_string, request
+from python.phase23_evolution_engine import (
+    status as phase23_status,
+    promote_top5_strategy as phase23_promote_top5,
+)
 from pathlib import Path
 from python.storage_paths import data_path
 import json
@@ -474,6 +478,45 @@ def daily_limits_status():
 @app.route("/api/phase21-research")
 def phase21_research_dashboard_data():
     return jsonify(phase21_research_status())
+
+
+@app.route("/phase23/evolution")
+def phase23_evolution_status():
+    return jsonify(phase23_status())
+
+
+@app.route("/phase23/evolution/promote", methods=["POST"])
+def phase23_evolution_promote():
+    data = request.get_json(silent=True) or {}
+    if not CONTROL_PASSWORD or data.get("password") != CONTROL_PASSWORD:
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+
+    strategy_id = str(data.get("strategy_id") or "").strip()
+    confirmation = str(data.get("confirmation") or "").strip()
+    if not strategy_id:
+        return jsonify({"ok": False, "error": "strategy_id is required"}), 400
+    if confirmation != "PROMOTE":
+        return jsonify({
+            "ok": False,
+            "error": "Explicit PROMOTE confirmation is required.",
+        }), 400
+
+    try:
+        return jsonify(
+            phase23_promote_top5(strategy_id, confirmation)
+        ), 200
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+    except Exception as exc:
+        print(
+            "Phase 23 manual promotion failed safely:",
+            type(exc).__name__,
+            str(exc),
+        )
+        return jsonify({
+            "ok": False,
+            "error": "Promotion failed safely.",
+        }), 500
 
 
 @app.route("/")
@@ -3130,7 +3173,35 @@ DASHBOARD_HTML = """
         >Loading...</pre>
     </details>
 
-    <div class="muted">
+
+    <div class="card" id="phase23EvolutionPanel" style="margin-bottom:18px;">
+        <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;">
+            <div>
+                <h3 style="margin-bottom:4px;">ðŸ§¬ Phase 23 Continuous Strategy Evolution</h3>
+                <div class="muted">64 independent shadow strategies â€¢ unlimited simulated research capital â€¢ manual promotion only</div>
+            </div>
+            <span id="phase23Status" class="status-pill">STARTING</span>
+        </div>
+        <div class="grid" style="margin-top:14px;">
+            <div><strong>Generation</strong><br><span id="phase23Generation">0</span></div>
+            <div><strong>Research Cycles</strong><br><span id="phase23Cycles">0</span></div>
+            <div><strong>Shadow Entries</strong><br><span id="phase23Entries">0</span></div>
+            <div><strong>Shadow Exits</strong><br><span id="phase23Exits">0</span></div>
+            <div><strong>Population</strong><br><span id="phase23Population">64</span></div>
+            <div><strong>Last Evolution</strong><br><span id="phase23LastEvolution">Waiting...</span></div>
+        </div>
+        <div style="margin-top:14px;overflow:auto;">
+            <table>
+                <thead><tr><th>Rank</th><th>Strategy</th><th>Parameters</th><th>Trades</th><th>Win Rate</th><th>95% Floor</th><th>PF</th><th>Expectancy</th><th>Drawdown</th><th>Action</th></tr></thead>
+                <tbody id="phase23Leaderboard"><tr><td colspan="10" class="muted">Collecting research evidence...</td></tr></tbody>
+            </table>
+        </div>
+        <div class="muted" style="margin-top:10px;">
+            Automatic production promotion: DISABLED â€¢ Real-money execution: DISABLED â€¢ Research continues after manual promotion.
+        </div>
+    </div>
+
+<div class="muted">
         Historical memory is informational only. Existing source histories
         remain authoritative.
     </div>
@@ -5926,7 +5997,74 @@ setInterval(
                 }
             }
         );
-    </script>
+
+async function promotePhase23Strategy(strategyId) {
+    const ok = window.confirm(
+        "Promote this researched Top-5 strategy to the NORMAL PAPER BOT Champion?\n\n" +
+        "A rollback snapshot will be created. Research will continue. Real-money execution remains disabled."
+    );
+    if (!ok) return;
+    const password = window.prompt("Enter the dashboard control password to authorize this promotion:");
+    if (!password) return;
+    const response = await fetch("/phase23/evolution/promote", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({strategy_id: strategyId, confirmation: "PROMOTE", password})
+    });
+    const data = await response.json();
+    if (!response.ok || !data.ok) {
+        window.alert(data.error || "Promotion failed safely.");
+        return;
+    }
+    window.alert(
+        "PROMOTED: " + data.strategy_id + "\n" +
+        data.previous_champion_version + " â†’ " + data.new_champion_version + "\n\n" +
+        "Rollback snapshot created. The normal paper bot will load it on its next scanner cycle. Evolution research is still running."
+    );
+    await updatePhase23Evolution();
+    if (typeof updatePhase5ChampionStatus === "function") await updatePhase5ChampionStatus();
+}
+
+async function updatePhase23Evolution() {
+    const response = await fetch("/phase23/evolution", {cache: "no-store"});
+    if (!response.ok) throw new Error("Phase 23 status HTTP " + response.status);
+    const data = await response.json();
+    const set = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = value; };
+    set("phase23Status", data.last_error ? "DEGRADED" : "EVOLVING");
+    set("phase23Generation", data.generation ?? 0);
+    set("phase23Cycles", data.total_cycles ?? 0);
+    set("phase23Entries", data.total_shadow_entries ?? 0);
+    set("phase23Exits", data.total_shadow_exits ?? 0);
+    set("phase23Population", data.population ?? 64);
+    set("phase23LastEvolution", data.last_evolution_at || "Waiting for evidence...");
+    const body = document.getElementById("phase23Leaderboard");
+    if (!body) return;
+    const rows = Array.isArray(data.top5) ? data.top5 : [];
+    if (!rows.length) {
+        body.innerHTML = '<tr><td colspan="10" class="muted">Collecting research evidence...</td></tr>';
+        return;
+    }
+    body.innerHTML = rows.map(row => {
+        const pf = row.profit_factor == null ? "N/A" : Number(row.profit_factor).toFixed(2);
+        const exp = Number(row.expectancy || 0).toFixed(2);
+        const dd = Number(row.max_drawdown || 0).toFixed(2);
+        const params = Object.entries(row.parameters || {}).map(([k,v]) => `${k}=${v}`).join(" â€¢ ");
+        const disabled = row.promotion_eligible ? "" : "disabled";
+        const title = row.promotion_eligible ? "Promote this strategy to the normal paper bot" : `Needs ${data.minimum_trades_to_promote} research trades`;
+        return `<tr>
+            <td>#${row.rank}</td><td>${row.strategy_id}</td><td>${params}</td>
+            <td>${row.trades}</td><td>${Number(row.win_rate || 0).toFixed(2)}%</td>
+            <td>${Number(row.wilson_lower_95 || 0).toFixed(2)}%</td><td>${pf}</td>
+            <td>$${exp}</td><td>$${dd}</td>
+            <td><button ${disabled} title="${title}" onclick="promotePhase23Strategy('${row.strategy_id}')">PROMOTE TO BOT</button></td>
+        </tr>`;
+    }).join("");
+}
+
+
+updatePhase23Evolution().catch(console.error);
+setInterval(() => updatePhase23Evolution().catch(console.error), 15000);
+</script>
 </body>
 </html>
 """

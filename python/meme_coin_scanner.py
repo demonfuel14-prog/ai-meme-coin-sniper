@@ -62,6 +62,7 @@ from python.champion_challenger import (
 
 
 import requests
+from python.phase23_evolution_engine import open_research_addresses
 
 try:
     from python.paper_trading import PaperTrader, PaperTradingError
@@ -499,6 +500,12 @@ print(
 print()
 
 candidate_scan_addresses = set(solana_tokens)
+
+# Keep Phase 23 shadow positions priced even after they leave the discovery list.
+try:
+    candidate_scan_addresses.update(open_research_addresses())
+except Exception:
+    pass
 
 for active_trader in (
     paper_trader,
