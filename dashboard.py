@@ -2562,7 +2562,7 @@ async function updatePhase5ChampionStatus() {
                     champion.champion_version ??
                     "UNKNOWN"
                 )
-                : "NOT INITIALIZED"
+                : "COMPATIBILITY DEFAULTS"
         );
 
         setText(
@@ -3065,6 +3065,19 @@ async function updateChampionChallenger() {
             return "$0.00";
         };
 
+        const formatWinRate = (value) => {
+            const number = Number(value ?? 0);
+            const percent = (
+                number >= 0 && number <= 1
+                    ? number * 100
+                    : number
+            );
+            if (!Number.isFinite(percent) || percent < 0 || percent > 100) {
+                return "N/A";
+            }
+            return percent.toFixed(2) + "%";
+        };
+
         document.getElementById(
             "championVersion"
         ).textContent =
@@ -3085,11 +3098,9 @@ async function updateChampionChallenger() {
         document.getElementById(
             "championWinRate"
         ).textContent =
-            (
-                Number(
-                    champion.win_rate ?? 0
-                ) * 100
-            ).toFixed(2) + "%";
+            formatWinRate(
+                champion.win_rate
+            );
 
         document.getElementById(
             "championPnl"
@@ -3111,11 +3122,9 @@ async function updateChampionChallenger() {
         document.getElementById(
             "challengerWinRate"
         ).textContent =
-            (
-                Number(
-                    challenger.win_rate ?? 0
-                ) * 100
-            ).toFixed(2) + "%";
+            formatWinRate(
+                challenger.win_rate
+            );
 
         document.getElementById(
             "challengerPnl"

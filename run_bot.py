@@ -7,10 +7,11 @@ from pathlib import Path
 
 import requests
 from waitress import serve
-from python.notifications import send_discord_alert
 from python.production_paper_rollover import (
     perform_startup_rollover_if_requested,
 )
+
+from python.notifications import send_discord_alert
 from python.runtime_monitor import (
     load_runtime_state,
     mark_bot_started,
