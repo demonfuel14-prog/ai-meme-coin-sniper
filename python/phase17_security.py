@@ -431,8 +431,12 @@ def audit_critical_files(
             path.stat().st_mode
         )
 
+        # POSIX mode bits carry real world-write semantics on
+        # Linux/Railway. Windows st_mode permission bits do not map
+        # cleanly to NTFS ACLs, so S_IWOTH would create a false failure.
         world_writable = bool(
-            mode & stat.S_IWOTH
+            os.name != "nt"
+            and mode & stat.S_IWOTH
         )
 
         findings.append(
