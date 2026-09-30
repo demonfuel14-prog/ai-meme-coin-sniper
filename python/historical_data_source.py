@@ -105,6 +105,36 @@ class HistoricalDataSourceUnavailableError(HistoricalDataSourceError):
     """The provider could not be reached or was unavailable."""
 
 
+class HistoricalDataSourceRateLimitError(
+    HistoricalDataSourceUnavailableError
+):
+    """
+    Provider rate-limit response.
+
+    retry_after_seconds is optional provider evidence. Collection
+    orchestration may honor it while still enforcing its own hard
+    maximum backoff bound.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        retry_after_seconds: float | None = None,
+    ) -> None:
+        super().__init__(message)
+
+        if retry_after_seconds is not None:
+            retry_after_seconds = float(retry_after_seconds)
+
+            if retry_after_seconds < 0:
+                raise ValueError(
+                    "retry_after_seconds must not be negative"
+                )
+
+        self.retry_after_seconds = retry_after_seconds
+
+
 class HistoricalDataSourceResponseError(HistoricalDataSourceError):
     """The provider returned an unusable or invalid response."""
 
@@ -157,6 +187,7 @@ __all__ = [
     "HistoricalDataPage",
     "HistoricalDataSourceError",
     "HistoricalDataSourceUnavailableError",
+    "HistoricalDataSourceRateLimitError",
     "HistoricalDataSourceResponseError",
     "HistoricalDataSourceAdapter",
 ]

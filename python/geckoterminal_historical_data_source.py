@@ -57,6 +57,7 @@ from python.historical_data_source import (
     HistoricalDataPage,
     HistoricalDataRequest,
     HistoricalDataSourceAdapter,
+    HistoricalDataSourceRateLimitError,
     HistoricalDataSourceResponseError,
     HistoricalDataSourceUnavailableError,
 )
@@ -290,7 +291,31 @@ class GeckoTerminalHistoricalDataSource(HistoricalDataSourceAdapter):
 
         status_code = getattr(response, "status_code", None)
 
-        if status_code == 429 or (
+        if status_code == 429:
+            retry_after_seconds = None
+            response_headers = getattr(response, "headers", None)
+
+            if isinstance(response_headers, Mapping):
+                raw_retry_after = response_headers.get("Retry-After")
+
+                if raw_retry_after is not None:
+                    try:
+                        parsed_retry_after = float(raw_retry_after)
+                    except (TypeError, ValueError):
+                        parsed_retry_after = None
+
+                    if (
+                        parsed_retry_after is not None
+                        and parsed_retry_after >= 0
+                    ):
+                        retry_after_seconds = parsed_retry_after
+
+            raise HistoricalDataSourceRateLimitError(
+                "GeckoTerminal rate limited the request; HTTP 429",
+                retry_after_seconds=retry_after_seconds,
+            )
+
+        if (
             isinstance(status_code, int)
             and 500 <= status_code <= 599
         ):
