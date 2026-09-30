@@ -1,0 +1,177 @@
+from dataclasses import dataclass
+
+from python.advanced_backtest_contract import (
+    ADVANCED_BACKTEST_CONTRACT_VERSION,
+)
+from python.advanced_backtest_models import AdvancedBacktestConfig
+from python.backtest_execution_adapter import BacktestExecutionAdapter
+from python.backtest_portfolio import BacktestPortfolio
+from python.backtest_strategy_adapter import HistoricalStrategyAdapter
+from python.chronological_replay import ChronologicalReplay
+from python.strategy import exit_reason
+
+ADVANCED_BACKTEST_ENGINE_VERSION = "advanced_backtest_engine_v1"
+
+
+@dataclass(frozen=True)
+class AdvancedBacktestSummary:
+    observations_processed: int
+    entry_attempts: int
+    exit_attempts: int
+    failed_executions: int
+    closed_positions: int
+    open_positions: int
+    starting_balance_usd: float
+    ending_cash_usd: float
+    realized_pnl_usd: float
+    ending_equity_usd: float
+
+
+@dataclass(frozen=True)
+class AdvancedBacktestResult:
+    engine_version: str
+    contract_version: str
+    dataset_id: str
+    config: AdvancedBacktestConfig
+    summary: AdvancedBacktestSummary
+
+
+class AdvancedBacktestEngine:
+    def __init__(
+        self,
+        *,
+        strategy_adapter=None,
+        execution_adapter=None,
+    ):
+        self.strategy = strategy_adapter or HistoricalStrategyAdapter()
+        self.execution = execution_adapter or BacktestExecutionAdapter()
+
+    @staticmethod
+    def _seed(config: AdvancedBacktestConfig, index: int, side: str) -> int:
+        return (
+            config.simulation_seed
+            + index * 2
+            + (1 if side == "sell" else 0)
+        )
+
+    def run(
+        self,
+        *,
+        dataset_id: str,
+        rows,
+        config: AdvancedBacktestConfig,
+    ) -> AdvancedBacktestResult:
+        if not isinstance(dataset_id, str) or not dataset_id:
+            raise ValueError("dataset_id must be a non-empty string")
+
+        replay = ChronologicalReplay(rows)
+        portfolio = BacktestPortfolio(config.starting_balance_usd)
+
+        entry_attempts = 0
+        exit_attempts = 0
+        failed_executions = 0
+        observations_processed = 0
+        last_prices: dict[str, float] = {}
+
+        for event in replay:
+            observations_processed += 1
+            row = event.row
+            address = row["address"]
+            price = float(row["price"])
+            liquidity = float(row["liquidity_usd"])
+            last_prices[address] = price
+
+            position = portfolio.positions.get(address)
+
+            if position is not None:
+                reason = exit_reason(
+                    position.entry_price,
+                    price,
+                    config.stop_loss_pct,
+                    config.take_profit_pct,
+                )
+
+                if reason is not None:
+                    exit_attempts += 1
+
+                    execution = self.execution.execute(
+                        side="sell",
+                        market_price=price,
+                        requested_usd=position.quantity * price,
+                        liquidity_usd=liquidity,
+                        simulation_seed=self._seed(config, event.index, "sell"),
+                    )
+
+                    if execution.success:
+                        portfolio.apply_sell(
+                            address=address,
+                            execution=execution,
+                        )
+                    else:
+                        failed_executions += 1
+                        portfolio.apply_failed_execution(execution)
+
+                # Never exit and re-enter from the same observation.
+                continue
+
+            if len(portfolio.positions) >= config.max_open_positions:
+                continue
+
+            signal = self.strategy.evaluate(
+                row,
+                score_threshold=config.score_threshold,
+            )
+
+            if not signal.passes_entry:
+                continue
+
+            # Reserve a small cash margin for simulated fees.
+            requested_usd = min(
+                config.position_size_usd,
+                portfolio.cash_usd * 0.99,
+            )
+
+            if requested_usd <= 0:
+                continue
+
+            entry_attempts += 1
+
+            execution = self.execution.execute(
+                side="buy",
+                market_price=price,
+                requested_usd=requested_usd,
+                liquidity_usd=liquidity,
+                simulation_seed=self._seed(config, event.index, "buy"),
+            )
+
+            if execution.success:
+                portfolio.apply_buy(
+                    address=address,
+                    symbol=row["symbol"],
+                    timestamp=row["timestamp"],
+                    execution=execution,
+                )
+            else:
+                failed_executions += 1
+                portfolio.apply_failed_execution(execution)
+
+        ending_equity = portfolio.equity_usd(last_prices)
+
+        return AdvancedBacktestResult(
+            engine_version=ADVANCED_BACKTEST_ENGINE_VERSION,
+            contract_version=ADVANCED_BACKTEST_CONTRACT_VERSION,
+            dataset_id=dataset_id,
+            config=config,
+            summary=AdvancedBacktestSummary(
+                observations_processed=observations_processed,
+                entry_attempts=entry_attempts,
+                exit_attempts=exit_attempts,
+                failed_executions=failed_executions,
+                closed_positions=portfolio.closed_positions,
+                open_positions=len(portfolio.positions),
+                starting_balance_usd=config.starting_balance_usd,
+                ending_cash_usd=portfolio.cash_usd,
+                realized_pnl_usd=portfolio.realized_pnl_usd,
+                ending_equity_usd=ending_equity,
+            ),
+        )
