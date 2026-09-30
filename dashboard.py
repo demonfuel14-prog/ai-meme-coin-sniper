@@ -54,6 +54,8 @@ from python.experiment_database_dashboard import (
 )
 
 
+from python.historical_data_status import build_historical_data_status
+
 app = Flask(__name__)
 
 BASE_DIR = Path(__file__).parent
@@ -3229,6 +3231,14 @@ setInterval(
 </body>
 </html>
 """
+
+
+
+
+
+@app.route("/api/historical-data")
+def historical_data_status():
+    return jsonify(build_historical_data_status())
 
 
 if __name__ == "__main__":
