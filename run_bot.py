@@ -3,11 +3,14 @@ import sys
 import threading
 import time
 import os
+from pathlib import Path
 
 import requests
 from waitress import serve
-from dashboard import app
 from python.notifications import send_discord_alert
+from python.production_paper_rollover import (
+    perform_startup_rollover_if_requested,
+)
 from python.runtime_monitor import (
     load_runtime_state,
     mark_bot_started,
@@ -156,6 +159,41 @@ def scanner_loop():
 
 
 if __name__ == "__main__":
+
+    rollover_result = perform_startup_rollover_if_requested(
+        Path(__file__).with_name(
+            "production_paper_rollover_request.json"
+        )
+    )
+
+    validation_run_id = rollover_result.get(
+        "validation_run_id"
+    )
+
+    if validation_run_id:
+        os.environ["VALIDATION_RUN_ID"] = validation_run_id
+
+    print(
+        "Production paper epoch:",
+        rollover_result.get("status"),
+    )
+
+    if rollover_result.get("new_epoch_id"):
+        print(
+            "Epoch ID:",
+            rollover_result["new_epoch_id"],
+        )
+
+    if validation_run_id:
+        print(
+            "Validation run ID:",
+            validation_run_id,
+        )
+
+    # Import the dashboard only after the production-paper
+    # epoch has been resolved so validation readers inherit
+    # the correct fresh validation namespace.
+    from dashboard import app
 
     send_discord_alert(
         "BOT STARTED\n"

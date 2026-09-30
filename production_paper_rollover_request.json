@@ -1,0 +1,8 @@
+﻿{
+  "request_id": "phase15_step8_fresh_epoch_v1",
+  "action": "fresh_production_paper_epoch",
+  "target_environment": "railway_production_paper",
+  "simulation_only": true,
+  "starting_balance_usd": 1000.0,
+  "automatic_champion_promotion_allowed": false
+}
