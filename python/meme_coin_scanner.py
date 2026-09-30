@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 from typing import Any
 from python.storage_paths import data_path
+from python.phase22_counterfactual import record_scan as record_phase22_counterfactual_scan
 from python.champion_runtime import (
     resolve_runtime_champion_config,
 )
@@ -927,6 +928,25 @@ for token in analyzed_tokens:
             shadow_key
         )
 
+
+# ---------------- PHASE 22 COUNTERFACTUAL RESEARCH ----------------
+
+try:
+    phase22_counterfactual_result = (
+        record_phase22_counterfactual_scan(
+            analyzed_tokens,
+            score_threshold=SCORE_THRESHOLD,
+            stop_loss_pct=settings.stop_loss,
+            take_profit_pct=settings.take_profit,
+        )
+    )
+except Exception as error:
+    # Research telemetry must never stop the scanner
+    # or alter production-paper trading decisions.
+    phase22_counterfactual_result = {
+        "simulation_only": True,
+        "error": str(error),
+    }
 
 # ---------------- PAPER TRADING ----------------
 
