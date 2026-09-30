@@ -41,6 +41,13 @@ from python.phase17_security import (
     phase17_status,
     public_phase16_status,
 )
+from python.phase18_execution_interface import (
+    ExecutionInterfaceSimulator,
+    phase18_contract,
+)
+
+PHASE18_EXECUTION_INTERFACE = ExecutionInterfaceSimulator()
+
 
 SCAN_INTERVAL_SECONDS = int(
     os.environ.get(
@@ -288,6 +295,19 @@ if __name__ == "__main__":
     @app.after_request
     def phase17_security_headers(response):
         return apply_security_headers(response)
+
+    @app.get("/phase18/execution")
+    def phase18_execution_status():
+        report = PHASE18_EXECUTION_INTERFACE.status()
+        contract = phase18_contract()
+        report.update({
+            "live_order_submission_allowed": contract["live_order_submission_allowed"],
+            "wallet_integration_allowed": contract["wallet_integration_allowed"],
+        })
+        return (
+            report,
+            200 if report["ready"] else 503,
+        )
 
     @app.get("/phase17/security")
     def phase17_security_status():
