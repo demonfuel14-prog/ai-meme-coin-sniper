@@ -56,6 +56,8 @@ from python.experiment_database_dashboard import (
 
 from python.historical_data_status import build_historical_data_status
 
+from python.phase21_overnight_research import status as phase21_research_status
+
 app = Flask(__name__)
 
 BASE_DIR = Path(__file__).parent
@@ -467,6 +469,11 @@ def daily_limits_status():
         "stop_loss": limits["stop_loss"],
         "active_limit": active_limit,
     })
+
+
+@app.route("/api/phase21-research")
+def phase21_research_dashboard_data():
+    return jsonify(phase21_research_status())
 
 
 @app.route("/")
@@ -1441,6 +1448,138 @@ DASHBOARD_HTML = """
     </div>
 </section>
 
+<section id="phase21ResearchPanel">
+    <h2>Overnight Strategy Research - Improvement Tracker</h2>
+
+    <div class="muted">
+        Research-only strategy evidence. The research Champion remains
+        separate from the production-paper Champion.
+    </div>
+
+    <div class="grid" style="margin-top: 14px;">
+        <div class="card">
+            <div class="label">RESEARCH STATUS</div>
+            <div class="value" id="p21ResearchStatus">WAITING</div>
+        </div>
+        <div class="card">
+            <div class="label">CURRENT PAPER WIN RATE</div>
+            <div class="value" id="p21PaperWinRate">N/A</div>
+        </div>
+        <div class="card">
+            <div class="label">BASELINE VALIDATION</div>
+            <div class="value" id="p21BaselineWinRate">N/A</div>
+        </div>
+        <div class="card">
+            <div class="label">RESEARCH CHAMPION WIN RATE</div>
+            <div class="value" id="p21ResearchWinRate">N/A</div>
+        </div>
+        <div class="card">
+            <div class="label">WIN-RATE IMPROVEMENT</div>
+            <div class="value" id="p21Improvement">N/A</div>
+        </div>
+        <div class="card">
+            <div class="label">95% CONFIDENCE FLOOR</div>
+            <div class="value" id="p21Wilson">N/A</div>
+        </div>
+        <div class="card">
+            <div class="label">PROFIT FACTOR</div>
+            <div class="value" id="p21ProfitFactor">N/A</div>
+        </div>
+        <div class="card">
+            <div class="label">EXPECTANCY / TRADE</div>
+            <div class="value" id="p21Expectancy">N/A</div>
+        </div>
+        <div class="card">
+            <div class="label">MAX DRAWDOWN</div>
+            <div class="value" id="p21Drawdown">N/A</div>
+        </div>
+        <div class="card">
+            <div class="label">VALIDATION TRADES</div>
+            <div class="value" id="p21ValidationTrades">0</div>
+        </div>
+        <div class="card">
+            <div class="label">GENERALIZATION GAP</div>
+            <div class="value" id="p21GeneralizationGap">N/A</div>
+        </div>
+        <div class="card">
+            <div class="label">CANDIDATES / ELIGIBLE</div>
+            <div class="value" id="p21Candidates">0 / 0</div>
+        </div>
+        <div class="card">
+            <div class="label">RESEARCH CYCLES</div>
+            <div class="value" id="p21Cycles">0</div>
+        </div>
+        <div class="card">
+            <div class="label">LAST OPTIMIZATION</div>
+            <div class="value" id="p21LastCycle" style="font-size: 15px;">N/A</div>
+        </div>
+        <div class="card">
+            <div class="label">BEST ENTRY FILTER</div>
+            <div class="value" id="p21BestFilter" style="font-size: 15px;">BASELINE</div>
+        </div>
+        <div class="card">
+            <div class="label">RESEARCH CHAMPION</div>
+            <div class="value" id="p21Champion" style="font-size: 15px;">NONE YET</div>
+        </div>
+    </div>
+
+    <div class="card" style="margin-top: 14px;">
+        <div class="label">PROGRESS TOWARD &gt;50% VALIDATED WIN RATE</div>
+        <div style="height: 18px; border-radius: 9px; overflow: hidden; background: rgba(255,255,255,0.10); margin-top: 8px;">
+            <div id="p21TargetBar" style="height: 100%; width: 0%; background: currentColor; opacity: 0.75;"></div>
+        </div>
+        <div style="margin-top: 8px;">
+            <span id="p21TargetText">Waiting for validation evidence...</span>
+        </div>
+    </div>
+
+    <div class="grid" style="margin-top: 14px;">
+        <div class="card">
+            <div class="label">LIQUIDITY FEATURE COVERAGE</div>
+            <div class="value" id="p21LiquidityCoverage">0.00%</div>
+        </div>
+        <div class="card">
+            <div class="label">SCORE FEATURE COVERAGE</div>
+            <div class="value" id="p21ScoreCoverage">0.00%</div>
+        </div>
+        <div class="card">
+            <div class="label">TRANSACTION FEATURE COVERAGE</div>
+            <div class="value" id="p21TransactionsCoverage">0.00%</div>
+        </div>
+        <div class="card">
+            <div class="label">BUY/SELL RATIO COVERAGE</div>
+            <div class="value" id="p21RatioCoverage">0.00%</div>
+        </div>
+    </div>
+
+    <div class="table-wrapper" style="margin-top: 14px;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Top Candidate</th>
+                    <th>Eligible</th>
+                    <th>Validation Trades</th>
+                    <th>Win Rate</th>
+                    <th>95% Floor</th>
+                    <th>Expectancy</th>
+                    <th>Profit Factor</th>
+                    <th>Gen. Gap</th>
+                </tr>
+            </thead>
+            <tbody id="p21CandidateTable">
+                <tr><td colspan="8">Waiting for research evidence...</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="muted" style="margin-top: 12px;">
+        <strong>RESEARCH ONLY - SEPARATE FROM PRODUCTION.</strong>
+        The final 20% holdout remains sealed from overnight ranking.
+        Automatic production Champion changes and live execution remain disabled.
+    </div>
+</section>
+
+
     <section>
         <h2>🔎 Live Token Scanner</h2>
 
@@ -1670,7 +1809,133 @@ document.getElementById("emergencyStopButton").addEventListener("click", async (
     });
 
     if (response.ok) {
-        await updateEmergencyStopStatus();
+        await
+function p21SetText(id, value) {
+    const element = document.getElementById(id);
+    if (element) element.textContent = value;
+}
+
+function p21Number(value, digits = 2) {
+    if (value === null || value === undefined || !Number.isFinite(Number(value))) {
+        return "N/A";
+    }
+    return Number(value).toFixed(digits);
+}
+
+function p21Percent(value) {
+    const number = p21Number(value, 2);
+    return number === "N/A" ? number : number + "%";
+}
+
+function p21SignedPoints(value) {
+    if (value === null || value === undefined || !Number.isFinite(Number(value))) {
+        return "N/A";
+    }
+    const n = Number(value);
+    return (n >= 0 ? "+" : "") + n.toFixed(2) + " pts";
+}
+
+function p21Usd(value) {
+    if (value === null || value === undefined || !Number.isFinite(Number(value))) {
+        return "N/A";
+    }
+    const n = Number(value);
+    return (n >= 0 ? "+$" : "-$") + Math.abs(n).toFixed(2);
+}
+
+function p21FilterText(filters) {
+    if (!filters || Object.keys(filters).length === 0) return "BASELINE / NO EXTRA FILTER";
+    return Object.entries(filters)
+        .map(([key, value]) => key.toUpperCase() + " >= " + p21Number(value, 2))
+        .join(" | ");
+}
+
+async function updatePhase21Research() {
+    try {
+        const response = await fetch("/api/phase21-research", { cache: "no-store" });
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const data = await response.json();
+        const hasChampion = Boolean(data.research_champion);
+
+        p21SetText("p21ResearchStatus", hasChampion ? "RESEARCH CHAMPION FOUND" : "COLLECTING / RESEARCHING");
+        p21SetText("p21PaperWinRate", p21Percent(data.paper_win_rate));
+        p21SetText("p21BaselineWinRate", p21Percent(data.baseline_validation_win_rate));
+        p21SetText("p21ResearchWinRate", p21Percent(data.validation_win_rate));
+        p21SetText("p21Improvement", p21SignedPoints(data.win_rate_improvement_pct_points));
+        p21SetText("p21Wilson", p21Percent(data.wilson_lower_95));
+        p21SetText("p21ProfitFactor", p21Number(data.profit_factor, 2));
+        p21SetText("p21Expectancy", p21Usd(data.expectancy));
+        p21SetText("p21Drawdown", p21Usd(data.max_drawdown));
+        p21SetText("p21ValidationTrades", data.research_validation_trades ?? 0);
+        p21SetText("p21GeneralizationGap", p21Percent(data.generalization_gap_pct));
+        p21SetText("p21Candidates", (data.candidates_evaluated ?? 0) + " / " + (data.eligible_candidates ?? 0));
+        p21SetText("p21Cycles", data.cycle_count ?? 0);
+        p21SetText("p21LastCycle", data.last_cycle ? new Date(data.last_cycle).toLocaleString() : "N/A");
+        p21SetText("p21BestFilter", p21FilterText(data.research_filters));
+        p21SetText("p21Champion", data.research_champion ?? "NONE YET");
+
+        const completeness = data.feature_completeness || {};
+        p21SetText("p21LiquidityCoverage", p21Percent(completeness.liquidity ?? 0));
+        p21SetText("p21ScoreCoverage", p21Percent(completeness.score ?? 0));
+        p21SetText("p21TransactionsCoverage", p21Percent(completeness.transactions ?? 0));
+        p21SetText("p21RatioCoverage", p21Percent(completeness.ratio ?? 0));
+
+        const winRate = Number(data.validation_win_rate);
+        const bar = document.getElementById("p21TargetBar");
+        if (bar) {
+            const progress = Number.isFinite(winRate) ? Math.max(0, Math.min(100, (winRate / 50) * 100)) : 0;
+            bar.style.width = progress.toFixed(1) + "%";
+        }
+
+        let targetText = "Waiting for an eligible research Champion.";
+        if (hasChampion && Number.isFinite(winRate)) {
+            if (data.confidence_target_reached) {
+                targetText = "STRONG EVIDENCE: the 95% confidence floor is at or above 50%.";
+            } else if (data.observed_target_reached) {
+                targetText = "Observed win rate is above 50%, but the 95% confidence floor is still below 50%.";
+            } else {
+                targetText = p21Number(data.target_gap_pct_points, 2) + " percentage points remain to the 50% observed target.";
+            }
+        }
+        p21SetText("p21TargetText", targetText);
+
+        const tbody = document.getElementById("p21CandidateTable");
+        if (tbody) {
+            tbody.innerHTML = "";
+            const candidates = Array.isArray(data.top_candidates) ? data.top_candidates : [];
+            if (candidates.length === 0) {
+                const row = document.createElement("tr");
+                row.innerHTML = '<td colspan="8">No candidate evidence yet.</td>';
+                tbody.appendChild(row);
+            } else {
+                for (const candidate of candidates) {
+                    const row = document.createElement("tr");
+                    const values = [
+                        candidate.name ?? "UNKNOWN",
+                        candidate.eligible ? "YES" : "NO",
+                        candidate.validation_trades ?? 0,
+                        p21Percent(candidate.validation_win_rate),
+                        p21Percent(candidate.wilson_lower_95),
+                        p21Usd(candidate.expectancy),
+                        p21Number(candidate.profit_factor, 2),
+                        p21Percent(candidate.generalization_gap_pct),
+                    ];
+                    for (const value of values) {
+                        const cell = document.createElement("td");
+                        cell.textContent = value;
+                        row.appendChild(cell);
+                    }
+                    tbody.appendChild(row);
+                }
+            }
+        }
+    } catch (error) {
+        console.error("Phase 21 research dashboard update failed:", error);
+        p21SetText("p21ResearchStatus", "UNAVAILABLE");
+    }
+}
+
+updateEmergencyStopStatus();
         alert("Emergency Stop activated.");
     } else {
         alert("Emergency Stop failed. Check your password.");
@@ -3198,6 +3463,7 @@ setInterval(
 );
 
 updateChampionChallenger();
+updatePhase21Research();
 updateDashboard();
 
 setInterval(
@@ -3232,6 +3498,11 @@ setInterval(
 
 setInterval(
     updateValidationStatus,
+    60000
+);
+
+setInterval(
+    updatePhase21Research,
     60000
 );
 
