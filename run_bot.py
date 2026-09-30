@@ -19,6 +19,12 @@ from python.runtime_monitor import (
     mark_scan_failure,
 )
 
+from python.production_runtime_hardening import (
+    build_runtime_readiness,
+    initialize_production_runtime,
+    production_shutdown_requested,
+    production_shutdown_wait,
+)
 
 SCAN_INTERVAL_SECONDS = int(
     os.environ.get(
@@ -133,7 +139,7 @@ def run_scanner():
 def scanner_loop():
     """Continuously run the scanner."""
 
-    while True:
+    while not production_shutdown_requested():
         try:
             run_scanner()
 
@@ -153,12 +159,14 @@ def scanner_loop():
             f"{SCAN_INTERVAL_SECONDS} seconds..."
         )
 
-        time.sleep(
+        production_shutdown_wait(
             SCAN_INTERVAL_SECONDS
         )
 
 
 if __name__ == "__main__":
+
+    initialize_production_runtime()
 
     rollover_result = perform_startup_rollover_if_requested(
         Path(__file__).with_name(
@@ -228,6 +236,16 @@ if __name__ == "__main__":
     )
 
     scanner_thread.start()
+
+    @app.get("/phase15/health")
+    def phase15_health():
+        report = build_runtime_readiness(
+            SCAN_INTERVAL_SECONDS
+        )
+        return (
+            report,
+            200 if report["ready"] else 503,
+        )
 
     @app.get("/health")
     def health():
