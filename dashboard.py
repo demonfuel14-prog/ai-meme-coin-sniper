@@ -2385,6 +2385,149 @@ DASHBOARD_HTML = """
             }
         }
 
+
+
+        /* =========================================================
+           MULTI-PAGE DASHBOARD NAVIGATION
+           Presentation only. Existing API/update logic is shared.
+           ========================================================= */
+
+        .dashboard-tabs {
+            position: sticky;
+            top: 72px;
+            z-index: 18;
+            display: flex;
+            gap: 8px;
+            margin: 0 0 16px;
+            padding: 8px;
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            background: rgba(6, 10, 18, 0.92);
+            backdrop-filter: blur(18px);
+            box-shadow: 0 10px 32px rgba(0, 0, 0, 0.20);
+            scrollbar-width: thin;
+        }
+
+        .dashboard-tab {
+            flex: 0 0 auto;
+            min-height: 38px;
+            padding: 8px 14px;
+            border: 1px solid transparent;
+            border-radius: 10px;
+            color: var(--muted);
+            background: transparent;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 0.02em;
+            transition:
+                color 180ms ease,
+                background 180ms ease,
+                border-color 180ms ease,
+                transform 180ms ease;
+        }
+
+        .dashboard-tab:hover {
+            color: var(--text);
+            border-color: var(--border-strong);
+            background: rgba(79, 148, 255, 0.08);
+        }
+
+        .dashboard-tab.active {
+            color: var(--text);
+            border-color: var(--border-strong);
+            background:
+                linear-gradient(
+                    145deg,
+                    rgba(79, 148, 255, 0.20),
+                    rgba(82, 213, 255, 0.08)
+                );
+        }
+
+        .dashboard-page-hidden {
+            display: none !important;
+        }
+
+        .dashboard-page-heading {
+            display: none;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 20px;
+            margin: 8px 0 18px;
+            padding: 18px 4px 4px;
+        }
+
+        .dashboard-page-heading h1 {
+            margin: 3px 0 5px;
+            font-size: clamp(25px, 4vw, 40px);
+            letter-spacing: -0.035em;
+        }
+
+        .dashboard-page-heading p {
+            margin: 0;
+            color: var(--muted);
+            max-width: 780px;
+            line-height: 1.6;
+        }
+
+        .dashboard-page-safety {
+            flex: 0 0 auto;
+            color: var(--green);
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .dashboard-single-panel {
+            grid-template-columns: 1fr !important;
+        }
+
+        html[data-theme="terminal"] .dashboard-tabs {
+            border-color: rgba(91, 255, 155, 0.20);
+            background: rgba(5, 8, 6, 0.94);
+            box-shadow: 0 8px 28px rgba(0, 0, 0, 0.26);
+        }
+
+        html[data-theme="terminal"] .dashboard-tab:hover {
+            color: #baffd0;
+            border-color: rgba(91, 255, 155, 0.24);
+            background: rgba(91, 255, 155, 0.05);
+        }
+
+        html[data-theme="terminal"] .dashboard-tab.active {
+            color: #d7ffe3;
+            border-color: rgba(91, 255, 155, 0.36);
+            background: rgba(91, 255, 155, 0.09);
+        }
+
+        @media (max-width: 760px) {
+            .dashboard-tabs {
+                top: 62px;
+                margin-bottom: 12px;
+                padding: 6px;
+            }
+
+            .dashboard-tab {
+                min-height: 36px;
+                padding: 7px 11px;
+                font-size: 11px;
+            }
+
+            .dashboard-page-heading {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+        }
+
+        @media (max-width: 520px) {
+            .dashboard-tabs {
+                position: relative;
+                top: auto;
+            }
+        }
+
     </style>
 </head>
 
@@ -2424,6 +2567,58 @@ DASHBOARD_HTML = """
     </div>
 
     <main class="shell">
+
+        <nav
+            class="dashboard-tabs"
+            id="dashboardPageNav"
+            aria-label="Dashboard pages"
+        >
+            <button
+                class="dashboard-tab active"
+                type="button"
+                data-page-target="overview"
+            >Overview</button>
+
+            <button
+                class="dashboard-tab"
+                type="button"
+                data-page-target="trading"
+            >Live Trading</button>
+
+            <button
+                class="dashboard-tab"
+                type="button"
+                data-page-target="strategy"
+            >Strategy Lab</button>
+
+            <button
+                class="dashboard-tab"
+                type="button"
+                data-page-target="champion"
+            >Champion &amp; Validation</button>
+
+            <button
+                class="dashboard-tab"
+                type="button"
+                data-page-target="history"
+            >Learning &amp; History</button>
+        </nav>
+
+        <section
+            class="dashboard-page-heading"
+            id="dashboardPageHeading"
+        >
+            <div>
+                <div class="eyebrow">Command center</div>
+                <h1 id="dashboardPageTitle">Overview</h1>
+                <p id="dashboardPageDescription"></p>
+            </div>
+
+            <div class="dashboard-page-safety">
+                Paper / simulation only
+            </div>
+        </section>
+
         <section class="hero">
             <div>
                 <div class="eyebrow">Performance intelligence</div>
@@ -3177,8 +3372,8 @@ DASHBOARD_HTML = """
     <div class="card" id="phase23EvolutionPanel" style="margin-bottom:18px;">
         <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;">
             <div>
-                <h3 style="margin-bottom:4px;">ðŸ§¬ Phase 23 Continuous Strategy Evolution</h3>
-                <div class="muted">64 independent shadow strategies â€¢ unlimited simulated research capital â€¢ manual promotion only</div>
+                <h3 style="margin-bottom:4px;">Phase 23 Continuous Strategy Evolution</h3>
+                <div class="muted">64 independent shadow strategies  |  unlimited simulated research capital  |  manual promotion only</div>
             </div>
             <span id="phase23Status" class="status-pill">STARTING</span>
         </div>
@@ -3192,12 +3387,12 @@ DASHBOARD_HTML = """
         </div>
         <div style="margin-top:14px;overflow:auto;">
             <table>
-                <thead><tr><th>Rank</th><th>Strategy</th><th>Parameters</th><th>Trades</th><th>Win Rate</th><th>95% Floor</th><th>PF</th><th>Expectancy</th><th>Drawdown</th><th>Action</th></tr></thead>
+                <thead><tr><th>Rank</th><th>Strategy</th><th>Parameters</th><th>Trades</th><th>Observed WR</th><th>95% Floor</th><th>PF</th><th>Expectancy</th><th>Drawdown</th><th>Action</th></tr></thead>
                 <tbody id="phase23Leaderboard"><tr><td colspan="10" class="muted">Collecting research evidence...</td></tr></tbody>
             </table>
         </div>
         <div class="muted" style="margin-top:10px;">
-            Automatic production promotion: DISABLED â€¢ Real-money execution: DISABLED â€¢ Research continues after manual promotion.
+            Automatic production promotion: DISABLED  |  Real-money execution: DISABLED  |  Research continues after manual promotion.
         </div>
     </div>
 
@@ -3425,8 +3620,8 @@ DASHBOARD_HTML = """
         </section>
 
         <footer class="footer">
-            <span>AI Meme Coin Sniper • Research / paper simulation only</span>
-            <span>No wallet • No signing • No real trades</span>
+            <span>AI Meme Coin Sniper  |  Research / paper simulation only</span>
+            <span>No wallet  |  No signing  |  No real trades</span>
         </footer>
     </main>
 
@@ -4138,7 +4333,7 @@ DASHBOARD_HTML = """
                 const status = token.passed
                     ? (
                         emergencyStopActive
-                            ? '<span class="badge badge-blocked">QUALIFIED • BLOCKED</span>'
+                            ? '<span class="badge badge-blocked">QUALIFIED  |  BLOCKED</span>'
                             : '<span class="badge badge-pass">PASS</span>'
                     )
                     : '<span class="badge badge-fail">FAIL</span>';
@@ -4507,13 +4702,13 @@ DASHBOARD_HTML = """
             if (data.active_limit === "take_profit") {
                 setText(
                     "dailyLimitStatus",
-                    "TP REACHED • ENTRIES BLOCKED",
+                    "TP REACHED  |  ENTRIES BLOCKED",
                     "blocked"
                 );
             } else if (data.active_limit === "stop_loss") {
                 setText(
                     "dailyLimitStatus",
-                    "SL REACHED • ENTRIES BLOCKED",
+                    "SL REACHED  |  ENTRIES BLOCKED",
                     "negative"
                 );
             } else {
@@ -6018,7 +6213,7 @@ async function promotePhase23Strategy(strategyId) {
     }
     window.alert(
         "PROMOTED: " + data.strategy_id + "\\n" +
-        data.previous_champion_version + " â†’ " + data.new_champion_version + "\\n\\n" +
+        data.previous_champion_version + "  ->  " + data.new_champion_version + "\\n\\n" +
         "Rollback snapshot created. The normal paper bot will load it on its next scanner cycle. Evolution research is still running."
     );
     await updatePhase23Evolution();
@@ -6045,15 +6240,28 @@ async function updatePhase23Evolution() {
         return;
     }
     body.innerHTML = rows.map(row => {
-        const pf = row.profit_factor == null ? "N/A" : Number(row.profit_factor).toFixed(2);
+        const rawPf = Number(row.profit_factor);
+        const pf = row.profit_factor == null
+            ? "N/A"
+            : (
+                !Number.isFinite(rawPf) || rawPf >= 999
+                    ? "No losses yet"
+                    : rawPf.toFixed(2)
+            );
+        const trades = Number(row.trades || 0);
+        const wins = Number(row.wins || 0);
+        const observedWinRate = Number(row.win_rate || 0);
+        const winRateDisplay =
+            observedWinRate.toFixed(2) +
+            "% (" + wins + "/" + trades + ")";
         const exp = Number(row.expectancy || 0).toFixed(2);
         const dd = Number(row.max_drawdown || 0).toFixed(2);
-        const params = Object.entries(row.parameters || {}).map(([k,v]) => `${k}=${v}`).join(" â€¢ ");
+        const params = Object.entries(row.parameters || {}).map(([k,v]) => `${k}=${v}`).join("  |  ");
         const disabled = row.promotion_eligible ? "" : "disabled";
         const title = row.promotion_eligible ? "Promote this strategy to the normal paper bot" : `Needs ${data.minimum_trades_to_promote} research trades`;
         return `<tr>
             <td>#${row.rank}</td><td>${row.strategy_id}</td><td>${params}</td>
-            <td>${row.trades}</td><td>${Number(row.win_rate || 0).toFixed(2)}%</td>
+            <td>${trades}</td><td title="Observed wins / closed research trades">${winRateDisplay}</td>
             <td>${Number(row.wilson_lower_95 || 0).toFixed(2)}%</td><td>${pf}</td>
             <td>$${exp}</td><td>$${dd}</td>
             <td><button ${disabled} title="${title}" onclick="promotePhase23Strategy('${row.strategy_id}')">PROMOTE TO BOT</button></td>
@@ -6064,6 +6272,391 @@ async function updatePhase23Evolution() {
 
 updatePhase23Evolution().catch(console.error);
 setInterval(() => updatePhase23Evolution().catch(console.error), 15000);
+
+
+        const DASHBOARD_PAGE_INFO = {
+            overview: {
+                title: "Overview",
+                description:
+                    "Paper portfolio performance, P/L history, and the most important operating status."
+            },
+            trading: {
+                title: "Live Trading",
+                description:
+                    "Scanner activity, current paper positions, closed outcomes, and scanner health."
+            },
+            strategy: {
+                title: "Strategy Lab",
+                description:
+                    "Continuous strategy evolution, research leaderboards, and research intelligence."
+            },
+            champion: {
+                title: "Champion & Validation",
+                description:
+                    "Champion/Challenger evidence, held-out validation, experiments, promotion safety, and rollback controls."
+            },
+            history: {
+                title: "Learning & History",
+                description:
+                    "Learning Engine evidence, Experiment Database memory, historical research, and archived results."
+            }
+        };
+
+        function dashboardContainsId(node, id) {
+            if (!node) return false;
+            if (node.id === id) return true;
+            return Boolean(node.querySelector("#" + id));
+        }
+
+        function splitValidationAndScannerPanels(shell) {
+            const mixed = Array.from(shell.children).find(
+                node =>
+                    dashboardContainsId(node, "validationRunId") &&
+                    dashboardContainsId(node, "lastScan")
+            );
+
+            if (!mixed) return;
+
+            const validationElement =
+                document.getElementById("validationRunId");
+
+            const scannerElement =
+                document.getElementById("lastScan");
+
+            const validationPanel =
+                validationElement
+                    ? validationElement.closest("article")
+                    : null;
+
+            const scannerPanel =
+                scannerElement
+                    ? scannerElement.closest("article")
+                    : null;
+
+            if (
+                !validationPanel ||
+                !scannerPanel ||
+                validationPanel === scannerPanel ||
+                validationPanel.parentElement !== mixed ||
+                scannerPanel.parentElement !== mixed
+            ) {
+                return;
+            }
+
+            const validationWrapper =
+                document.createElement("section");
+
+            validationWrapper.className =
+                "split-grid dashboard-single-panel";
+
+            const scannerWrapper =
+                document.createElement("section");
+
+            scannerWrapper.className =
+                "split-grid dashboard-single-panel";
+
+            mixed.parentNode.insertBefore(
+                validationWrapper,
+                mixed
+            );
+
+            mixed.parentNode.insertBefore(
+                scannerWrapper,
+                mixed
+            );
+
+            validationWrapper.appendChild(
+                validationPanel
+            );
+
+            scannerWrapper.appendChild(
+                scannerPanel
+            );
+
+            if (!mixed.children.length) {
+                mixed.remove();
+            }
+        }
+
+        function dashboardPageForElement(node) {
+            if (
+                node.matches(".hero") ||
+                node.matches(".metrics") ||
+                dashboardContainsId(node, "pnlChart")
+            ) {
+                return "overview";
+            }
+
+            if (
+                dashboardContainsId(node, "tokenTable") ||
+                dashboardContainsId(node, "positionTable") ||
+                dashboardContainsId(node, "closedTable") ||
+                dashboardContainsId(node, "lastScan")
+            ) {
+                return "trading";
+            }
+
+            if (
+                dashboardContainsId(node, "phase23EvolutionPanel") ||
+                dashboardContainsId(node, "phase21ResearchPanel")
+            ) {
+                return "strategy";
+            }
+
+            if (
+                dashboardContainsId(node, "validationRunId") ||
+                dashboardContainsId(node, "ccAutoPromotion") ||
+                dashboardContainsId(node, "phase4ExperimentPanel") ||
+                dashboardContainsId(node, "phase5ChampionVersion")
+            ) {
+                return "champion";
+            }
+
+            if (
+                dashboardContainsId(node, "experimentDatabasePanel")
+            ) {
+                return "history";
+            }
+
+            const text =
+                (node.textContent || "").toLowerCase();
+
+            if (
+                text.includes("phase 22") ||
+                text.includes("strategy research") ||
+                text.includes("overnight strategy research")
+            ) {
+                return "strategy";
+            }
+
+            if (
+                text.includes("learning engine") ||
+                text.includes("experiment database") ||
+                text.includes("historical memory") ||
+                text.includes("historical experiment")
+            ) {
+                return "history";
+            }
+
+            if (
+                text.includes("champion") ||
+                text.includes("challenger") ||
+                text.includes("validation")
+            ) {
+                return "champion";
+            }
+
+            if (
+                text.includes("scanner") ||
+                text.includes("open paper positions") ||
+                text.includes("closed paper trades")
+            ) {
+                return "trading";
+            }
+
+            if (
+                text.includes("research") ||
+                text.includes("strategy")
+            ) {
+                return "strategy";
+            }
+
+            return "history";
+        }
+
+        function showDashboardPage(page, updateHash = true) {
+            const info =
+                DASHBOARD_PAGE_INFO[page] ||
+                DASHBOARD_PAGE_INFO.overview;
+
+            page =
+                DASHBOARD_PAGE_INFO[page]
+                    ? page
+                    : "overview";
+
+            document
+                .querySelectorAll("[data-dashboard-page]")
+                .forEach(node => {
+                    node.classList.toggle(
+                        "dashboard-page-hidden",
+                        node.dataset.dashboardPage !== page
+                    );
+                });
+
+            document
+                .querySelectorAll("[data-page-target]")
+                .forEach(button => {
+                    const active =
+                        button.dataset.pageTarget === page;
+
+                    button.classList.toggle(
+                        "active",
+                        active
+                    );
+
+                    button.setAttribute(
+                        "aria-current",
+                        active ? "page" : "false"
+                    );
+                });
+
+            const heading =
+                document.getElementById(
+                    "dashboardPageHeading"
+                );
+
+            const title =
+                document.getElementById(
+                    "dashboardPageTitle"
+                );
+
+            const description =
+                document.getElementById(
+                    "dashboardPageDescription"
+                );
+
+            if (heading) {
+                heading.style.display =
+                    page === "overview"
+                        ? "none"
+                        : "flex";
+            }
+
+            if (title) {
+                title.textContent = info.title;
+            }
+
+            if (description) {
+                description.textContent =
+                    info.description;
+            }
+
+            try {
+                localStorage.setItem(
+                    "aiSniperDashboardPage",
+                    page
+                );
+            } catch (error) {
+                // Local storage is optional.
+            }
+
+            if (
+                updateHash &&
+                window.location.hash !== "#" + page
+            ) {
+                history.replaceState(
+                    null,
+                    "",
+                    "#" + page
+                );
+            }
+
+            if (
+                page === "overview" &&
+                typeof renderPnlChart === "function"
+            ) {
+                requestAnimationFrame(() => {
+                    renderPnlChart(
+                        latestClosedTrades || [],
+                        latestTotalPnl || 0
+                    );
+                });
+            }
+
+            window.scrollTo({
+                top: 0,
+                behavior: "auto"
+            });
+        }
+
+        function initDashboardPages() {
+            const shell =
+                document.querySelector("main.shell");
+
+            if (!shell) return;
+
+            splitValidationAndScannerPanels(shell);
+
+            Array.from(shell.children).forEach(node => {
+                if (
+                    node.id === "dashboardPageNav" ||
+                    node.id === "dashboardPageHeading" ||
+                    node.matches(".control-strip") ||
+                    node.matches(".footer")
+                ) {
+                    return;
+                }
+
+                node.dataset.dashboardPage =
+                    dashboardPageForElement(node);
+            });
+
+            document
+                .querySelectorAll("[data-page-target]")
+                .forEach(button => {
+                    button.addEventListener(
+                        "click",
+                        () => {
+                            showDashboardPage(
+                                button.dataset.pageTarget
+                            );
+                        }
+                    );
+                });
+
+            const hashPage =
+                window.location.hash
+                    .replace(/^#/, "")
+                    .trim();
+
+            let savedPage = "";
+
+            try {
+                savedPage =
+                    localStorage.getItem(
+                        "aiSniperDashboardPage"
+                    ) || "";
+            } catch (error) {
+                savedPage = "";
+            }
+
+            const initialPage =
+                DASHBOARD_PAGE_INFO[hashPage]
+                    ? hashPage
+                    : (
+                        DASHBOARD_PAGE_INFO[savedPage]
+                            ? savedPage
+                            : "overview"
+                    );
+
+            showDashboardPage(
+                initialPage,
+                false
+            );
+        }
+
+        window.showDashboardPage =
+            showDashboardPage;
+
+        window.addEventListener(
+            "hashchange",
+            () => {
+                const page =
+                    window.location.hash
+                        .replace(/^#/, "")
+                        .trim();
+
+                if (DASHBOARD_PAGE_INFO[page]) {
+                    showDashboardPage(
+                        page,
+                        false
+                    );
+                }
+            }
+        );
+
+        initDashboardPages();
+
 </script>
 </body>
 </html>
