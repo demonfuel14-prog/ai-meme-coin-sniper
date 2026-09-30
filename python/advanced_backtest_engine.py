@@ -8,7 +8,7 @@ from python.backtest_execution_adapter import BacktestExecutionAdapter
 from python.backtest_portfolio import BacktestPortfolio
 from python.backtest_strategy_adapter import HistoricalStrategyAdapter
 from python.chronological_replay import ChronologicalReplay
-from python.strategy import exit_reason
+from python.backtest_exit_policy import BacktestExitPolicy
 
 ADVANCED_BACKTEST_ENGINE_VERSION = "advanced_backtest_engine_v1"
 
@@ -42,9 +42,11 @@ class AdvancedBacktestEngine:
         *,
         strategy_adapter=None,
         execution_adapter=None,
+        exit_policy=None,
     ):
         self.strategy = strategy_adapter or HistoricalStrategyAdapter()
         self.execution = execution_adapter or BacktestExecutionAdapter()
+        self.exit_policy = exit_policy or BacktestExitPolicy()
 
     @staticmethod
     def _seed(config: AdvancedBacktestConfig, index: int, side: str) -> int:
@@ -84,14 +86,14 @@ class AdvancedBacktestEngine:
             position = portfolio.positions.get(address)
 
             if position is not None:
-                reason = exit_reason(
-                    position.entry_price,
-                    price,
-                    config.stop_loss_pct,
-                    config.take_profit_pct,
+                exit_decision = self.exit_policy.evaluate(
+                    entry_price=position.entry_price,
+                    current_price=price,
+                    stop_loss_pct=config.stop_loss_pct,
+                    take_profit_pct=config.take_profit_pct,
                 )
 
-                if reason is not None:
+                if exit_decision.should_exit:
                     exit_attempts += 1
 
                     execution = self.execution.execute(
