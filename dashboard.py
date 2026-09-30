@@ -3386,7 +3386,79 @@ DASHBOARD_HTML = """
             <div><strong>Last Evolution</strong><br><span id="phase23LastEvolution">Waiting...</span></div>
         </div>
         <div style="margin-top:14px;overflow:auto;">
-            <table>
+
+        <div
+            id="phase23PromotionRequirements"
+            style="
+                margin: 12px 0 14px;
+                padding: 12px 14px;
+                border: 1px solid rgba(74, 222, 128, 0.22);
+                border-radius: 8px;
+                background: rgba(74, 222, 128, 0.035);
+            "
+        >
+            <div
+                style="
+                    font-weight: 800;
+                    margin-bottom: 8px;
+                "
+            >
+                Promotion Requirements
+            </div>
+
+            <div
+                style="
+                    display: flex;
+                    flex-wrap: wrap;
+                    gap: 8px 22px;
+                    font-size: 12px;
+                    line-height: 1.6;
+                "
+            >
+                <span>
+                    Top 5:
+                    <strong>REQUIRED</strong>
+                </span>
+
+                <span>
+                    Closed trades:
+                    <strong id="phase23ReqTrades">
+                        Loading...
+                    </strong>
+                </span>
+
+                <span>
+                    Promotion:
+                    <strong>MANUAL ONLY</strong>
+                </span>
+
+                <span>
+                    Authorization:
+                    <strong>PASSWORD + CONFIRMATION</strong>
+                </span>
+
+                <span>
+                    95% floor:
+                    <strong>RANKING EVIDENCE</strong>
+                </span>
+            </div>
+
+            <div
+                style="
+                    margin-top: 8px;
+                    opacity: 0.72;
+                    font-size: 11px;
+                    line-height: 1.5;
+                "
+            >
+                The 95% confidence floor remains visible as
+                research evidence. The promotion button unlocks
+                when a current Top-5 strategy satisfies the live
+                closed-trade requirement reported by Phase 23.
+            </div>
+        </div>
+
+<table>
                 <thead><tr><th>Rank</th><th>Strategy</th><th>Parameters</th><th>Trades</th><th>Observed WR</th><th>95% Floor</th><th>PF</th><th>Expectancy</th><th>Drawdown</th><th>Action</th></tr></thead>
                 <tbody id="phase23Leaderboard"><tr><td colspan="10" class="muted">Collecting research evidence...</td></tr></tbody>
             </table>
@@ -6235,6 +6307,20 @@ async function updatePhase23Evolution() {
     const body = document.getElementById("phase23Leaderboard");
     if (!body) return;
     const rows = Array.isArray(data.top5) ? data.top5 : [];
+    const minimumTrades = Math.max(
+        0,
+        Number(data.minimum_trades_to_promote || 0)
+    );
+
+    const requirementTrades =
+        document.getElementById("phase23ReqTrades");
+
+    if (requirementTrades) {
+        requirementTrades.textContent =
+            minimumTrades > 0
+                ? `${minimumTrades} closed research trades`
+                : "Waiting for server...";
+    }
     if (!rows.length) {
         body.innerHTML = '<tr><td colspan="10" class="muted">Collecting research evidence...</td></tr>';
         return;
@@ -6257,14 +6343,40 @@ async function updatePhase23Evolution() {
         const exp = Number(row.expectancy || 0).toFixed(2);
         const dd = Number(row.max_drawdown || 0).toFixed(2);
         const params = Object.entries(row.parameters || {}).map(([k,v]) => `${k}=${v}`).join("  |  ");
-        const disabled = row.promotion_eligible ? "" : "disabled";
-        const title = row.promotion_eligible ? "Promote this strategy to the normal paper bot" : `Needs ${data.minimum_trades_to_promote} research trades`;
+        const eligible =
+            row.promotion_eligible === true;
+
+        const remainingTrades = Math.max(
+            0,
+            minimumTrades - trades
+        );
+
+        const disabled =
+            eligible ? "" : "disabled";
+
+        const actionLabel =
+            eligible
+                ? "PROMOTE TO BOT"
+                : (
+                    minimumTrades > 0
+                        ? `LOCKED ${trades}/${minimumTrades}`
+                        : "LOCKED"
+                );
+
+        const title =
+            eligible
+                ? "Promote this strategy to the normal paper bot"
+                : (
+                    remainingTrades > 0
+                        ? `Locked: needs ${remainingTrades} more closed research trade${remainingTrades === 1 ? "" : "s"} (${trades}/${minimumTrades})`
+                        : "Locked by the Phase 23 server eligibility check"
+                );
         return `<tr>
             <td>#${row.rank}</td><td>${row.strategy_id}</td><td>${params}</td>
             <td>${trades}</td><td title="Observed wins / closed research trades">${winRateDisplay}</td>
             <td>${Number(row.wilson_lower_95 || 0).toFixed(2)}%</td><td>${pf}</td>
             <td>$${exp}</td><td>$${dd}</td>
-            <td><button ${disabled} title="${title}" onclick="promotePhase23Strategy('${row.strategy_id}')">PROMOTE TO BOT</button></td>
+            <td><button ${disabled} title="${title}" onclick="promotePhase23Strategy('${row.strategy_id}')">${actionLabel}</button></td>
         </tr>`;
     }).join("");
 }

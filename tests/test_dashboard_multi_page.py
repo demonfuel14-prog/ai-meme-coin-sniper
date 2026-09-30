@@ -83,3 +83,54 @@ def test_dashboard_navigation_is_presentation_only():
     assert "MULTI-PAGE DASHBOARD NAVIGATION" in source
     assert "dashboard-page-hidden" in source
     assert "dashboardPageForElement" in source
+
+
+
+def test_phase23_promotion_requirements_and_lock_reasons():
+    source = Path("dashboard.py").read_text(
+        encoding="utf-8-sig"
+    )
+
+    assert 'id="phase23PromotionRequirements"' in source
+    assert 'id="phase23ReqTrades"' in source
+
+    assert "Promotion Requirements" in source
+    assert "Top 5:" in source
+    assert "MANUAL ONLY" in source
+    assert "PASSWORD + CONFIRMATION" in source
+    assert "RANKING EVIDENCE" in source
+
+    assert (
+        "const minimumTrades = Math.max("
+        in source
+    )
+
+    assert (
+        "const remainingTrades = Math.max("
+        in source
+    )
+
+    assert (
+        "row.promotion_eligible === true"
+        in source
+    )
+
+    assert (
+        "LOCKED ${trades}/${minimumTrades}"
+        in source
+    )
+
+    assert (
+        "needs ${remainingTrades} more closed research trade"
+        in source
+    )
+
+    assert (
+        ">${actionLabel}</button>"
+        in source
+    )
+
+    assert (
+        '"PROMOTE TO BOT"'
+        in source
+    )
