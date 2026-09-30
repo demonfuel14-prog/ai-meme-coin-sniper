@@ -6,6 +6,7 @@ from python.advanced_backtest_contract import (
 from python.advanced_backtest_models import AdvancedBacktestConfig
 from python.backtest_execution_adapter import BacktestExecutionAdapter
 from python.backtest_portfolio import BacktestPortfolio
+from python.backtest_position_sizing import FixedDollarPositionSizer
 from python.backtest_strategy_adapter import HistoricalStrategyAdapter
 from python.chronological_replay import ChronologicalReplay
 from python.backtest_exit_policy import BacktestExitPolicy
@@ -43,10 +44,12 @@ class AdvancedBacktestEngine:
         strategy_adapter=None,
         execution_adapter=None,
         exit_policy=None,
+        position_sizer=None,
     ):
         self.strategy = strategy_adapter or HistoricalStrategyAdapter()
         self.execution = execution_adapter or BacktestExecutionAdapter()
         self.exit_policy = exit_policy or BacktestExitPolicy()
+        self.position_sizer = position_sizer or FixedDollarPositionSizer()
 
     @staticmethod
     def _seed(config: AdvancedBacktestConfig, index: int, side: str) -> int:
@@ -127,11 +130,12 @@ class AdvancedBacktestEngine:
             if not signal.passes_entry:
                 continue
 
-            # Reserve a small cash margin for simulated fees.
-            requested_usd = min(
-                config.position_size_usd,
-                portfolio.cash_usd * 0.99,
+            size_decision = self.position_sizer.determine(
+                available_cash_usd=portfolio.cash_usd,
+                target_position_usd=config.position_size_usd,
             )
+
+            requested_usd = size_decision.requested_usd
 
             if requested_usd <= 0:
                 continue
