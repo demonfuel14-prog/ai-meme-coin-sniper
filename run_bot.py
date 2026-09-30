@@ -48,6 +48,7 @@ from python.phase18_execution_interface import (
 
 PHASE18_EXECUTION_INTERFACE = ExecutionInterfaceSimulator()
 
+from python.phase19_acceptance import phase19_status
 
 SCAN_INTERVAL_SECONDS = int(
     os.environ.get(
@@ -295,6 +296,14 @@ if __name__ == "__main__":
     @app.after_request
     def phase17_security_headers(response):
         return apply_security_headers(response)
+
+    @app.get("/phase19/acceptance")
+    def phase19_acceptance_status():
+        report = phase19_status()
+        return (
+            report,
+            200 if report["ready"] else 503,
+        )
 
     @app.get("/phase18/execution")
     def phase18_execution_status():
