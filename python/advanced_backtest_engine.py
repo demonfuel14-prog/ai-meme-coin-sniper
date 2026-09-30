@@ -8,7 +8,9 @@ from python.backtest_execution_adapter import BacktestExecutionAdapter
 from python.backtest_portfolio import BacktestPortfolio
 from python.backtest_position_sizing import FixedDollarPositionSizer
 from python.backtest_strategy_adapter import HistoricalStrategyAdapter
-from python.chronological_replay import ChronologicalReplay
+from python.multi_token_chronological_replay import (
+    MultiTokenChronologicalReplay,
+)
 from python.backtest_exit_policy import BacktestExitPolicy
 
 ADVANCED_BACKTEST_ENGINE_VERSION = "advanced_backtest_engine_v1"
@@ -69,7 +71,7 @@ class AdvancedBacktestEngine:
         if not isinstance(dataset_id, str) or not dataset_id:
             raise ValueError("dataset_id must be a non-empty string")
 
-        replay = ChronologicalReplay(rows)
+        replay = MultiTokenChronologicalReplay(rows)
         portfolio = BacktestPortfolio(config.starting_balance_usd)
 
         entry_attempts = 0
