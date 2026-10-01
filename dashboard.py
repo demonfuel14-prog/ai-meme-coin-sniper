@@ -83,19 +83,26 @@ app = Flask(__name__)
 
 
 # PHASE24_DASHBOARD_STABILITY_BEGIN
-# Dashboard-only response cache.
+# PHASE24_STALE_WHILE_REVALIDATE_V2
 #
-# This cannot mutate:
-# - paper trading
-# - research state
-# - Champion state
-# - strategy promotion
-# - live execution
+# Read-only dashboard status cache.
 #
-# Each Phase 24 route receives its own lock. Concurrent requests
-# for the same expensive status therefore become one computation,
-# and successful responses are reused briefly by the dashboard.
+# First valid snapshot:
+#     calculated synchronously.
+#
+# Fresh snapshot:
+#     returned immediately.
+#
+# Expired snapshot:
+#     stale snapshot returned immediately while a bounded
+#     background worker recalculates the next snapshot.
+#
+# Only two dashboard calculations may run in the background.
+#
+# This cache has no trading, Champion, promotion, wallet,
+# execution, or paper-history authority.
 
+import concurrent.futures as _phase24_concurrent_futures
 import functools as _phase24_functools
 import threading as _phase24_threading
 import time as _phase24_time
@@ -103,64 +110,309 @@ import time as _phase24_time
 from flask import make_response as _phase24_make_response
 
 
-_PHASE24_DASHBOARD_CACHE_TTL_SECONDS = 75.0
+_PHASE24_DASHBOARD_CACHE_TTL_SECONDS = 180.0
+
+_PHASE24_DASHBOARD_REFRESH_WORKERS = 2
+
+_PHASE24_DASHBOARD_REFRESH_EXECUTOR = (
+    _phase24_concurrent_futures.ThreadPoolExecutor(
+        max_workers=(
+            _PHASE24_DASHBOARD_REFRESH_WORKERS
+        ),
+        thread_name_prefix=(
+            "phase24-dashboard-refresh"
+        ),
+    )
+)
 
 
 def _phase24_cached_route(
-    ttl_seconds=_PHASE24_DASHBOARD_CACHE_TTL_SECONDS,
+    ttl_seconds=(
+        _PHASE24_DASHBOARD_CACHE_TTL_SECONDS
+    ),
 ):
     def decorator(func):
-        lock = _phase24_threading.RLock()
+
+        condition = _phase24_threading.Condition(
+            _phase24_threading.RLock()
+        )
 
         state = {
-            "expires_at": 0.0,
             "response": None,
+            "expires_at": 0.0,
+            "refreshing": False,
+            "last_refresh_error": None,
         }
 
-        @_phase24_functools.wraps(func)
-        def wrapped(*args, **kwargs):
-            now = _phase24_time.monotonic()
+        def clone_cached_response(
+            cached,
+            cache_state,
+        ):
+            body, status, headers = cached
 
-            with lock:
-                cached = state["response"]
+            response = _phase24_make_response(
+                body,
+                status,
+                headers,
+            )
 
-                if (
-                    cached is not None
-                    and now < state["expires_at"]
-                ):
-                    body, status, headers = cached
+            response.headers[
+                "X-Phase24-Cache"
+            ] = cache_state
 
-                    return _phase24_make_response(
-                        body,
-                        status,
-                        headers,
+            response.headers[
+                "Cache-Control"
+            ] = "no-store"
+
+            return response
+
+        def calculate_snapshot(
+            args,
+            kwargs,
+        ):
+            response = _phase24_make_response(
+                func(
+                    *args,
+                    **kwargs,
+                )
+            )
+
+            if not (
+                200
+                <= response.status_code
+                < 300
+            ):
+                raise RuntimeError(
+                    "Phase 24 dashboard provider "
+                    "returned HTTP "
+                    + str(
+                        response.status_code
                     )
-
-                response = _phase24_make_response(
-                    func(*args, **kwargs)
                 )
 
-                # Never cache errors.
-                if 200 <= response.status_code < 300:
-                    headers = [
-                        (key, value)
-                        for key, value
-                        in response.headers.items()
-                        if key.lower() != "content-length"
+            headers = [
+                (key, value)
+                for key, value
+                in response.headers.items()
+                if key.lower()
+                not in {
+                    "content-length",
+                    "x-phase24-cache",
+                }
+            ]
+
+            return (
+                response.get_data(),
+                response.status_code,
+                headers,
+            )
+
+        def background_refresh(
+            args,
+            kwargs,
+        ):
+            try:
+                with app.app_context():
+                    snapshot = (
+                        calculate_snapshot(
+                            args,
+                            kwargs,
+                        )
+                    )
+
+                with condition:
+                    state[
+                        "response"
+                    ] = snapshot
+
+                    state[
+                        "expires_at"
+                    ] = (
+                        _phase24_time.monotonic()
+                        + float(
+                            ttl_seconds
+                        )
+                    )
+
+                    state[
+                        "last_refresh_error"
+                    ] = None
+
+            except Exception as exc:
+                with condition:
+                    state[
+                        "last_refresh_error"
+                    ] = repr(exc)
+
+            finally:
+                with condition:
+                    state[
+                        "refreshing"
+                    ] = False
+
+                    condition.notify_all()
+
+        @_phase24_functools.wraps(func)
+        def wrapped(
+            *args,
+            **kwargs,
+        ):
+            now = _phase24_time.monotonic()
+
+            with condition:
+                cached = state[
+                    "response"
+                ]
+
+                # Fresh snapshot.
+                if (
+                    cached is not None
+                    and now
+                    < state[
+                        "expires_at"
+                    ]
+                ):
+                    return clone_cached_response(
+                        cached,
+                        "HIT",
+                    )
+
+                # Expired snapshot.
+                #
+                # Return stale data immediately. Never make
+                # a Waitress request thread wait for the
+                # expensive recalculation.
+                if cached is not None:
+                    if not state[
+                        "refreshing"
+                    ]:
+                        state[
+                            "refreshing"
+                        ] = True
+
+                        try:
+                            _PHASE24_DASHBOARD_REFRESH_EXECUTOR.submit(
+                                background_refresh,
+                                args,
+                                kwargs,
+                            )
+                        except Exception:
+                            state[
+                                "refreshing"
+                            ] = False
+
+                            raise
+
+                    return clone_cached_response(
+                        cached,
+                        "STALE",
+                    )
+
+                # First-ever snapshot.
+                #
+                # Single-flight prevents duplicate cold
+                # calculations for this route.
+                if state[
+                    "refreshing"
+                ]:
+                    deadline = (
+                        _phase24_time.monotonic()
+                        + 90.0
+                    )
+
+                    while (
+                        state[
+                            "response"
+                        ] is None
+                        and state[
+                            "refreshing"
+                        ]
+                    ):
+                        remaining = (
+                            deadline
+                            - _phase24_time.monotonic()
+                        )
+
+                        if remaining <= 0:
+                            break
+
+                        condition.wait(
+                            timeout=remaining
+                        )
+
+                    cached = state[
+                        "response"
                     ]
 
-                    state["response"] = (
-                        response.get_data(),
-                        response.status_code,
-                        headers,
+                    if cached is not None:
+                        return clone_cached_response(
+                            cached,
+                            "COLD-SHARED",
+                        )
+
+                    return _phase24_make_response(
+                        {
+                            "status": "warming",
+                            "error": (
+                                "Phase 24 dashboard "
+                                "snapshot is still warming."
+                            ),
+                        },
+                        503,
                     )
 
-                    state["expires_at"] = (
-                        _phase24_time.monotonic()
-                        + float(ttl_seconds)
-                    )
+                state[
+                    "refreshing"
+                ] = True
 
-                return response
+            # Cold computation happens outside the cache lock.
+            try:
+                snapshot = calculate_snapshot(
+                    args,
+                    kwargs,
+                )
+
+            except Exception:
+                with condition:
+                    state[
+                        "refreshing"
+                    ] = False
+
+                    condition.notify_all()
+
+                raise
+
+            with condition:
+                state[
+                    "response"
+                ] = snapshot
+
+                state[
+                    "expires_at"
+                ] = (
+                    _phase24_time.monotonic()
+                    + float(
+                        ttl_seconds
+                    )
+                )
+
+                state[
+                    "refreshing"
+                ] = False
+
+                state[
+                    "last_refresh_error"
+                ] = None
+
+                condition.notify_all()
+
+            return clone_cached_response(
+                snapshot,
+                "MISS",
+            )
+
+        wrapped._phase24_cache_state = state
+        wrapped._phase24_cache_condition = condition
 
         return wrapped
 
@@ -9327,21 +9579,12 @@ async function updateProfitabilityFirstEvolution() {
 
 // PHASE24_PROFITABILITY_RELEASE_REFRESH
 // PHASE24_DASHBOARD_SINGLE_FLIGHT_BEGIN
+// PHASE24_SEQUENTIAL_REFRESH_V2
 
 let phase24ProfitabilityRefreshPromise = null;
 
-function refreshPhase24ProfitabilityResearch() {
-    // Hidden browser tabs generate zero Phase 24 research traffic.
-    if (document.visibilityState !== "visible") {
-        return Promise.resolve([]);
-    }
 
-    // Never start another 10-request refresh while the previous
-    // refresh is still running.
-    if (phase24ProfitabilityRefreshPromise) {
-        return phase24ProfitabilityRefreshPromise;
-    }
-
+async function runPhase24ProfitabilityResearchRefresh() {
     const calls = [
         () => updateMultiTimeframeMomentum(),
         () => updateLiquidityQuality(),
@@ -9355,13 +9598,59 @@ function refreshPhase24ProfitabilityResearch() {
         () => updateProfitabilityFirstEvolution(),
     ];
 
-    phase24ProfitabilityRefreshPromise = Promise.allSettled(
-        calls.map(
-            (call) => Promise.resolve().then(call)
-        )
-    ).finally(() => {
-        phase24ProfitabilityRefreshPromise = null;
-    });
+    const results = [];
+
+    // Intentionally sequential.
+    //
+    // The previous 10-way browser fan-out could place several
+    // expensive cold computations on Waitress simultaneously.
+    //
+    // Sequential warming guarantees one browser-driven Phase 24
+    // request at a time.
+    for (const call of calls) {
+        try {
+            const value = await call();
+
+            results.push({
+                status: "fulfilled",
+                value,
+            });
+        } catch (error) {
+            console.error(error);
+
+            results.push({
+                status: "rejected",
+                reason: error,
+            });
+        }
+    }
+
+    return results;
+}
+
+
+function refreshPhase24ProfitabilityResearch() {
+    if (
+        document.visibilityState
+        !== "visible"
+    ) {
+        return Promise.resolve([]);
+    }
+
+    if (
+        phase24ProfitabilityRefreshPromise
+    ) {
+        return (
+            phase24ProfitabilityRefreshPromise
+        );
+    }
+
+    phase24ProfitabilityRefreshPromise = (
+        runPhase24ProfitabilityResearchRefresh()
+        .finally(() => {
+            phase24ProfitabilityRefreshPromise = null;
+        })
+    );
 
     return phase24ProfitabilityRefreshPromise;
 }
