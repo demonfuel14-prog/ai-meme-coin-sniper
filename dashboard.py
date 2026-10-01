@@ -7,6 +7,7 @@ from pathlib import Path
 from python.storage_paths import data_path
 import json
 import os
+import hmac
 from dotenv import load_dotenv
 
 from python.execution_simulator import (
@@ -35,6 +36,21 @@ from python.champion_challenger import (
 load_dotenv()
 
 CONTROL_PASSWORD = os.getenv("CONTROL_PASSWORD")
+
+
+def verify_control_password(candidate):
+    """Validate protected dashboard actions with CONTROL_PASSWORD."""
+    if not CONTROL_PASSWORD:
+        return False
+
+    if not isinstance(candidate, str):
+        return False
+
+    return hmac.compare_digest(
+        candidate,
+        CONTROL_PASSWORD,
+    )
+
 
 from python.learning_history import (
     LearningHistoryPersistenceError,
@@ -488,7 +504,7 @@ def phase23_evolution_status():
 @app.route("/phase23/evolution/promote", methods=["POST"])
 def phase23_evolution_promote():
     data = request.get_json(silent=True) or {}
-    if not CONTROL_PASSWORD or data.get("password") != CONTROL_PASSWORD:
+    if not verify_control_password(data.get("password")):
         return jsonify({"ok": False, "error": "Unauthorized"}), 401
 
     strategy_id = str(data.get("strategy_id") or "").strip()
@@ -533,7 +549,7 @@ def emergency_stop_status():
 def emergency_stop_activate():
     data = request.get_json(silent=True) or {}
 
-    if not CONTROL_PASSWORD or data.get("password") != CONTROL_PASSWORD:
+    if not verify_control_password(data.get("password")):
         return jsonify({
             "success": False,
             "error": "Unauthorized"
@@ -550,7 +566,7 @@ def emergency_stop_activate():
 def emergency_stop_resume():
     data = request.get_json(silent=True) or {}
 
-    if not CONTROL_PASSWORD or data.get("password") != CONTROL_PASSWORD:
+    if not verify_control_password(data.get("password")):
         return jsonify({
             "success": False,
             "error": "Unauthorized"
