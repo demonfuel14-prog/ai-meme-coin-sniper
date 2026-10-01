@@ -2728,6 +2728,18 @@ DASHBOARD_HTML = """
                 <div class="metric-value" id="closedTrades">0</div>
                 <div class="metric-note">Recorded outcomes</div>
             </article>
+
+            <article class="metric">
+                <div class="metric-label">Total fees paid</div>
+                <div class="metric-value" id="totalFeesPaid">$0.00</div>
+                <div class="metric-note">Simulated execution fees</div>
+            </article>
+
+            <article class="metric">
+                <div class="metric-label">Active strategy</div>
+                <div class="metric-value" id="activeStrategy">Checking...</div>
+                <div class="metric-note" id="activeStrategyParameters">Canonical paper Champion</div>
+            </article>
         </section>
 
         <section class="dashboard-grid">
@@ -5682,7 +5694,67 @@ DASHBOARD_HTML = """
     }
 }
 
+        async function updateOverviewExecutionMetrics() {
+            const element =
+                document.getElementById("totalFeesPaid");
+
+            if (!element) {
+                return;
+            }
+
+            try {
+                const response = await fetch(
+                    "/api/execution-metrics"
+                );
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        "Execution metrics unavailable"
+                    );
+                }
+
+                const totalFees =
+                    Number(data.total_fees_usd);
+
+                if (
+                    !Number.isFinite(totalFees) ||
+                    totalFees < 0
+                ) {
+                    throw new Error(
+                        "Invalid total_fees_usd"
+                    );
+                }
+
+                element.textContent =
+                    new Intl.NumberFormat(
+                        "en-US",
+                        {
+                            style: "currency",
+                            currency: "USD",
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2
+                        }
+                    ).format(totalFees);
+
+                element.title =
+                    "Cumulative simulated execution fees";
+
+            } catch (error) {
+                console.error(
+                    "Overview fee update failed:",
+                    error
+                );
+
+                element.textContent = "N/A";
+                element.title =
+                    "Execution fee data unavailable";
+            }
+        }
+
         async function updatePhase5ChampionStatus() {
+            await updateOverviewExecutionMetrics();
     const setText = (id, value) => {
         const element = document.getElementById(id);
 
@@ -5741,6 +5813,29 @@ DASHBOARD_HTML = """
             "phase5ChampionParameters",
             parameterText ||
             "USING SAFE COMPATIBILITY DEFAULTS"
+        );
+
+        const overviewChampionVersion =
+            champion.configured
+                ? (
+                    champion.champion_version ??
+                    "UNKNOWN"
+                )
+                : "COMPATIBILITY DEFAULTS";
+
+        setText(
+            "activeStrategy",
+            overviewChampionVersion
+        );
+
+        setText(
+            "activeStrategyParameters",
+            parameterText ||
+            (
+                champion.configured
+                    ? "Canonical paper Champion"
+                    : "Using safe compatibility defaults"
+            )
         );
 
         const latestPromotion =
@@ -5857,6 +5952,16 @@ DASHBOARD_HTML = """
         );
 
     } catch (error) {
+        setText(
+            "activeStrategy",
+            "STATUS UNAVAILABLE"
+        );
+
+        setText(
+            "activeStrategyParameters",
+            "Canonical Champion could not be loaded"
+        );
+
         console.error(
             "Phase 5 Champion status update failed:",
             error
