@@ -415,11 +415,47 @@ if __name__ == "__main__":
             f"on port {PORT}"
         )
 
+        # PHASE24_WAITRESS_STABILITY_BEGIN
         serve(
             app,
             host="0.0.0.0",
             port=PORT,
+
+            # Modest worker headroom for dashboard requests.
+            threads=int(
+                os.environ.get(
+                    "WAITRESS_THREADS",
+                    "8",
+                )
+            ),
+
+            # Deliberately keep the connection limit at 100.
+            # The repair removes request amplification instead
+            # of hiding it behind a larger connection ceiling.
+            connection_limit=int(
+                os.environ.get(
+                    "WAITRESS_CONNECTION_LIMIT",
+                    "100",
+                )
+            ),
+
+            # Clean dead/idle browser channels much sooner than
+            # the old Waitress defaults.
+            cleanup_interval=int(
+                os.environ.get(
+                    "WAITRESS_CLEANUP_INTERVAL",
+                    "10",
+                )
+            ),
+
+            channel_timeout=int(
+                os.environ.get(
+                    "WAITRESS_CHANNEL_TIMEOUT",
+                    "30",
+                )
+            ),
         )
+        # PHASE24_WAITRESS_STABILITY_END
 
     except Exception as error:
         send_discord_alert(

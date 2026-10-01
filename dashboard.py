@@ -81,6 +81,93 @@ from python.phase21_overnight_research import status as phase21_research_status
 
 app = Flask(__name__)
 
+
+# PHASE24_DASHBOARD_STABILITY_BEGIN
+# Dashboard-only response cache.
+#
+# This cannot mutate:
+# - paper trading
+# - research state
+# - Champion state
+# - strategy promotion
+# - live execution
+#
+# Each Phase 24 route receives its own lock. Concurrent requests
+# for the same expensive status therefore become one computation,
+# and successful responses are reused briefly by the dashboard.
+
+import functools as _phase24_functools
+import threading as _phase24_threading
+import time as _phase24_time
+
+from flask import make_response as _phase24_make_response
+
+
+_PHASE24_DASHBOARD_CACHE_TTL_SECONDS = 75.0
+
+
+def _phase24_cached_route(
+    ttl_seconds=_PHASE24_DASHBOARD_CACHE_TTL_SECONDS,
+):
+    def decorator(func):
+        lock = _phase24_threading.RLock()
+
+        state = {
+            "expires_at": 0.0,
+            "response": None,
+        }
+
+        @_phase24_functools.wraps(func)
+        def wrapped(*args, **kwargs):
+            now = _phase24_time.monotonic()
+
+            with lock:
+                cached = state["response"]
+
+                if (
+                    cached is not None
+                    and now < state["expires_at"]
+                ):
+                    body, status, headers = cached
+
+                    return _phase24_make_response(
+                        body,
+                        status,
+                        headers,
+                    )
+
+                response = _phase24_make_response(
+                    func(*args, **kwargs)
+                )
+
+                # Never cache errors.
+                if 200 <= response.status_code < 300:
+                    headers = [
+                        (key, value)
+                        for key, value
+                        in response.headers.items()
+                        if key.lower() != "content-length"
+                    ]
+
+                    state["response"] = (
+                        response.get_data(),
+                        response.status_code,
+                        headers,
+                    )
+
+                    state["expires_at"] = (
+                        _phase24_time.monotonic()
+                        + float(ttl_seconds)
+                    )
+
+                return response
+
+        return wrapped
+
+    return decorator
+
+# PHASE24_DASHBOARD_STABILITY_END
+
 BASE_DIR = Path(__file__).parent
 SCANNER_STATE = data_path(
     "scanner_state.json"
@@ -605,6 +692,7 @@ def phase23_evolution_promote():
 
 
 @app.route("/api/multi-timeframe-momentum")
+@_phase24_cached_route()
 def multi_timeframe_momentum_dashboard_data():
     from python.multi_timeframe_momentum import (
         status as mtf_status,
@@ -612,6 +700,7 @@ def multi_timeframe_momentum_dashboard_data():
     return jsonify(mtf_status())
 
 @app.route("/api/liquidity-quality")
+@_phase24_cached_route()
 def liquidity_quality_dashboard_data():
     from flask import jsonify
     from python.liquidity_quality_intelligence import (
@@ -625,6 +714,7 @@ def liquidity_quality_dashboard_data():
     )
 
 @app.route("/api/entry-confirmation")
+@_phase24_cached_route()
 def entry_confirmation_dashboard_data():
     from flask import jsonify
     from python.entry_confirmation_engine import (
@@ -638,6 +728,7 @@ def entry_confirmation_dashboard_data():
     )
 
 @app.route("/api/market-regime-intelligence")
+@_phase24_cached_route()
 def market_regime_intelligence_dashboard_data():
     from flask import jsonify
     from python.market_regime_intelligence import (
@@ -649,6 +740,7 @@ def market_regime_intelligence_dashboard_data():
     )
 
 @app.route("/api/token-risk-intelligence")
+@_phase24_cached_route()
 def token_risk_intelligence_api():
     """Read-only Phase 24 token-risk research surface."""
     try:
@@ -688,6 +780,7 @@ def token_risk_intelligence_api():
         )
 
 @app.route("/api/adaptive-exit-research")
+@_phase24_cached_route()
 def adaptive_exit_research_dashboard_data():
     from flask import jsonify
     from python.adaptive_exit_research import (
@@ -699,6 +792,7 @@ def adaptive_exit_research_dashboard_data():
     )
 
 @app.route("/api/setup-specific-position-sizing")
+@_phase24_cached_route()
 def setup_specific_position_sizing_dashboard_data():
     from flask import jsonify
     from python.setup_specific_position_sizing import (
@@ -710,6 +804,7 @@ def setup_specific_position_sizing_dashboard_data():
     )
 
 @app.route("/api/trade-quality-learning")
+@_phase24_cached_route()
 def trade_quality_learning_dashboard_data():
     from python.trade_quality_learning import (
         status as trade_quality_learning_status,
@@ -718,6 +813,7 @@ def trade_quality_learning_dashboard_data():
     return trade_quality_learning_status()
 
 @app.route("/api/walk-forward-overfitting")
+@_phase24_cached_route()
 def walk_forward_overfitting_dashboard_data():
     from python.walk_forward_overfitting_protection import (
         status as walk_forward_status,
@@ -726,6 +822,7 @@ def walk_forward_overfitting_dashboard_data():
     return walk_forward_status()
 
 @app.route("/api/profitability-first-evolution")
+@_phase24_cached_route()
 def profitability_first_evolution_dashboard_data():
     from python.profitability_first_evolution import (
         status as profitability_first_status,
@@ -9229,7 +9326,22 @@ async function updateProfitabilityFirstEvolution() {
 }
 
 // PHASE24_PROFITABILITY_RELEASE_REFRESH
+// PHASE24_DASHBOARD_SINGLE_FLIGHT_BEGIN
+
+let phase24ProfitabilityRefreshPromise = null;
+
 function refreshPhase24ProfitabilityResearch() {
+    // Hidden browser tabs generate zero Phase 24 research traffic.
+    if (document.visibilityState !== "visible") {
+        return Promise.resolve([]);
+    }
+
+    // Never start another 10-request refresh while the previous
+    // refresh is still running.
+    if (phase24ProfitabilityRefreshPromise) {
+        return phase24ProfitabilityRefreshPromise;
+    }
+
     const calls = [
         () => updateMultiTimeframeMomentum(),
         () => updateLiquidityQuality(),
@@ -9243,18 +9355,22 @@ function refreshPhase24ProfitabilityResearch() {
         () => updateProfitabilityFirstEvolution(),
     ];
 
-    for (const call of calls) {
-        try {
-            Promise.resolve(call()).catch(console.error);
-        } catch (error) {
-            console.error(error);
-        }
-    }
+    phase24ProfitabilityRefreshPromise = Promise.allSettled(
+        calls.map(
+            (call) => Promise.resolve().then(call)
+        )
+    ).finally(() => {
+        phase24ProfitabilityRefreshPromise = null;
+    });
+
+    return phase24ProfitabilityRefreshPromise;
 }
+
+// PHASE24_DASHBOARD_SINGLE_FLIGHT_END
 
 window.addEventListener("load", () => {
     refreshPhase24ProfitabilityResearch();
-    setInterval(refreshPhase24ProfitabilityResearch, 30000);
+    setInterval(refreshPhase24ProfitabilityResearch, 60000);
 });
 
 </script>
