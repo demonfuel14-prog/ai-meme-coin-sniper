@@ -603,6 +603,136 @@ def phase23_evolution_promote():
         }), 500
 
 
+
+@app.route("/api/multi-timeframe-momentum")
+def multi_timeframe_momentum_dashboard_data():
+    from python.multi_timeframe_momentum import (
+        status as mtf_status,
+    )
+    return jsonify(mtf_status())
+
+@app.route("/api/liquidity-quality")
+def liquidity_quality_dashboard_data():
+    from flask import jsonify
+    from python.liquidity_quality_intelligence import (
+        status as liquidity_quality_status,
+    )
+
+    return jsonify(
+        liquidity_quality_status(
+            limit=25
+        )
+    )
+
+@app.route("/api/entry-confirmation")
+def entry_confirmation_dashboard_data():
+    from flask import jsonify
+    from python.entry_confirmation_engine import (
+        status as entry_confirmation_status,
+    )
+
+    return jsonify(
+        entry_confirmation_status(
+            limit=25
+        )
+    )
+
+@app.route("/api/market-regime-intelligence")
+def market_regime_intelligence_dashboard_data():
+    from flask import jsonify
+    from python.market_regime_intelligence import (
+        status as market_regime_intelligence_status,
+    )
+
+    return jsonify(
+        market_regime_intelligence_status()
+    )
+
+@app.route("/api/token-risk-intelligence")
+def token_risk_intelligence_api():
+    """Read-only Phase 24 token-risk research surface."""
+    try:
+        from python.token_risk_intelligence import (
+            build_token_risk_intelligence,
+        )
+
+        return jsonify(
+            build_token_risk_intelligence()
+        )
+    except Exception as exc:
+        return jsonify(
+            {
+                "version": "token_risk_intelligence_v1",
+                "status": "error",
+                "error": (
+                    f"{type(exc).__name__}: {exc}"
+                ),
+                "tracked_tokens": 0,
+                "classification_counts": {
+                    "PASS": 0,
+                    "WARN": 0,
+                    "BLOCK": 0,
+                },
+                "tokens": [],
+                "unavailable_checks": [],
+                "safety": {
+                    "research_only": True,
+                    "simulation_only": True,
+                    "controls_entries": False,
+                    "production_champion_mutation_allowed": False,
+                    "automatic_production_promotion_allowed": False,
+                    "live_execution_allowed": False,
+                    "fabricates_unavailable_onchain_evidence": False,
+                },
+            }
+        )
+
+@app.route("/api/adaptive-exit-research")
+def adaptive_exit_research_dashboard_data():
+    from flask import jsonify
+    from python.adaptive_exit_research import (
+        status as adaptive_exit_research_status,
+    )
+
+    return jsonify(
+        adaptive_exit_research_status()
+    )
+
+@app.route("/api/setup-specific-position-sizing")
+def setup_specific_position_sizing_dashboard_data():
+    from flask import jsonify
+    from python.setup_specific_position_sizing import (
+        status as setup_specific_position_sizing_status,
+    )
+
+    return jsonify(
+        setup_specific_position_sizing_status()
+    )
+
+@app.route("/api/trade-quality-learning")
+def trade_quality_learning_dashboard_data():
+    from python.trade_quality_learning import (
+        status as trade_quality_learning_status,
+    )
+
+    return trade_quality_learning_status()
+
+@app.route("/api/walk-forward-overfitting")
+def walk_forward_overfitting_dashboard_data():
+    from python.walk_forward_overfitting_protection import (
+        status as walk_forward_status,
+    )
+
+    return walk_forward_status()
+
+@app.route("/api/profitability-first-evolution")
+def profitability_first_evolution_dashboard_data():
+    from python.profitability_first_evolution import (
+        status as profitability_first_status,
+    )
+
+    return profitability_first_status()
+
 @app.route("/")
 def dashboard():
     return render_template_string(DASHBOARD_HTML)
@@ -7328,7 +7458,2462 @@ setInterval(() => updatePhase23Evolution().catch(console.error), 15000);
 
         initDashboardPages();
 
+
+
+        function mtfEscape(value) {
+            return String(value ?? "")
+                .replaceAll("&", "&amp;")
+                .replaceAll("<", "&lt;")
+                .replaceAll(">", "&gt;")
+                .replaceAll('"', "&quot;")
+                .replaceAll("'", "&#039;");
+        }
+
+        function mtfNumber(
+            value,
+            digits = 2,
+            suffix = ""
+        ) {
+            const number = Number(value);
+
+            return Number.isFinite(number)
+                ? number.toFixed(digits) + suffix
+                : "—";
+        }
+
+        function mtfFrame(frame) {
+            if (
+                !frame
+                || !frame.available
+            ) {
+                return "COLLECTING";
+            }
+
+            return (
+                `${frame.direction} `
+                + `${mtfNumber(frame.strength, 0)}`
+            );
+        }
+
+        async function updateMultiTimeframeMomentum() {
+            const response = await fetch(
+                "/api/multi-timeframe-momentum",
+                {
+                    cache: "no-store"
+                }
+            );
+
+            if (!response.ok) {
+                throw new Error(
+                    `Multi-timeframe momentum HTTP `
+                    + `${response.status}`
+                );
+            }
+
+            const data = await response.json();
+
+            const summary = (
+                data.market_summary
+                || {}
+            );
+
+            const tokens = (
+                Array.isArray(data.tokens)
+                ? data.tokens
+                : []
+            );
+
+            const setTextSafe = (
+                id,
+                value
+            ) => {
+                const node = (
+                    document.getElementById(id)
+                );
+
+                if (node) {
+                    node.textContent = value;
+                }
+            };
+
+            setTextSafe(
+                "mtfBullish",
+                summary.bullish ?? 0
+            );
+
+            setTextSafe(
+                "mtfBearish",
+                summary.bearish ?? 0
+            );
+
+            setTextSafe(
+                "mtfNeutral",
+                summary.neutral ?? 0
+            );
+
+            setTextSafe(
+                "mtfCollecting",
+                summary.collecting ?? 0
+            );
+
+            const body = (
+                document.getElementById(
+                    "mtfMomentumRows"
+                )
+            );
+
+            if (!body) {
+                return;
+            }
+
+            if (!tokens.length) {
+                body.innerHTML = (
+                    '<tr><td colspan="7">'
+                    + 'Collecting Phase 22 market observations...'
+                    + '</td></tr>'
+                );
+
+                return;
+            }
+
+            body.innerHTML = tokens.map(
+                (token) => {
+                    const frames = (
+                        token.timeframes
+                        || {}
+                    );
+
+                    const f1 = (
+                        frames["1m"]
+                        || {}
+                    );
+
+                    const f5 = (
+                        frames["5m"]
+                        || {}
+                    );
+
+                    const f15 = (
+                        frames["15m"]
+                        || {}
+                    );
+
+                    const evidence = (
+                        frame
+                    ) => {
+                        if (
+                            !frame
+                            || !frame.available
+                        ) {
+                            return "collecting";
+                        }
+
+                        return [
+                            (
+                                "P "
+                                + mtfNumber(
+                                    frame.price_change_pct,
+                                    1,
+                                    "%"
+                                )
+                            ),
+                            (
+                                "V "
+                                + mtfNumber(
+                                    frame.volume_change_pct,
+                                    1,
+                                    "%"
+                                )
+                            ),
+                            (
+                                "B "
+                                + mtfNumber(
+                                    frame.buy_pressure_pct,
+                                    0,
+                                    "%"
+                                )
+                            ),
+                            (
+                                "L "
+                                + mtfNumber(
+                                    frame.liquidity_change_pct,
+                                    1,
+                                    "%"
+                                )
+                            )
+                        ].join(" · ");
+                    };
+
+                    const tokenName = (
+                        token.symbol
+                        || token.address
+                        || "Unknown"
+                    );
+
+                    const shortAddress = (
+                        token.symbol
+                        ? String(
+                            token.address
+                            || ""
+                        ).slice(
+                            0,
+                            8
+                        )
+                        : ""
+                    );
+
+                    return `
+                        <tr>
+                            <td>
+                                <strong>${mtfEscape(tokenName)}</strong>
+                                <div style="opacity:.55;font-size:.72rem;">
+                                    ${mtfEscape(shortAddress)}
+                                </div>
+                            </td>
+
+                            <td>
+                                <strong>
+                                    ${mtfEscape(token.direction || "UNKNOWN")}
+                                </strong>
+                            </td>
+
+                            <td>
+                                ${mtfNumber(token.strength, 1)}
+                                <span style="opacity:.62;">
+                                    ${mtfEscape(token.strength_label || "")}
+                                </span>
+                            </td>
+
+                            <td>
+                                ${mtfEscape(mtfFrame(f1))}
+                            </td>
+
+                            <td>
+                                ${mtfEscape(mtfFrame(f5))}
+                            </td>
+
+                            <td>
+                                ${mtfEscape(mtfFrame(f15))}
+                            </td>
+
+                            <td style="font-size:.78rem;">
+                                1m ${mtfEscape(evidence(f1))}<br>
+                                5m ${mtfEscape(evidence(f5))}<br>
+                                15m ${mtfEscape(evidence(f15))}
+                            </td>
+                        </tr>
+                    `;
+                }
+            ).join("");
+        }
+
+function lqiEscape(value) {
+    return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+}
+
+function lqiNumber(
+    value,
+    digits = 2,
+    suffix = ""
+) {
+    const number = Number(value);
+
+    return Number.isFinite(number)
+        ? number.toFixed(digits) + suffix
+        : "—";
+}
+
+async function updateLiquidityQuality() {
+    const response = await fetch(
+        "/api/liquidity-quality",
+        {
+            cache: "no-store"
+        }
+    );
+
+    if (!response.ok) {
+        throw new Error(
+            "Liquidity Quality HTTP "
+            + response.status
+        );
+    }
+
+    const data = await response.json();
+
+    const summary = (
+        data.grade_summary
+        || {}
+    );
+
+    const tokens = (
+        Array.isArray(data.tokens)
+        ? data.tokens
+        : []
+    );
+
+    const setText = (
+        id,
+        value
+    ) => {
+        const node = (
+            document.getElementById(id)
+        );
+
+        if (node) {
+            node.textContent = value;
+        }
+    };
+
+    setText(
+        "lqiGradeA",
+        summary.A ?? 0
+    );
+
+    setText(
+        "lqiGradeB",
+        summary.B ?? 0
+    );
+
+    setText(
+        "lqiGradeC",
+        summary.C ?? 0
+    );
+
+    setText(
+        "lqiWeak",
+        (
+            Number(summary.D ?? 0)
+            + Number(summary.F ?? 0)
+        )
+    );
+
+    setText(
+        "lqiDeteriorating",
+        summary.deteriorating ?? 0
+    );
+
+    setText(
+        "lqiCollecting",
+        summary.COLLECTING ?? 0
+    );
+
+    const body = (
+        document.getElementById(
+            "liquidityQualityRows"
+        )
+    );
+
+    if (!body) {
+        return;
+    }
+
+    if (!tokens.length) {
+        body.innerHTML = (
+            '<tr><td colspan="8">'
+            + 'Collecting liquidity observations...'
+            + '</td></tr>'
+        );
+
+        return;
+    }
+
+    body.innerHTML = tokens.map(
+        (token) => {
+            const evidence = (
+                Array.isArray(token.evidence)
+                ? token.evidence.join(" ")
+                : ""
+            );
+
+            return (
+                "<tr>"
+                + "<td>"
+                + lqiEscape(
+                    token.symbol
+                    || token.address
+                    || "UNKNOWN"
+                )
+                + "</td>"
+                + "<td>"
+                + lqiEscape(
+                    token.grade
+                    || "COLLECTING"
+                )
+                + "</td>"
+                + "<td>"
+                + lqiNumber(
+                    token.quality_score,
+                    1
+                )
+                + "</td>"
+                + "<td>"
+                + lqiNumber(
+                    token.liquidity_stability_score,
+                    1
+                )
+                + "</td>"
+                + "<td>"
+                + lqiNumber(
+                    token.liquidity_trend_pct,
+                    1,
+                    "%"
+                )
+                + "</td>"
+                + "<td>"
+                + lqiNumber(
+                    token.volume_to_liquidity,
+                    2,
+                    "x"
+                )
+                + "</td>"
+                + "<td>"
+                + (
+                    token.sudden_deterioration
+                    ? "YES"
+                    : "NO"
+                )
+                + "</td>"
+                + "<td>"
+                + lqiEscape(evidence)
+                + "</td>"
+                + "</tr>"
+            );
+        }
+    ).join("");
+}
+
+function eceEscape(value) {
+    return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+}
+
+function eceYesNo(value) {
+    return value
+        ? "YES"
+        : "NO";
+}
+
+async function updateEntryConfirmation() {
+    const response = await fetch(
+        "/api/entry-confirmation",
+        {
+            cache: "no-store"
+        }
+    );
+
+    if (!response.ok) {
+        throw new Error(
+            "Entry Confirmation HTTP "
+            + response.status
+        );
+    }
+
+    const data = await response.json();
+
+    const summary = (
+        data.decision_summary
+        || {}
+    );
+
+    const tokens = (
+        Array.isArray(data.tokens)
+        ? data.tokens
+        : []
+    );
+
+    const setText = (
+        id,
+        value
+    ) => {
+        const node = (
+            document.getElementById(id)
+        );
+
+        if (node) {
+            node.textContent = value;
+        }
+    };
+
+    setText(
+        "eceEnter",
+        summary.ENTER ?? 0
+    );
+
+    setText(
+        "eceWait",
+        summary.WAIT ?? 0
+    );
+
+    setText(
+        "eceReject",
+        summary.REJECT ?? 0
+    );
+
+    setText(
+        "eceMinimum",
+        data.minimum_confirmations_to_enter ?? 3
+    );
+
+    const body = (
+        document.getElementById(
+            "entryConfirmationRows"
+        )
+    );
+
+    if (!body) {
+        return;
+    }
+
+    if (!tokens.length) {
+        body.innerHTML = (
+            '<tr><td colspan="10">'
+            + 'Collecting confirmation evidence...'
+            + '</td></tr>'
+        );
+
+        return;
+    }
+
+    body.innerHTML = tokens.map(
+        (token) => {
+            const confirmations = (
+                token.confirmations
+                || {}
+            );
+
+            const reasons = (
+                Array.isArray(token.reasons)
+                ? token.reasons.join(", ")
+                : ""
+            );
+
+            const score = (
+                token.base_score === null
+                || token.base_score === undefined
+                ? "—"
+                : Number(
+                    token.base_score
+                ).toFixed(0)
+            );
+
+            return (
+                "<tr>"
+                + "<td>"
+                + eceEscape(
+                    token.symbol
+                    || token.address
+                    || "UNKNOWN"
+                )
+                + "</td>"
+                + "<td><strong>"
+                + eceEscape(
+                    token.decision
+                    || "WAIT"
+                )
+                + "</strong></td>"
+                + "<td>"
+                + eceEscape(score)
+                + "</td>"
+                + "<td>"
+                + eceEscape(
+                    token.confirmation_count
+                    ?? 0
+                )
+                + " / 4</td>"
+                + "<td>"
+                + eceYesNo(
+                    confirmations.breakout
+                )
+                + "</td>"
+                + "<td>"
+                + eceYesNo(
+                    confirmations.pullback_hold
+                )
+                + "</td>"
+                + "<td>"
+                + eceYesNo(
+                    confirmations.continued_buying_pressure
+                )
+                + "</td>"
+                + "<td>"
+                + eceYesNo(
+                    confirmations.consecutive_confirmation
+                )
+                + "</td>"
+                + "<td>"
+                + eceEscape(
+                    token.liquidity_grade
+                    || "COLLECTING"
+                )
+                + "</td>"
+                + "<td>"
+                + eceEscape(reasons)
+                + "</td>"
+                + "</tr>"
+            );
+        }
+    ).join("");
+}
+
+function mriEscape(value) {
+    return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+}
+
+function mriNumber(
+    value,
+    digits = 2,
+    prefix = "",
+    suffix = ""
+) {
+    const number = Number(value);
+
+    return Number.isFinite(number)
+        ? (
+            prefix
+            + number.toFixed(digits)
+            + suffix
+        )
+        : "—";
+}
+
+function aerEscape(value) {
+    return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+}
+
+function aerNumber(
+    value,
+    digits = 2,
+    prefix = "",
+    suffix = ""
+) {
+    const number = Number(value);
+
+    return Number.isFinite(number)
+        ? prefix + number.toFixed(digits) + suffix
+        : "—";
+}
+
+function spsEscape(value) {
+    return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+}
+
+function spsNumber(
+    value,
+    digits = 2,
+    prefix = "",
+    suffix = ""
+) {
+    const number = Number(value);
+
+    return Number.isFinite(number)
+        ? prefix + number.toFixed(digits) + suffix
+        : "—";
+}
+
+async function updateSetupSpecificPositionSizing() {
+    const response = await fetch(
+        "/api/setup-specific-position-sizing",
+        {
+            cache: "no-store"
+        }
+    );
+
+    if (!response.ok) {
+        throw new Error(
+            "Setup-Specific Position Sizing HTTP "
+            + response.status
+        );
+    }
+
+    const data = await response.json();
+
+    const setText = (
+        id,
+        value
+    ) => {
+        const node = document.getElementById(id);
+
+        if (node) {
+            node.textContent = value;
+        }
+    };
+
+    setText(
+        "spsTrackedSetups",
+        data.tracked_setups ?? 0
+    );
+
+    setText(
+        "spsProposedSetups",
+        data.proposed_setups ?? 0
+    );
+
+    setText(
+        "spsBlockedSetups",
+        (
+            Number(data.blocked_setups || 0)
+            + Number(data.no_size_setups || 0)
+        )
+    );
+
+    setText(
+        "spsAverageSize",
+        data.average_proposed_size_usd == null
+            ? "—"
+            : spsNumber(
+                data.average_proposed_size_usd,
+                2,
+                "$"
+            )
+    );
+
+    const rows = (
+        Array.isArray(data.rows)
+        ? data.rows
+        : []
+    );
+
+    const body = document.getElementById(
+        "setupSpecificPositionSizingRows"
+    );
+
+    if (!body) {
+        return;
+    }
+
+    if (!rows.length) {
+        body.innerHTML = (
+            '<tr><td colspan="9">'
+            + 'Collecting setup evidence for '
+            + 'research position sizing...'
+            + '</td></tr>'
+        );
+
+        return;
+    }
+
+    body.innerHTML = rows.map(
+        (item) => {
+            const reasons = (
+                Array.isArray(item.reasons)
+                ? item.reasons.join(" ")
+                : ""
+            );
+
+            return (
+                "<tr>"
+                + "<td><strong>"
+                + spsEscape(
+                    item.symbol
+                    || item.address
+                    || "Unknown"
+                )
+                + "</strong></td>"
+                + "<td>"
+                + spsNumber(
+                    item.proposed_size_usd,
+                    2,
+                    "$"
+                )
+                + "</td>"
+                + "<td>"
+                + spsNumber(
+                    item.setup_quality_score,
+                    1,
+                    "",
+                    "/100"
+                )
+                + "</td>"
+                + "<td>"
+                + spsEscape(
+                    item.entry_confirmation
+                    || "COLLECTING"
+                )
+                + "</td>"
+                + "<td>"
+                + spsEscape(
+                    item.token_risk
+                    || "COLLECTING"
+                )
+                + "</td>"
+                + "<td>"
+                + spsEscape(
+                    item.liquidity_grade
+                    || "COLLECTING"
+                )
+                + "</td>"
+                + "<td>"
+                + spsEscape(
+                    item.regime
+                    || "collecting"
+                )
+                + "</td>"
+                + "<td>"
+                + spsNumber(
+                    item.liquidity_cap_usd,
+                    2,
+                    "$"
+                )
+                + "</td>"
+                + "<td>"
+                + spsEscape(reasons)
+                + "</td>"
+                + "</tr>"
+            );
+        }
+    ).join("");
+}
+
+async function updateAdaptiveExitResearch() {
+    const response = await fetch(
+        "/api/adaptive-exit-research",
+        {
+            cache: "no-store"
+        }
+    );
+
+    if (!response.ok) {
+        throw new Error(
+            "Adaptive Exit Research HTTP "
+            + response.status
+        );
+    }
+
+    const data = await response.json();
+
+    const setText = (
+        id,
+        value
+    ) => {
+        const node = document.getElementById(id);
+
+        if (node) {
+            node.textContent = value;
+        }
+    };
+
+    setText(
+        "aerEligibleEpisodes",
+        data.eligible_episodes ?? 0
+    );
+
+    const provisional = (
+        data.provisional_research_leader
+        || null
+    );
+
+    const validated = (
+        data.validated_research_leader
+        || null
+    );
+
+    setText(
+        "aerProvisionalLeader",
+        provisional
+            ? provisional.label
+            : "COLLECTING"
+    );
+
+    setText(
+        "aerValidatedLeader",
+        validated
+            ? validated.label
+            : "NONE"
+    );
+
+    setText(
+        "aerValidationStatus",
+        data.leader_validation_status
+        || "INSUFFICIENT_RESEARCH_SAMPLE"
+    );
+
+    const rows = (
+        Array.isArray(data.comparison)
+        ? data.comparison
+        : []
+    );
+
+    const body = document.getElementById(
+        "adaptiveExitResearchRows"
+    );
+
+    if (!body) {
+        return;
+    }
+
+    if (!rows.length) {
+        body.innerHTML = (
+            '<tr><td colspan="9">'
+            + 'Collecting repeated market observations '
+            + 'for exit-method comparison...'
+            + '</td></tr>'
+        );
+
+        return;
+    }
+
+    body.innerHTML = rows.map(
+        (item) => (
+            "<tr>"
+            + "<td><strong>"
+            + aerEscape(item.label)
+            + "</strong></td>"
+            + "<td>"
+            + aerEscape(item.episodes ?? 0)
+            + "</td>"
+            + "<td>"
+            + aerNumber(
+                item.win_rate_pct,
+                1,
+                "",
+                "%"
+            )
+            + "</td>"
+            + "<td>"
+            + aerNumber(
+                item.total_after_fee_pnl_usd,
+                2,
+                "$"
+            )
+            + "</td>"
+            + "<td>"
+            + aerNumber(
+                item.after_fee_expectancy_usd,
+                2,
+                "$"
+            )
+            + "</td>"
+            + "<td>"
+            + aerNumber(
+                item.profit_factor,
+                2
+            )
+            + "</td>"
+            + "<td>"
+            + aerNumber(
+                item.max_drawdown_usd,
+                2,
+                "$"
+            )
+            + "</td>"
+            + "<td>"
+            + aerNumber(
+                item.total_fees_usd,
+                2,
+                "$"
+            )
+            + "</td>"
+            + "<td>"
+            + aerNumber(
+                item.pnl_stdev_usd,
+                2,
+                "$"
+            )
+            + "</td>"
+            + "</tr>"
+        )
+    ).join("");
+}
+
+async function updateTokenRiskIntelligence() {
+    const summary = document.getElementById("tokenRiskSummary");
+    const signals = document.getElementById("tokenRiskSignals");
+    const unavailable = document.getElementById("tokenRiskUnavailable");
+
+    if (!summary || !signals || !unavailable) {
+        return;
+    }
+
+    const esc = (value) => String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+
+    try {
+        const response = await fetch("/api/token-risk-intelligence");
+        const data = await response.json();
+
+        const counts = data.classification_counts || {};
+        const passCount = Number(counts.PASS || 0);
+        const warnCount = Number(counts.WARN || 0);
+        const blockCount = Number(counts.BLOCK || 0);
+        const tracked = Number(data.tracked_tokens || 0);
+
+        summary.innerHTML =
+            "<strong>Status:</strong> " + esc(data.status || "unknown") +
+            " &nbsp; | &nbsp; <strong>Tracked:</strong> " + tracked +
+            " &nbsp; | &nbsp; <strong>PASS:</strong> " + passCount +
+            " &nbsp; | &nbsp; <strong>WARN:</strong> " + warnCount +
+            " &nbsp; | &nbsp; <strong>BLOCK:</strong> " + blockCount;
+
+        const tokens = Array.isArray(data.tokens)
+            ? data.tokens
+            : [];
+
+        if (!tokens.length) {
+            signals.textContent =
+                "No live token-risk classifications yet. Evidence will appear as observations accumulate.";
+        } else {
+            const rows = tokens.slice(0, 12).map((item) => {
+                const findings = Array.isArray(item.findings)
+                    ? item.findings
+                    : [];
+
+                const reasons = findings.length
+                    ? findings.map((finding) =>
+                        esc(finding.code) +
+                        " (" + esc(finding.severity) + ")"
+                    ).join(", ")
+                    : "No Phase 10 risk findings";
+
+                return (
+                    "<tr>" +
+                    "<td>" + esc(item.symbol || item.address) + "</td>" +
+                    "<td><strong>" + esc(item.classification) + "</strong></td>" +
+                    "<td>" + esc(item.risk_score) + "</td>" +
+                    "<td>" + esc(item.research_entry_gate) + "</td>" +
+                    "<td>" + reasons + "</td>" +
+                    "</tr>"
+                );
+            }).join("");
+
+            signals.innerHTML =
+                "<div style='overflow-x:auto;'>" +
+                "<table style='width:100%;border-collapse:collapse;'>" +
+                "<thead><tr>" +
+                "<th style='text-align:left;'>Token</th>" +
+                "<th style='text-align:left;'>Risk</th>" +
+                "<th style='text-align:left;'>Score</th>" +
+                "<th style='text-align:left;'>Research Gate</th>" +
+                "<th style='text-align:left;'>Signals</th>" +
+                "</tr></thead>" +
+                "<tbody>" + rows + "</tbody>" +
+                "</table></div>";
+        }
+
+        const missing = Array.isArray(data.unavailable_checks)
+            ? data.unavailable_checks
+            : [];
+
+        unavailable.textContent = missing.length
+            ? "Unavailable checks - not fabricated: " + missing.join(", ")
+            : "No unavailable-check metadata reported.";
+    } catch (error) {
+        summary.textContent =
+            "Token Risk Intelligence unavailable: " + error;
+        signals.textContent = "";
+        unavailable.textContent = "";
+    } finally {
+        window.setTimeout(
+            updateTokenRiskIntelligence,
+            15000
+        );
+    }
+}
+
+async function updateMarketRegimeIntelligence() {
+    const response = await fetch(
+        "/api/market-regime-intelligence",
+        {
+            cache: "no-store"
+        }
+    );
+
+    if (!response.ok) {
+        throw new Error(
+            "Market Regime Intelligence HTTP "
+            + response.status
+        );
+    }
+
+    const data = await response.json();
+
+    const current = (
+        data.current
+        || {}
+    );
+
+    const performance = (
+        data.paper_performance_by_regime
+        || {}
+    );
+
+    const regimes = (
+        Array.isArray(
+            performance.regimes
+        )
+        ? performance.regimes
+        : []
+    );
+
+    const confirmationMix = (
+        Array.isArray(
+            data.confirmation_mix_by_regime
+        )
+        ? data.confirmation_mix_by_regime
+        : []
+    );
+
+    const setText = (
+        id,
+        value
+    ) => {
+        const node = (
+            document.getElementById(id)
+        );
+
+        if (node) {
+            node.textContent = value;
+        }
+    };
+
+    setText(
+        "mriCurrentRegime",
+        String(
+            current.current_regime
+            || "collecting"
+        ).toUpperCase()
+    );
+
+    setText(
+        "mriCurrentTokens",
+        current.classified_tokens ?? 0
+    );
+
+    setText(
+        "mriClassifiedTrades",
+        performance.classified_trades ?? 0
+    );
+
+    setText(
+        "mriUnclassifiedTrades",
+        performance.unclassified_trades ?? 0
+    );
+
+    const performanceBody = (
+        document.getElementById(
+            "marketRegimePerformanceRows"
+        )
+    );
+
+    if (performanceBody) {
+        if (!regimes.length) {
+            performanceBody.innerHTML = (
+                '<tr><td colspan="9">'
+                + 'Collecting regime-attributed '
+                + 'performance evidence...'
+                + '</td></tr>'
+            );
+        } else {
+            performanceBody.innerHTML = regimes.map(
+                (item) => (
+                    "<tr>"
+                    + "<td><strong>"
+                    + mriEscape(
+                        item.regime
+                    )
+                    + "</strong></td>"
+                    + "<td>"
+                    + mriEscape(
+                        item.observations
+                        ?? 0
+                    )
+                    + "</td>"
+                    + "<td>"
+                    + mriEscape(
+                        item.wins
+                        ?? 0
+                    )
+                    + "</td>"
+                    + "<td>"
+                    + mriEscape(
+                        item.losses
+                        ?? 0
+                    )
+                    + "</td>"
+                    + "<td>"
+                    + mriNumber(
+                        item.win_rate_pct,
+                        1,
+                        "",
+                        "%"
+                    )
+                    + "</td>"
+                    + "<td>"
+                    + mriNumber(
+                        item.total_realized_pnl_usd,
+                        2,
+                        "$"
+                    )
+                    + "</td>"
+                    + "<td>"
+                    + mriNumber(
+                        item.average_realized_pnl_usd,
+                        2,
+                        "$"
+                    )
+                    + "</td>"
+                    + "<td>"
+                    + mriNumber(
+                        item.profit_factor,
+                        2
+                    )
+                    + "</td>"
+                    + "<td>"
+                    + mriNumber(
+                        item.average_entry_score,
+                        1
+                    )
+                    + "</td>"
+                    + "</tr>"
+                )
+            ).join("");
+        }
+    }
+
+    const confirmationBody = (
+        document.getElementById(
+            "marketRegimeConfirmationRows"
+        )
+    );
+
+    if (confirmationBody) {
+        if (!confirmationMix.length) {
+            confirmationBody.innerHTML = (
+                '<tr><td colspan="4">'
+                + 'Collecting regime-conditioned '
+                + 'confirmation evidence...'
+                + '</td></tr>'
+            );
+        } else {
+            confirmationBody.innerHTML = (
+                confirmationMix.map(
+                    (item) => (
+                        "<tr>"
+                        + "<td><strong>"
+                        + mriEscape(
+                            item.regime
+                        )
+                        + "</strong></td>"
+                        + "<td>"
+                        + mriEscape(
+                            item.ENTER
+                            ?? 0
+                        )
+                        + "</td>"
+                        + "<td>"
+                        + mriEscape(
+                            item.WAIT
+                            ?? 0
+                        )
+                        + "</td>"
+                        + "<td>"
+                        + mriEscape(
+                            item.REJECT
+                            ?? 0
+                        )
+                        + "</td>"
+                        + "</tr>"
+                    )
+                ).join("")
+            );
+        }
+    }
+}
+
+async function updateTradeQualityLearning() {
+    try {
+        const response = await fetch(
+            "/api/trade-quality-learning"
+        );
+
+        if (!response.ok) {
+            return;
+        }
+
+        const data = await response.json();
+
+        const setText = (id, value) => {
+            const element =
+                document.getElementById(id);
+
+            if (element) {
+                element.textContent =
+                    value ?? "—";
+            }
+        };
+
+        setText(
+            "tradeQualityLearningStatus",
+            String(
+                data.status || "collecting"
+            ).toUpperCase()
+        );
+
+        setText(
+            "tradeQualityEntrySnapshots",
+            data.entry_snapshots ?? 0
+        );
+
+        setText(
+            "tradeQualityLinkedOutcomes",
+            data.linked_outcomes ?? 0
+        );
+
+        setText(
+            "tradeQualityWinningCount",
+            data.winning_pattern_count ?? 0
+        );
+
+        setText(
+            "tradeQualityLosingCount",
+            data.losing_pattern_count ?? 0
+        );
+
+        setText(
+            "tradeQualityHistoricalUnlinked",
+            data.historical_unlinked_closed_trades ?? 0
+        );
+
+        setText(
+            "tradeQualityMinimumSamples",
+            data.minimum_pattern_samples ?? 3
+        );
+
+        const renderPatterns = (
+            id,
+            rows
+        ) => {
+            const target =
+                document.getElementById(id);
+
+            if (!target) {
+                return;
+            }
+
+            if (
+                !Array.isArray(rows)
+                || rows.length === 0
+            ) {
+                target.innerHTML =
+                    "<div style='opacity:.65'>"
+                    + "Not enough linked evidence yet."
+                    + "</div>";
+
+                return;
+            }
+
+            const body = rows.map(
+                row => {
+                    const expectancy =
+                        Number(
+                            row.after_fee_expectancy_usd
+                            || 0
+                        ).toFixed(2);
+
+                    const winRate =
+                        Number(
+                            row.win_rate_pct
+                            || 0
+                        ).toFixed(1);
+
+                    let pf = "—";
+
+                    if (
+                        row.profit_factor !== null
+                        && row.profit_factor !== undefined
+                    ) {
+                        const value =
+                            Number(
+                                row.profit_factor
+                            );
+
+                        pf =
+                            Number.isFinite(value)
+                            ? value.toFixed(2)
+                            : "∞";
+                    }
+
+                    return `
+                    <tr>
+                    <td>${row.pattern_type ?? "—"}</td>
+                    <td>${row.feature ?? "—"}</td>
+                    <td>${row.value ?? "—"}</td>
+                    <td>${row.samples ?? 0}</td>
+                    <td>${winRate}%</td>
+                    <td>$${expectancy}</td>
+                    <td>${pf}</td>
+                    </tr>`;
+                }
+            ).join("");
+
+            target.innerHTML = `
+            <table style="width:100%;border-collapse:collapse;font-size:12px;">
+            <thead>
+            <tr>
+            <th align="left">Type</th>
+            <th align="left">Feature</th>
+            <th align="left">Pattern</th>
+            <th align="right">Samples</th>
+            <th align="right">Win Rate</th>
+            <th align="right">Expectancy</th>
+            <th align="right">PF</th>
+            </tr>
+            </thead>
+            <tbody>${body}</tbody>
+            </table>`;
+        };
+
+        renderPatterns(
+            "tradeQualityWinningPatterns",
+            data.winning_patterns
+        );
+
+        renderPatterns(
+            "tradeQualityLosingPatterns",
+            data.losing_patterns
+        );
+
+    } catch (error) {
+        console.error(
+            "Trade Quality Learning update failed:",
+            error
+        );
+    }
+}
+
+async function updateWalkForwardOverfitting() {
+    try {
+        const response = await fetch(
+            "/api/walk-forward-overfitting"
+        );
+
+        if (!response.ok) {
+            return;
+        }
+
+        const data = await response.json();
+
+        const setText = (id, value) => {
+            const element =
+                document.getElementById(id);
+
+            if (element) {
+                element.textContent =
+                    value ?? "—";
+            }
+        };
+
+        setText(
+            "walkForwardStatus",
+            String(
+                data.status || "collecting"
+            ).toUpperCase()
+        );
+
+        setText(
+            "walkForwardDevelopmentRows",
+            data.development?.rows ?? 0
+        );
+
+        setText(
+            "walkForwardValidationRows",
+            data.validation?.rows ?? 0
+        );
+
+        setText(
+            "walkForwardSealedRows",
+            data.sealed_forward_manifest?.rows ?? 0
+        );
+
+        setText(
+            "walkForwardValidationReady",
+            data.validation_ready
+                ? "YES"
+                : "NO"
+        );
+
+        setText(
+            "walkForwardUnseenSufficient",
+            data.unseen_evidence_sufficient
+                ? "SUFFICIENT"
+                : "INSUFFICIENT"
+        );
+
+        const boundary =
+            document.getElementById(
+                "walkForwardBoundary"
+            );
+
+        if (boundary) {
+            boundary.innerHTML = `
+            <div>
+            Development selection:
+            <strong>
+            ${data.development_only_selection ? "ONLY" : "UNSAFE"}
+            </strong>
+            </div>
+
+            <div>
+            Validation may select:
+            <strong>
+            ${data.validation_selection_allowed ? "YES" : "NO"}
+            </strong>
+            </div>
+
+            <div>
+            Sealed forward may tune:
+            <strong>
+            ${data.sealed_forward_tuning_allowed ? "YES" : "NO"}
+            </strong>
+            </div>
+
+            <div>
+            Sealed performance exposed:
+            <strong>
+            ${data.sealed_forward_performance_exposed ? "YES" : "NO"}
+            </strong>
+            </div>
+
+            <div>
+            Auto promotion:
+            <strong>
+            ${data.automatic_production_promotion_allowed ? "YES" : "NO"}
+            </strong>
+            </div>`;
+        }
+
+        const blocking =
+            document.getElementById(
+                "walkForwardBlockingReasons"
+            );
+
+        if (blocking) {
+            const reasons =
+                Array.isArray(
+                    data.blocking_reasons
+                )
+                ? data.blocking_reasons
+                : [];
+
+            blocking.innerHTML =
+                reasons.length
+                ? reasons.map(
+                    reason =>
+                        `<div>${reason}</div>`
+                ).join("")
+                : "<div>None</div>";
+        }
+
+    } catch (error) {
+        console.error(
+            "Walk-forward protection update failed:",
+            error
+        );
+    }
+}
+
+async function updateProfitabilityFirstEvolution() {
+    try {
+        const response = await fetch(
+            "/api/profitability-first-evolution"
+        );
+
+        if (!response.ok) {
+            return;
+        }
+
+        const data = await response.json();
+        const leader = data.leader || {};
+
+        const setText = (id, value) => {
+            const element =
+                document.getElementById(id);
+
+            if (element) {
+                element.textContent =
+                    value ?? "—";
+            }
+        };
+
+        const money = value => {
+            const parsed = Number(value);
+
+            return Number.isFinite(parsed)
+                ? `$${parsed.toFixed(2)}`
+                : "—";
+        };
+
+        const number = value => {
+            const parsed = Number(value);
+
+            return Number.isFinite(parsed)
+                ? parsed.toFixed(2)
+                : "—";
+        };
+
+        const percent = value => {
+            const parsed = Number(value);
+
+            return Number.isFinite(parsed)
+                ? `${parsed.toFixed(2)}%`
+                : "—";
+        };
+
+        setText(
+            "profitabilityEvolutionRanking",
+            data.win_rate_is_secondary
+                ? "PROFITABILITY FIRST"
+                : "CHECK CONFIG"
+        );
+
+        setText(
+            "profitabilityEvolutionSamples",
+            leader.profitability_samples ?? 0
+        );
+
+        setText(
+            "profitabilityEvolutionExpectancy",
+            money(
+                leader.after_fee_expectancy
+            )
+        );
+
+        setText(
+            "profitabilityEvolutionPF",
+            number(
+                leader.after_fee_profit_factor
+            )
+        );
+
+        setText(
+            "profitabilityEvolutionDrawdown",
+            money(
+                leader.after_fee_max_drawdown
+            )
+        );
+
+        setText(
+            "profitabilityEvolutionStability",
+            money(
+                leader.pnl_stability_stddev
+            )
+        );
+
+        setText(
+            "profitabilityEvolutionWinRate",
+            percent(
+                leader.after_fee_win_rate
+            )
+        );
+
+        setText(
+            "profitabilityEvolutionFees",
+            money(
+                leader.total_research_fees_usd
+            )
+        );
+
+        const gate =
+            document.getElementById(
+                "profitabilityEvolutionGate"
+            );
+
+        if (gate) {
+            gate.innerHTML = `
+            <div>
+            Minimum samples:
+            <strong>
+            ${data.minimum_profitability_samples ?? 0}
+            </strong>
+            </div>
+
+            <div>
+            Sample ready:
+            <strong>
+            ${data.profitability_sample_ready ? "YES" : "NO"}
+            </strong>
+            </div>
+
+            <div>
+            Positive after-fee edge:
+            <strong>
+            ${leader.profitability_gate_passed ? "PASS" : "WAIT"}
+            </strong>
+            </div>
+
+            <div>
+            Promotion eligible:
+            <strong>
+            ${leader.promotion_eligible ? "YES — MANUAL ONLY" : "NO"}
+            </strong>
+            </div>
+
+            <div>
+            Automatic promotion:
+            <strong>DISABLED</strong>
+            </div>`;
+        }
+
+        const walk =
+            data.walk_forward || {};
+
+        const wf =
+            document.getElementById(
+                "profitabilityEvolutionWalkForward"
+            );
+
+        if (wf) {
+            wf.innerHTML = `
+            <div>
+            Status:
+            <strong>
+            ${walk.status || "COLLECTING"}
+            </strong>
+            </div>
+
+            <div>
+            Validation ready:
+            <strong>
+            ${walk.validation_ready ? "YES" : "NO"}
+            </strong>
+            </div>
+
+            <div>
+            Unseen evidence sufficient:
+            <strong>
+            ${walk.unseen_evidence_sufficient ? "YES" : "NO"}
+            </strong>
+            </div>
+
+            <div>
+            Sealed forward opened:
+            <strong>
+            ${walk.sealed_forward_opened ? "YES" : "NO"}
+            </strong>
+            </div>`;
+        }
+
+    } catch (error) {
+        console.error(
+            "Profitability-first evolution update failed:",
+            error
+        );
+    }
+}
+
+// PHASE24_PROFITABILITY_RELEASE_REFRESH
+function refreshPhase24ProfitabilityResearch() {
+    const calls = [
+        () => updateMultiTimeframeMomentum(),
+        () => updateLiquidityQuality(),
+        () => updateEntryConfirmation(),
+        () => updateMarketRegimeIntelligence(),
+        () => updateTokenRiskIntelligence(),
+        () => updateAdaptiveExitResearch(),
+        () => updateSetupSpecificPositionSizing(),
+        () => updateTradeQualityLearning(),
+        () => updateWalkForwardOverfitting(),
+        () => updateProfitabilityFirstEvolution(),
+    ];
+
+    for (const call of calls) {
+        try {
+            Promise.resolve(call()).catch(console.error);
+        } catch (error) {
+            console.error(error);
+        }
+    }
+}
+
+window.addEventListener("load", () => {
+    refreshPhase24ProfitabilityResearch();
+    setInterval(refreshPhase24ProfitabilityResearch, 30000);
+});
+
 </script>
+
+
+<div class="card" id="multiTimeframeMomentumPanel" style="margin-bottom:18px;">
+        <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;">
+            <div>
+                <h2 style="margin-bottom:6px;">Multi-Timeframe Momentum</h2>
+                <div style="opacity:.72;font-size:.82rem;">
+                    Research-only 1m / 5m / 15m price, volume, buy/sell pressure, and liquidity evidence.
+                </div>
+            </div>
+            <span class="badge">RESEARCH ONLY</span>
+        </div>
+
+        <div class="grid" style="margin-top:14px;">
+            <div class="metric-box">
+                <div class="label">Bullish</div>
+                <div class="value" id="mtfBullish">0</div>
+            </div>
+
+            <div class="metric-box">
+                <div class="label">Bearish</div>
+                <div class="value" id="mtfBearish">0</div>
+            </div>
+
+            <div class="metric-box">
+                <div class="label">Neutral</div>
+                <div class="value" id="mtfNeutral">0</div>
+            </div>
+
+            <div class="metric-box">
+                <div class="label">Collecting</div>
+                <div class="value" id="mtfCollecting">0</div>
+            </div>
+        </div>
+
+        <div style="overflow-x:auto;margin-top:14px;">
+            <table style="width:100%;min-width:980px;">
+                <thead>
+                    <tr>
+                        <th>Token</th>
+                        <th>Overall</th>
+                        <th>Strength</th>
+                        <th>1m</th>
+                        <th>5m</th>
+                        <th>15m</th>
+                        <th>Price / Volume / Buy Pressure / Liquidity</th>
+                    </tr>
+                </thead>
+
+                <tbody id="mtfMomentumRows">
+                    <tr>
+                        <td colspan="7">
+                            Collecting Phase 22 market observations...
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div style="opacity:.68;font-size:.78rem;margin-top:10px;">
+            Descriptive research only. This panel cannot place trades,
+            remains separate from production strategy selection.
+        </div>
+    </div>
+
+<section id="liquidityQualityPanel">
+    <h2>Liquidity Quality Intelligence</h2>
+
+    <div class="muted">
+        Phase 24 profitability research:
+        liquidity stability, trend, turnover quality
+        and sudden deterioration evidence.
+        RESEARCH ONLY — production authority disabled.
+    </div>
+
+    <div class="grid" style="margin-top:14px;">
+        <div class="card">
+            <div class="label">GRADE A</div>
+            <div class="value" id="lqiGradeA">0</div>
+        </div>
+
+        <div class="card">
+            <div class="label">GRADE B</div>
+            <div class="value" id="lqiGradeB">0</div>
+        </div>
+
+        <div class="card">
+            <div class="label">GRADE C</div>
+            <div class="value" id="lqiGradeC">0</div>
+        </div>
+
+        <div class="card">
+            <div class="label">D / F</div>
+            <div class="value" id="lqiWeak">0</div>
+        </div>
+
+        <div class="card">
+            <div class="label">DETERIORATING</div>
+            <div class="value" id="lqiDeteriorating">0</div>
+        </div>
+
+        <div class="card">
+            <div class="label">COLLECTING</div>
+            <div class="value" id="lqiCollecting">0</div>
+        </div>
+    </div>
+
+    <div class="table-wrapper" style="margin-top:14px;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Token</th>
+                    <th>Grade</th>
+                    <th>Quality</th>
+                    <th>Stability</th>
+                    <th>Liquidity Trend</th>
+                    <th>Vol / Liq</th>
+                    <th>Deterioration</th>
+                    <th>Evidence</th>
+                </tr>
+            </thead>
+
+            <tbody id="liquidityQualityRows">
+                <tr>
+                    <td colspan="8">
+                        Collecting liquidity observations...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section id="entryConfirmationPanel">
+    <h2>Entry Confirmation Engine</h2>
+
+    <div class="muted">
+        Phase 24 shadow entry research.
+        A passing base score alone cannot produce ENTER.
+        Confirmation evidence is required.
+        This panel does not control production entries.
+    </div>
+
+    <div class="grid" style="margin-top:14px;">
+        <div class="card">
+            <div class="label">ENTER</div>
+            <div class="value" id="eceEnter">0</div>
+        </div>
+
+        <div class="card">
+            <div class="label">WAIT</div>
+            <div class="value" id="eceWait">0</div>
+        </div>
+
+        <div class="card">
+            <div class="label">REJECT</div>
+            <div class="value" id="eceReject">0</div>
+        </div>
+
+        <div class="card">
+            <div class="label">MIN CONFIRMATIONS</div>
+            <div class="value" id="eceMinimum">3</div>
+        </div>
+    </div>
+
+    <div class="table-wrapper" style="margin-top:14px;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Token</th>
+                    <th>Decision</th>
+                    <th>Base Score</th>
+                    <th>Confirmations</th>
+                    <th>Breakout</th>
+                    <th>Pullback / Hold</th>
+                    <th>Buy Pressure</th>
+                    <th>Consecutive</th>
+                    <th>Liquidity</th>
+                    <th>Reasons</th>
+                </tr>
+            </thead>
+
+            <tbody id="entryConfirmationRows">
+                <tr>
+                    <td colspan="10">
+                        Collecting confirmation evidence...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section id="marketRegimeIntelligencePanel">
+    <h2>Market Regime Intelligence</h2>
+
+    <div class="muted">
+        Phase 24 regime-conditioned research using the
+        existing Phase 9 and Phase 22 regime architecture.
+        Current regime and historical paper performance are
+        descriptive research evidence only.
+    </div>
+
+    <div class="grid" style="margin-top:14px;">
+        <div class="card">
+            <div class="label">CURRENT REGIME</div>
+            <div class="value" id="mriCurrentRegime">
+                COLLECTING
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="label">CURRENT TOKENS</div>
+            <div class="value" id="mriCurrentTokens">
+                0
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="label">CLASSIFIED TRADES</div>
+            <div class="value" id="mriClassifiedTrades">
+                0
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="label">UNCLASSIFIED TRADES</div>
+            <div class="value" id="mriUnclassifiedTrades">
+                0
+            </div>
+        </div>
+    </div>
+
+    <div style="overflow-x:auto;margin-top:14px;">
+        <table style="width:100%;">
+            <thead>
+                <tr>
+                    <th>Regime</th>
+                    <th>Trades</th>
+                    <th>Wins</th>
+                    <th>Losses</th>
+                    <th>Win Rate</th>
+                    <th>After-Fee P/L</th>
+                    <th>Avg P/L</th>
+                    <th>Profit Factor</th>
+                    <th>Avg Entry Score</th>
+                </tr>
+            </thead>
+
+            <tbody id="marketRegimePerformanceRows">
+                <tr>
+                    <td colspan="9">
+                        Collecting regime-attributed
+                        performance evidence...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div style="overflow-x:auto;margin-top:14px;">
+        <table style="width:100%;">
+            <thead>
+                <tr>
+                    <th>Current Regime</th>
+                    <th>ENTER</th>
+                    <th>WAIT</th>
+                    <th>REJECT</th>
+                </tr>
+            </thead>
+
+            <tbody id="marketRegimeConfirmationRows">
+                <tr>
+                    <td colspan="4">
+                        Collecting regime-conditioned
+                        confirmation evidence...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div style="opacity:.68;font-size:.78rem;margin-top:10px;">
+        Research-only regime evidence.
+        Production strategy authority remains disabled.
+    </div>
+</section>
+
+<div class="card" id="tokenRiskIntelligencePanel">
+    <h3>Token Risk Intelligence</h3>
+    <div style="opacity:.78;margin-bottom:10px;">
+        Existing Phase 10 risk evidence before simulated-entry research.
+        Research only; production authority remains disabled.
+    </div>
+    <div id="tokenRiskSummary">Collecting token-risk evidence...</div>
+    <div id="tokenRiskSignals" style="margin-top:10px;"></div>
+    <div id="tokenRiskUnavailable" style="margin-top:10px;opacity:.72;"></div>
+</div>
+
+<div class="card" id="adaptiveExitResearchPanel">
+    <h3>Adaptive Exit Research</h3>
+
+    <div style="opacity:.78;margin-bottom:10px;">
+        Research-only after-fee comparison of the current
+        strategy_16 fixed 20% stop / 5% target against trailing,
+        break-even, momentum, time, and partial exits.
+        Production exit logic is unchanged.
+    </div>
+
+    <div class="grid" style="margin-top:12px;">
+        <div class="card">
+            <div class="label">ELIGIBLE EPISODES</div>
+            <div class="value" id="aerEligibleEpisodes">0</div>
+        </div>
+
+        <div class="card">
+            <div class="label">PROVISIONAL LEADER</div>
+            <div class="value" id="aerProvisionalLeader">COLLECTING</div>
+        </div>
+
+        <div class="card">
+            <div class="label">VALIDATED LEADER</div>
+            <div class="value" id="aerValidatedLeader">NONE</div>
+        </div>
+
+        <div class="card">
+            <div class="label">VALIDATION</div>
+            <div class="value" id="aerValidationStatus">
+                INSUFFICIENT_RESEARCH_SAMPLE
+            </div>
+        </div>
+    </div>
+
+    <div style="overflow-x:auto;margin-top:14px;">
+        <table style="width:100%;">
+            <thead>
+                <tr>
+                    <th>Exit Method</th>
+                    <th>Episodes</th>
+                    <th>Win Rate</th>
+                    <th>After-Fee P/L</th>
+                    <th>Expectancy</th>
+                    <th>Profit Factor</th>
+                    <th>Max Drawdown</th>
+                    <th>Fees</th>
+                    <th>P/L Stability</th>
+                </tr>
+            </thead>
+
+            <tbody id="adaptiveExitResearchRows">
+                <tr>
+                    <td colspan="9">
+                        Collecting repeated market observations
+                        for exit-method comparison...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div style="opacity:.68;font-size:.78rem;margin-top:10px;">
+        Fixed TP/SL • trailing stop • break-even • momentum exit •
+        time exit • partial exit. Research evidence only; no
+        production exit authority and no automatic Champion change.
+    </div>
+</div>
+
+<div class="card" id="setupSpecificPositionSizingPanel">
+    <h3>Setup-Specific Position Sizing</h3>
+
+    <div style="opacity:.78;margin-bottom:10px;">
+        Research-only simulated sizing from Entry Confirmation,
+        Token Risk, Liquidity Quality, and regime evidence.
+        Production position sizing and strategy_16 remain unchanged.
+    </div>
+
+    <div class="grid" style="margin-top:12px;">
+        <div class="card">
+            <div class="label">TRACKED SETUPS</div>
+            <div class="value" id="spsTrackedSetups">0</div>
+        </div>
+
+        <div class="card">
+            <div class="label">SIZE PROPOSALS</div>
+            <div class="value" id="spsProposedSetups">0</div>
+        </div>
+
+        <div class="card">
+            <div class="label">BLOCKED / NO SIZE</div>
+            <div class="value" id="spsBlockedSetups">0</div>
+        </div>
+
+        <div class="card">
+            <div class="label">AVG RESEARCH SIZE</div>
+            <div class="value" id="spsAverageSize">—</div>
+        </div>
+    </div>
+
+    <div style="overflow-x:auto;margin-top:14px;">
+        <table style="width:100%;">
+            <thead>
+                <tr>
+                    <th>Token</th>
+                    <th>Research Size</th>
+                    <th>Setup Quality</th>
+                    <th>Confirmation</th>
+                    <th>Token Risk</th>
+                    <th>Liquidity</th>
+                    <th>Regime</th>
+                    <th>Liquidity Cap</th>
+                    <th>Rationale</th>
+                </tr>
+            </thead>
+
+            <tbody id="setupSpecificPositionSizingRows">
+                <tr>
+                    <td colspan="9">
+                        Collecting setup evidence for
+                        research position sizing...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div style="opacity:.68;font-size:.78rem;margin-top:10px;">
+        Base research size: $100 • research range: $25-$125 •
+        WARN risk reduces size • BLOCK risk = $0 •
+        deteriorating/F liquidity = $0 • execution_v1 liquidity cap •
+        regime adjustment requires at least 20 attributed trades.
+        Research evidence only; production sizing has no dependency on
+        this panel.
+    </div>
+</div>
+
+<section id="tradeQualityLearningPanel"
+style="margin:18px;padding:18px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:rgba(20,24,32,.92);">
+
+<h2 style="margin-top:0;">
+Trade Quality Learning
+</h2>
+
+<div style="opacity:.72;margin-bottom:14px;">
+Research-only entry feature snapshots linked to after-fee outcomes.
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;">
+<div>
+<small>STATUS</small>
+<div id="tradeQualityLearningStatus">COLLECTING</div>
+</div>
+
+<div>
+<small>ENTRY SNAPSHOTS</small>
+<div id="tradeQualityEntrySnapshots">0</div>
+</div>
+
+<div>
+<small>LINKED OUTCOMES</small>
+<div id="tradeQualityLinkedOutcomes">0</div>
+</div>
+
+<div>
+<small>WINNING PATTERNS</small>
+<div id="tradeQualityWinningCount">0</div>
+</div>
+
+<div>
+<small>LOSING PATTERNS</small>
+<div id="tradeQualityLosingCount">0</div>
+</div>
+
+<div>
+<small>HISTORICAL UNLINKED</small>
+<div id="tradeQualityHistoricalUnlinked">0</div>
+</div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;margin-top:18px;">
+<div>
+<h3>Winning Patterns</h3>
+<div id="tradeQualityWinningPatterns">
+Collecting evidence...
+</div>
+</div>
+
+<div>
+<h3>Losing Patterns</h3>
+<div id="tradeQualityLosingPatterns">
+Collecting evidence...
+</div>
+</div>
+</div>
+
+<div style="opacity:.65;font-size:12px;margin-top:14px;">
+Minimum samples:
+<span id="tradeQualityMinimumSamples">3</span>.
+Historical trades without exact Phase 24 entry snapshots remain unlinked.
+</div>
+
+</section>
+
+<section id="walkForwardOverfittingPanel"
+style="margin:18px;padding:18px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:rgba(20,24,32,.92);">
+
+<h2 style="margin-top:0;">
+Walk-Forward + Overfitting Protection
+</h2>
+
+<div style="opacity:.72;margin-bottom:14px;">
+Development-only selection, separate validation, and sealed unseen forward evidence.
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;">
+
+<div>
+<small>STATUS</small>
+<div id="walkForwardStatus">COLLECTING</div>
+</div>
+
+<div>
+<small>DEVELOPMENT</small>
+<div id="walkForwardDevelopmentRows">0</div>
+</div>
+
+<div>
+<small>VALIDATION</small>
+<div id="walkForwardValidationRows">0</div>
+</div>
+
+<div>
+<small>SEALED FORWARD</small>
+<div id="walkForwardSealedRows">0</div>
+</div>
+
+<div>
+<small>VALIDATION READY</small>
+<div id="walkForwardValidationReady">NO</div>
+</div>
+
+<div>
+<small>UNSEEN EVIDENCE</small>
+<div id="walkForwardUnseenSufficient">INSUFFICIENT</div>
+</div>
+
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-top:18px;">
+
+<div>
+<h3>Research Boundary</h3>
+<div id="walkForwardBoundary">
+Development only may select candidates.
+</div>
+</div>
+
+<div>
+<h3>Blocking Reasons</h3>
+<div id="walkForwardBlockingReasons">
+Collecting evidence...
+</div>
+</div>
+
+</div>
+
+<div style="opacity:.65;font-size:12px;margin-top:14px;">
+The sealed-forward partition exposes only count, chronology, and fingerprint.
+Its outcome performance remains hidden from candidate selection and tuning.
+Production Champion promotion remains manual.
+</div>
+
+</section>
+
+<section id="profitabilityFirstEvolutionPanel"
+style="margin:18px;padding:18px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:rgba(20,24,32,.92);">
+
+<h2 style="margin-top:0;">
+Profitability-First Evolution Engine
+</h2>
+
+<div style="opacity:.72;margin-bottom:14px;">
+Research ranking now prioritizes validated after-fee profitability.
+Win rate remains visible but is secondary.
+Production Champion promotion remains manual.
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;">
+
+<div>
+<small>RANKING</small>
+<div id="profitabilityEvolutionRanking">PROFITABILITY FIRST</div>
+</div>
+
+<div>
+<small>AFTER-FEE SAMPLES</small>
+<div id="profitabilityEvolutionSamples">0</div>
+</div>
+
+<div>
+<small>EXPECTANCY</small>
+<div id="profitabilityEvolutionExpectancy">—</div>
+</div>
+
+<div>
+<small>PROFIT FACTOR</small>
+<div id="profitabilityEvolutionPF">—</div>
+</div>
+
+<div>
+<small>MAX DRAWDOWN</small>
+<div id="profitabilityEvolutionDrawdown">—</div>
+</div>
+
+<div>
+<small>P/L STABILITY</small>
+<div id="profitabilityEvolutionStability">—</div>
+</div>
+
+<div>
+<small>WIN RATE</small>
+<div id="profitabilityEvolutionWinRate">—</div>
+</div>
+
+<div>
+<small>RESEARCH FEES</small>
+<div id="profitabilityEvolutionFees">—</div>
+</div>
+
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-top:18px;">
+
+<div>
+<h3>Profitability Gate</h3>
+<div id="profitabilityEvolutionGate">
+Collecting new after-fee research evidence...
+</div>
+</div>
+
+<div>
+<h3>Walk-Forward Protection</h3>
+<div id="profitabilityEvolutionWalkForward">
+Loading validation status...
+</div>
+</div>
+
+</div>
+
+<div style="opacity:.65;font-size:12px;margin-top:14px;">
+Historical Phase 23 gross research evidence is preserved for compatibility,
+but it is not silently treated as after-fee evidence.
+Automatic production promotion remains disabled.
+</div>
+
+</section>
+
 </body>
 </html>
 """

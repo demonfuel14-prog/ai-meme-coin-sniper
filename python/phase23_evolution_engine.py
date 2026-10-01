@@ -298,55 +298,847 @@ def _wilson_lower(wins: int, trades: int, z: float = 1.959963984540054) -> float
     return max(0.0, (center - margin) / denominator) * 100.0
 
 
-def _metrics(strategy: dict[str, Any]) -> dict[str, Any]:
-    trades = int(strategy.get("closed_trades", 0))
-    wins = int(strategy.get("wins", 0))
-    gp = float(strategy.get("gross_profit", 0.0))
-    gl = float(strategy.get("gross_loss", 0.0))
-    pnl = float(strategy.get("realized_pnl", 0.0))
+PROFITABILITY_FIRST_RANKING_VERSION = (
+    "phase24_profitability_first_ranking_v1"
+)
+
+PROFITABILITY_FEE_MODEL_VERSION = (
+    "execution_v1_fee_schedule"
+)
+
+
+def _ensure_profitability_state(
+    strategy: dict[str, Any],
+) -> dict[str, Any]:
+    raw = strategy.get(
+        "after_fee_trade_pnls"
+    )
+
+    if not isinstance(raw, list):
+        raw = []
+
+    cleaned = []
+
+    for value in raw:
+        number = _num(value)
+
+        if number is not None:
+            cleaned.append(
+                float(number)
+            )
+
+    strategy[
+        "after_fee_trade_pnls"
+    ] = cleaned
+
+    strategy.setdefault(
+        "total_research_fees_usd",
+        0.0,
+    )
+
+    strategy.setdefault(
+        "profitability_metric_version",
+        PROFITABILITY_FIRST_RANKING_VERSION,
+    )
+
+    return strategy
+
+
+def _profitability_fee_config(
+) -> dict[str, Any]:
+    from python.execution_simulator import (
+        get_execution_model_config,
+    )
+
+    config = (
+        get_execution_model_config()
+    )
+
     return {
-        "strategy_id": strategy["strategy_id"],
-        "generation": strategy["generation"],
-        "parameters": deepcopy(strategy["parameters"]),
-        "trades": trades,
-        "wins": wins,
-        "win_rate": (100.0 * wins / trades) if trades else 0.0,
-        "wilson_lower_95": _wilson_lower(wins, trades),
-        "expectancy": (pnl / trades) if trades else 0.0,
-        "profit_factor": (gp / gl) if gl > 0 else (None if gp <= 0 else 999.0),
-        "realized_pnl": pnl,
-        "max_drawdown": float(strategy.get("max_drawdown", 0.0)),
-        "open_positions": len(strategy.get("open_positions", {})),
-        "status": strategy.get("status", "RESEARCHING"),
+        "version":
+            str(
+                config.get(
+                    "version"
+                )
+                or "unknown"
+            ),
+
+        "trading_fee_pct":
+            float(
+                config.get(
+                    "default_trading_fee_pct",
+                    0.0,
+                )
+                or 0.0
+            ),
+
+        "network_fee_usd":
+            float(
+                config.get(
+                    "default_network_fee_usd",
+                    0.0,
+                )
+                or 0.0
+            ),
     }
 
 
-def _rank_key(metric: dict[str, Any]) -> tuple[float, float, float, float, float]:
-    enough = 1.0 if metric["trades"] >= MIN_TRADES_TO_RANK else 0.0
-    pf = metric["profit_factor"] if metric["profit_factor"] is not None else 0.0
+def _research_round_trip_fees(
+    entry_notional_usd: float,
+    exit_notional_usd: float,
+) -> dict[str, float]:
+    config = (
+        _profitability_fee_config()
+    )
+
+    fee_pct = max(
+        0.0,
+        float(
+            config[
+                "trading_fee_pct"
+            ]
+        ),
+    )
+
+    network = max(
+        0.0,
+        float(
+            config[
+                "network_fee_usd"
+            ]
+        ),
+    )
+
+    entry_fee = (
+        max(
+            0.0,
+            float(
+                entry_notional_usd
+            ),
+        )
+        * fee_pct
+        + network
+    )
+
+    exit_fee = (
+        max(
+            0.0,
+            float(
+                exit_notional_usd
+            ),
+        )
+        * fee_pct
+        + network
+    )
+
+    return {
+        "entry_fee_usd":
+            entry_fee,
+
+        "exit_fee_usd":
+            exit_fee,
+
+        "total_fees_usd":
+            entry_fee
+            + exit_fee,
+    }
+
+
+def _record_profitability_close(
+    strategy: dict[str, Any],
+    position: dict[str, Any],
+    entry_price: float,
+    exit_price: float,
+    gross_pnl_usd: float,
+) -> None:
+    _ensure_profitability_state(
+        strategy
+    )
+
+    position_size = _num(
+        position.get(
+            "position_size_usd"
+        )
+    )
+
+    if (
+        position_size is None
+        or position_size <= 0
+    ):
+        position_size = float(
+            POSITION_SIZE_USD
+        )
+
+    if (
+        entry_price <= 0
+        or exit_price <= 0
+    ):
+        return
+
+    exit_notional = (
+        position_size
+        * (
+            float(exit_price)
+            / float(entry_price)
+        )
+    )
+
+    fees = (
+        _research_round_trip_fees(
+            position_size,
+            exit_notional,
+        )
+    )
+
+    total_fees = float(
+        fees[
+            "total_fees_usd"
+        ]
+    )
+
+    after_fee_pnl = (
+        float(gross_pnl_usd)
+        - total_fees
+    )
+
+    strategy[
+        "after_fee_trade_pnls"
+    ].append(
+        after_fee_pnl
+    )
+
+    strategy[
+        "total_research_fees_usd"
+    ] = (
+        float(
+            strategy.get(
+                "total_research_fees_usd",
+                0.0,
+            )
+            or 0.0
+        )
+        + total_fees
+    )
+
+    strategy[
+        "profitability_metric_version"
+    ] = (
+        PROFITABILITY_FIRST_RANKING_VERSION
+    )
+
+    strategy[
+        "last_after_fee_pnl_usd"
+    ] = after_fee_pnl
+
+    strategy[
+        "last_research_trade_fees_usd"
+    ] = total_fees
+
+
+def _profitability_statistics(
+    strategy: dict[str, Any],
+) -> dict[str, Any]:
+    _ensure_profitability_state(
+        strategy
+    )
+
+    pnls = list(
+        strategy[
+            "after_fee_trade_pnls"
+        ]
+    )
+
+    samples = len(pnls)
+
+    wins = [
+        value
+        for value in pnls
+        if value > 0
+    ]
+
+    losses = [
+        value
+        for value in pnls
+        if value < 0
+    ]
+
+    gross_profit = sum(
+        wins
+    )
+
+    gross_loss = abs(
+        sum(losses)
+    )
+
+    total = sum(
+        pnls
+    )
+
+    expectancy = (
+        total / samples
+        if samples
+        else 0.0
+    )
+
+    if gross_loss > 0:
+        profit_factor = (
+            gross_profit
+            / gross_loss
+        )
+
+    elif gross_profit > 0:
+        profit_factor = 999.0
+
+    else:
+        profit_factor = None
+
+    win_rate = (
+        100.0
+        * len(wins)
+        / samples
+        if samples
+        else 0.0
+    )
+
+    mean = expectancy
+
+    stability = (
+        math.sqrt(
+            sum(
+                (
+                    value
+                    - mean
+                )
+                ** 2
+                for value in pnls
+            )
+            / samples
+        )
+        if samples
+        else 0.0
+    )
+
+    running = 0.0
+    peak = 0.0
+    max_drawdown = 0.0
+
+    for pnl in pnls:
+        running += pnl
+
+        peak = max(
+            peak,
+            running,
+        )
+
+        max_drawdown = max(
+            max_drawdown,
+            peak - running,
+        )
+
+    return {
+        "profitability_samples":
+            samples,
+
+        "after_fee_wins":
+            len(wins),
+
+        "after_fee_losses":
+            len(losses),
+
+        "after_fee_win_rate":
+            win_rate,
+
+        "after_fee_expectancy":
+            expectancy,
+
+        "after_fee_profit_factor":
+            profit_factor,
+
+        "after_fee_realized_pnl":
+            total,
+
+        "after_fee_gross_profit":
+            gross_profit,
+
+        "after_fee_gross_loss":
+            gross_loss,
+
+        "after_fee_max_drawdown":
+            max_drawdown,
+
+        "pnl_stability_stddev":
+            stability,
+
+        "total_research_fees_usd":
+            float(
+                strategy.get(
+                    "total_research_fees_usd",
+                    0.0,
+                )
+                or 0.0
+            ),
+    }
+
+
+def _profitability_evolution_ready(
+    population: list[dict[str, Any]],
+) -> bool:
+    ready = 0
+
+    for strategy in population:
+        stats = (
+            _profitability_statistics(
+                strategy
+            )
+        )
+
+        if (
+            stats[
+                "profitability_samples"
+            ]
+            >= MIN_TRADES_TO_RANK
+        ):
+            ready += 1
+
+    return ready >= 2
+
+def _metrics(
+    strategy: dict[str, Any],
+) -> dict[str, Any]:
+    # Preserve the original Phase 23 fields
+    # exactly as legacy/gross research metrics.
+    #
+    # Add-On 10 adds a separate explicit
+    # AFTER-FEE evidence layer. Historical
+    # gross trades are never silently relabeled.
+
+    trades = int(
+        strategy.get(
+            "closed_trades",
+            0,
+        )
+    )
+
+    wins = int(
+        strategy.get(
+            "wins",
+            0,
+        )
+    )
+
+    gp = float(
+        strategy.get(
+            "gross_profit",
+            0.0,
+        )
+    )
+
+    gl = float(
+        strategy.get(
+            "gross_loss",
+            0.0,
+        )
+    )
+
+    pnl = float(
+        strategy.get(
+            "realized_pnl",
+            0.0,
+        )
+    )
+
+    legacy = {
+        "strategy_id":
+            strategy[
+                "strategy_id"
+            ],
+
+        "generation":
+            strategy[
+                "generation"
+            ],
+
+        "parameters":
+            deepcopy(
+                strategy[
+                    "parameters"
+                ]
+            ),
+
+        "trades":
+            trades,
+
+        "wins":
+            wins,
+
+        "win_rate":
+            (
+                100.0
+                * wins
+                / trades
+                if trades
+                else 0.0
+            ),
+
+        "wilson_lower_95":
+            _wilson_lower(
+                wins,
+                trades,
+            ),
+
+        "expectancy":
+            (
+                pnl / trades
+                if trades
+                else 0.0
+            ),
+
+        "profit_factor":
+            (
+                gp / gl
+                if gl > 0
+                else (
+                    None
+                    if gp <= 0
+                    else 999.0
+                )
+            ),
+
+        "realized_pnl":
+            pnl,
+
+        "max_drawdown":
+            float(
+                strategy.get(
+                    "max_drawdown",
+                    0.0,
+                )
+            ),
+
+        "open_positions":
+            len(
+                strategy.get(
+                    "open_positions",
+                    {},
+                )
+            ),
+
+        "status":
+            strategy.get(
+                "status",
+                "RESEARCHING",
+            ),
+    }
+
+    stats = (
+        _profitability_statistics(
+            strategy
+        )
+    )
+
+    profitability_samples = int(
+        stats[
+            "profitability_samples"
+        ]
+    )
+
+    after_fee_wins = int(
+        stats[
+            "after_fee_wins"
+        ]
+    )
+
+    legacy.update(
+        {
+            "profitability_metric_version":
+                PROFITABILITY_FIRST_RANKING_VERSION,
+
+            "fee_model_version":
+                PROFITABILITY_FEE_MODEL_VERSION,
+
+            "profitability_samples":
+                profitability_samples,
+
+            "after_fee_wins":
+                after_fee_wins,
+
+            "after_fee_losses":
+                stats[
+                    "after_fee_losses"
+                ],
+
+            "after_fee_win_rate":
+                stats[
+                    "after_fee_win_rate"
+                ],
+
+            "after_fee_wilson_lower_95":
+                _wilson_lower(
+                    after_fee_wins,
+                    profitability_samples,
+                ),
+
+            "after_fee_expectancy":
+                stats[
+                    "after_fee_expectancy"
+                ],
+
+            "after_fee_profit_factor":
+                stats[
+                    "after_fee_profit_factor"
+                ],
+
+            "after_fee_realized_pnl":
+                stats[
+                    "after_fee_realized_pnl"
+                ],
+
+            "after_fee_gross_profit":
+                stats[
+                    "after_fee_gross_profit"
+                ],
+
+            "after_fee_gross_loss":
+                stats[
+                    "after_fee_gross_loss"
+                ],
+
+            "after_fee_max_drawdown":
+                stats[
+                    "after_fee_max_drawdown"
+                ],
+
+            "pnl_stability_stddev":
+                stats[
+                    "pnl_stability_stddev"
+                ],
+
+            "total_research_fees_usd":
+                stats[
+                    "total_research_fees_usd"
+                ],
+
+            "legacy_gross_evidence_preserved":
+                True,
+
+            "legacy_gross_evidence_used_as_after_fee":
+                False,
+        }
+    )
+
+    return legacy
+
+
+
+def _rank_key(
+    metric: dict[str, Any],
+) -> tuple[
+    float,
+    float,
+    float,
+    float,
+    float,
+    float,
+    float,
+    float,
+]:
+    samples = int(
+        metric.get(
+            "profitability_samples",
+            0,
+        )
+        or 0
+    )
+
+    enough = (
+        1.0
+        if samples
+        >= MIN_TRADES_TO_RANK
+        else 0.0
+    )
+
+    expectancy = float(
+        metric.get(
+            "after_fee_expectancy",
+            0.0,
+        )
+        or 0.0
+    )
+
+    pf_value = metric.get(
+        "after_fee_profit_factor"
+    )
+
+    profit_factor = (
+        float(pf_value)
+        if pf_value is not None
+        else 0.0
+    )
+
+    drawdown = float(
+        metric.get(
+            "after_fee_max_drawdown",
+            0.0,
+        )
+        or 0.0
+    )
+
+    stability = float(
+        metric.get(
+            "pnl_stability_stddev",
+            0.0,
+        )
+        or 0.0
+    )
+
+    win_rate = float(
+        metric.get(
+            "after_fee_win_rate",
+            0.0,
+        )
+        or 0.0
+    )
+
+    wilson = float(
+        metric.get(
+            "after_fee_wilson_lower_95",
+            0.0,
+        )
+        or 0.0
+    )
+
+    positive_edge = (
+        1.0
+        if (
+            expectancy > 0
+            and profit_factor > 1.0
+        )
+        else 0.0
+    )
+
+    # PROFITABILITY-FIRST:
+    #
+    # 1. sufficient after-fee samples
+    # 2. positive after-fee edge
+    # 3. after-fee expectancy
+    # 4. after-fee profit factor
+    # 5. lower after-fee drawdown
+    # 6. lower P/L volatility
+    # 7. win rate
+    # 8. confidence
+    #
+    # Win rate is intentionally secondary.
+
     return (
         enough,
-        metric["wilson_lower_95"],
-        metric["expectancy"],
-        min(float(pf), 999.0),
-        -metric["max_drawdown"],
+        positive_edge,
+        expectancy,
+        min(
+            profit_factor,
+            999.0,
+        ),
+        -drawdown,
+        -stability,
+        win_rate,
+        wilson,
     )
 
 
-def _leaderboard(state: dict[str, Any]) -> list[dict[str, Any]]:
-    board = [_metrics(x) for x in state["population"]]
-    board.sort(key=_rank_key, reverse=True)
-    for rank, item in enumerate(board[:5], 1):
-        item["rank"] = rank
-        pf = item["profit_factor"]
-        item["promotion_eligible"] = (
-            item["trades"] >= MIN_TRADES_TO_RANK
-            and item["wilson_lower_95"] >= MIN_WILSON_TO_PROMOTE
-            and item["expectancy"] > 0
-            and pf is not None
-            and float(pf) > 1.0
+
+def _leaderboard(
+    state: dict[str, Any],
+) -> list[dict[str, Any]]:
+    board = [
+        _metrics(item)
+        for item in state[
+            "population"
+        ]
+    ]
+
+    board.sort(
+        key=_rank_key,
+        reverse=True,
+    )
+
+    minimum_wilson = float(
+        globals().get(
+            "MIN_WILSON_TO_PROMOTE",
+            0.0,
         )
+        or 0.0
+    )
+
+    for rank, item in enumerate(
+        board[:5],
+        1,
+    ):
+        item[
+            "rank"
+        ] = rank
+
+        samples = int(
+            item.get(
+                "profitability_samples",
+                0,
+            )
+            or 0
+        )
+
+        expectancy = float(
+            item.get(
+                "after_fee_expectancy",
+                0.0,
+            )
+            or 0.0
+        )
+
+        pf_value = item.get(
+            "after_fee_profit_factor"
+        )
+
+        profit_factor = (
+            float(pf_value)
+            if pf_value is not None
+            else 0.0
+        )
+
+        wilson = float(
+            item.get(
+                "after_fee_wilson_lower_95",
+                0.0,
+            )
+            or 0.0
+        )
+
+        item[
+            "profitability_gate_passed"
+        ] = (
+            samples
+            >= MIN_TRADES_TO_RANK
+            and expectancy > 0
+            and profit_factor > 1.0
+        )
+
+        item[
+            "promotion_eligible"
+        ] = (
+            item[
+                "profitability_gate_passed"
+            ]
+            and wilson
+            >= minimum_wilson
+        )
+
+        item[
+            "promotion_remains_manual"
+        ] = True
+
+        item[
+            "automatic_promotion_allowed"
+        ] = False
+
     return board[:5]
+
 
 
 def _close_position(strategy: dict[str, Any], address: str, price: float, reason: str) -> None:
@@ -366,8 +1158,16 @@ def _close_position(strategy: dict[str, Any], address: str, price: float, reason
         float(strategy["max_drawdown"]),
         float(strategy["equity_peak"]) - float(strategy["realized_pnl"]),
     )
+    _record_profitability_close(
+        strategy,
+        position,
+        entry,
+        price,
+        pnl,
+    )
     strategy["last_trade_at"] = _now()
     strategy["last_exit_reason"] = reason
+
 
 
 def _step_strategy(strategy: dict[str, Any], tokens: list[dict[str, Any]]) -> tuple[int, int]:
@@ -410,6 +1210,10 @@ def _step_strategy(strategy: dict[str, Any], tokens: list[dict[str, Any]]) -> tu
 
 def _evolve(state: dict[str, Any]) -> None:
     population = state["population"]
+    if not _profitability_evolution_ready(population):
+        state["profitability_evolution_waiting_for_after_fee_evidence"] = True
+        return
+    state["profitability_evolution_waiting_for_after_fee_evidence"] = False
     ranked = sorted(population, key=lambda s: _rank_key(_metrics(s)), reverse=True)
     elite_count = max(2, int(round(len(ranked) * ELITE_FRACTION)))
     elites = ranked[:elite_count]
@@ -439,6 +1243,7 @@ def _evolve(state: dict[str, Any]) -> None:
     state["generation"] = generation
     state["closed_since_evolution"] = 0
     state["last_evolution_at"] = _now()
+
 
 
 def run_cycle(scanner_path: Path = SCANNER_STATE_PATH, state_path: Path = STATE_PATH, leaderboard_path: Path = LEADERBOARD_PATH) -> dict[str, Any]:

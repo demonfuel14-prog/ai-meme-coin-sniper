@@ -842,6 +842,22 @@ class PaperTrader:
             self.state[
                 "open_positions"
             ].append(position)
+            # PHASE24_TRADE_QUALITY_LEARNING_BEGIN
+            try:
+                from python.trade_quality_learning import (
+                    record_entry_evidence_for_history,
+                )
+
+                record_entry_evidence_for_history(
+                    self.history_path,
+                    position,
+                    token,
+                )
+            except Exception:
+                # Research evidence must never block
+                # simulated paper trading.
+                pass
+            # PHASE24_TRADE_QUALITY_LEARNING_END
 
             open_addresses.add(address)
 
