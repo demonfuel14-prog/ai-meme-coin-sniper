@@ -67,6 +67,7 @@ from python.daily_limits import (
     calculate_daily_realized_pnl,
     check_daily_limit,
     get_daily_limits,
+    update_daily_limits,
 )
 
 from python.experiment_database_dashboard import (
@@ -474,20 +475,87 @@ def phase4_experiment_status():
 def validation_status():
     return jsonify(get_validation_run_status())
 
-@app.route("/api/daily-limits")
+@app.route(
+    "/api/daily-limits",
+    methods=["GET", "POST"],
+)
 def daily_limits_status():
-    portfolio = load_json(PAPER_HISTORY)
-    closed_trades = portfolio.get("closed_trades", [])
+    if request.method == "POST":
+        data = (
+            request.get_json(
+                silent=True
+            )
+            or {}
+        )
+
+        if not verify_control_password(
+            data.get("password")
+        ):
+            return jsonify({
+                "success": False,
+                "error": "Unauthorized",
+            }), 401
+
+        try:
+            update_daily_limits(
+                take_profit=data.get(
+                    "take_profit"
+                ),
+                stop_loss=data.get(
+                    "stop_loss"
+                ),
+            )
+
+        except (
+            TypeError,
+            ValueError,
+        ) as error:
+            return jsonify({
+                "success": False,
+                "error": str(error),
+            }), 400
+
+        except OSError:
+            return jsonify({
+                "success": False,
+                "error": (
+                    "Daily limits could "
+                    "not be saved."
+                ),
+            }), 500
+
+    portfolio = load_json(
+        PAPER_HISTORY
+    )
+
+    closed_trades = portfolio.get(
+        "closed_trades",
+        [],
+    )
 
     limits = get_daily_limits()
-    daily_pnl = calculate_daily_realized_pnl(closed_trades)
-    active_limit = check_daily_limit(closed_trades)
+
+    daily_pnl = (
+        calculate_daily_realized_pnl(
+            closed_trades
+        )
+    )
+
+    active_limit = check_daily_limit(
+        closed_trades
+    )
 
     return jsonify({
+        "success": True,
         "daily_pnl": daily_pnl,
-        "take_profit": limits["take_profit"],
-        "stop_loss": limits["stop_loss"],
+        "take_profit": (
+            limits["take_profit"]
+        ),
+        "stop_loss": (
+            limits["stop_loss"]
+        ),
         "active_limit": active_limit,
+        "simulation_only": True,
     })
 
 
@@ -2677,6 +2745,117 @@ DASHBOARD_HTML = """
                 <button class="btn btn-success" id="resumeTradingButton">
                     Resume simulation
                 </button>
+            </div>
+
+            <div
+                style="
+                    margin-top:18px;
+                    padding-top:16px;
+                    border-top:1px solid var(--border);
+                "
+            >
+                <div class="panel-title">
+                    <h2 style="margin:0 0 4px 0;">
+                        Daily paper limits
+                    </h2>
+                </div>
+
+                <div class="metric-note" style="margin-bottom:14px;">
+                    Runtime controls for the whole normal paper bot.
+                    Existing positions continue exit management after a limit is hit.
+                </div>
+
+                <div class="status-list" style="margin-bottom:14px;">
+                    <div class="status-row">
+                        <span>Today's realized P/L</span>
+                        <strong id="dailyLimitTodayPnl">
+                            Checking...
+                        </strong>
+                    </div>
+
+                    <div class="status-row">
+                        <span>Daily limit status</span>
+                        <strong id="dailyLimitRuntimeStatus">
+                            Checking...
+                        </strong>
+                    </div>
+                </div>
+
+                <div
+                    style="
+                        display:grid;
+                        grid-template-columns:
+                            repeat(auto-fit,minmax(170px,1fr));
+                        gap:12px;
+                        align-items:end;
+                    "
+                >
+                    <label>
+                        <span class="metric-label">
+                            Daily stop loss ($)
+                        </span>
+
+                        <input
+                            id="dailyStopLossInput"
+                            type="number"
+                            min="0.01"
+                            step="0.01"
+                            inputmode="decimal"
+                            style="
+                                width:100%;
+                                box-sizing:border-box;
+                                margin-top:7px;
+                                padding:10px 12px;
+                                border-radius:8px;
+                                border:1px solid var(--border);
+                                background:transparent;
+                                color:inherit;
+                                font:inherit;
+                            "
+                        >
+                    </label>
+
+                    <label>
+                        <span class="metric-label">
+                            Daily take profit ($)
+                        </span>
+
+                        <input
+                            id="dailyTakeProfitInput"
+                            type="number"
+                            min="0.01"
+                            step="0.01"
+                            inputmode="decimal"
+                            style="
+                                width:100%;
+                                box-sizing:border-box;
+                                margin-top:7px;
+                                padding:10px 12px;
+                                border-radius:8px;
+                                border:1px solid var(--border);
+                                background:transparent;
+                                color:inherit;
+                                font:inherit;
+                            "
+                        >
+                    </label>
+
+                    <button
+                        class="btn btn-success"
+                        id="saveDailyLimitsButton"
+                        type="button"
+                    >
+                        Save daily limits
+                    </button>
+                </div>
+
+                <div
+                    class="metric-note"
+                    id="dailyLimitEditorMessage"
+                    style="margin-top:10px;"
+                >
+                    Simulation only ? password protected
+                </div>
             </div>
         </section>
 
@@ -5103,6 +5282,265 @@ DASHBOARD_HTML = """
                 refreshInFlight = false;
             }
         }
+
+        async function refreshDailyLimitEditor() {
+            const pnlElement =
+                document.getElementById(
+                    "dailyLimitTodayPnl"
+                );
+
+            const statusElement =
+                document.getElementById(
+                    "dailyLimitRuntimeStatus"
+                );
+
+            const stopInput =
+                document.getElementById(
+                    "dailyStopLossInput"
+                );
+
+            const takeInput =
+                document.getElementById(
+                    "dailyTakeProfitInput"
+                );
+
+            try {
+                const data = await fetchJson(
+                    "/api/daily-limits"
+                );
+
+                const dailyPnl =
+                    Number(data.daily_pnl);
+
+                const takeProfit =
+                    Number(data.take_profit);
+
+                const stopLoss =
+                    Number(data.stop_loss);
+
+                if (
+                    pnlElement
+                    && Number.isFinite(dailyPnl)
+                ) {
+                    pnlElement.textContent =
+                        signedMoney(dailyPnl);
+
+                    pnlElement.className =
+                        pnlClass(dailyPnl);
+                }
+
+                if (
+                    takeInput
+                    && document.activeElement
+                        !== takeInput
+                    && Number.isFinite(
+                        takeProfit
+                    )
+                ) {
+                    takeInput.value =
+                        takeProfit.toFixed(2);
+                }
+
+                if (
+                    stopInput
+                    && document.activeElement
+                        !== stopInput
+                    && Number.isFinite(
+                        stopLoss
+                    )
+                ) {
+                    stopInput.value =
+                        Math.abs(
+                            stopLoss
+                        ).toFixed(2);
+                }
+
+                if (statusElement) {
+                    if (
+                        data.active_limit
+                        === "take_profit"
+                    ) {
+                        statusElement.textContent =
+                            "DAILY TP HIT ? ENTRIES BLOCKED";
+
+                        statusElement.className =
+                            "blocked";
+
+                    } else if (
+                        data.active_limit
+                        === "stop_loss"
+                    ) {
+                        statusElement.textContent =
+                            "DAILY SL HIT ? ENTRIES BLOCKED";
+
+                        statusElement.className =
+                            "negative";
+
+                    } else {
+                        statusElement.textContent =
+                            "ACTIVE";
+
+                        statusElement.className =
+                            "positive";
+                    }
+                }
+
+            } catch (error) {
+                console.error(
+                    "Daily-limit editor refresh failed:",
+                    error
+                );
+
+                if (statusElement) {
+                    statusElement.textContent =
+                        "STATUS UNAVAILABLE";
+
+                    statusElement.className =
+                        "blocked";
+                }
+            }
+        }
+
+        document
+            .getElementById(
+                "saveDailyLimitsButton"
+            )
+            .addEventListener(
+                "click",
+                async () => {
+                    const stopInput =
+                        document.getElementById(
+                            "dailyStopLossInput"
+                        );
+
+                    const takeInput =
+                        document.getElementById(
+                            "dailyTakeProfitInput"
+                        );
+
+                    const message =
+                        document.getElementById(
+                            "dailyLimitEditorMessage"
+                        );
+
+                    const button =
+                        document.getElementById(
+                            "saveDailyLimitsButton"
+                        );
+
+                    const stopMagnitude =
+                        Number(
+                            stopInput?.value
+                        );
+
+                    const takeProfit =
+                        Number(
+                            takeInput?.value
+                        );
+
+                    if (
+                        !Number.isFinite(
+                            stopMagnitude
+                        )
+                        || stopMagnitude <= 0
+                        || !Number.isFinite(
+                            takeProfit
+                        )
+                        || takeProfit <= 0
+                    ) {
+                        alert(
+                            "Daily SL and Daily TP must both be greater than $0."
+                        );
+
+                        return;
+                    }
+
+                    const password = prompt(
+                        "Enter your control password:"
+                    );
+
+                    if (!password) {
+                        return;
+                    }
+
+                    const confirmed = confirm(
+                        "Save Daily SL $" +
+                        stopMagnitude.toFixed(2) +
+                        " and Daily TP $" +
+                        takeProfit.toFixed(2) +
+                        " for the normal paper bot?"
+                    );
+
+                    if (!confirmed) {
+                        return;
+                    }
+
+                    button.disabled = true;
+
+                    if (message) {
+                        message.textContent =
+                            "Saving...";
+                    }
+
+                    try {
+                        await fetchJson(
+                            "/api/daily-limits",
+                            {
+                                method: "POST",
+                                headers: {
+                                    "Content-Type":
+                                        "application/json"
+                                },
+                                body: JSON.stringify({
+                                    password,
+                                    take_profit:
+                                        takeProfit,
+                                    stop_loss:
+                                        -Math.abs(
+                                            stopMagnitude
+                                        )
+                                })
+                            }
+                        );
+
+                        await refreshDailyLimitEditor();
+
+                        if (message) {
+                            message.textContent =
+                                "Saved ? simulation only ? takes effect on the next scanner cycle";
+                        }
+
+                        alert(
+                            "Daily paper limits saved successfully."
+                        );
+
+                    } catch (error) {
+                        console.error(
+                            "Daily-limit save failed:",
+                            error
+                        );
+
+                        if (message) {
+                            message.textContent =
+                                "Save failed";
+                        }
+
+                        alert(
+                            "Daily-limit save failed. Check your password and values."
+                        );
+
+                    } finally {
+                        button.disabled = false;
+                    }
+                }
+            );
+
+        refreshDailyLimitEditor();
+
+        setInterval(
+            refreshDailyLimitEditor,
+            10000
+        );
 
         document
             .getElementById("emergencyStopButton")

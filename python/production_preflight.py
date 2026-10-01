@@ -48,6 +48,7 @@ def run_production_preflight(*, data_dir: Path, environ: Mapping[str, str] | Non
         "runtime_state.json": dict,
         "scanner_state.json": dict,
         "daily_limit_state.json": dict,
+        "daily_limit_config.json": dict,
         "challenger_test_state.json": dict,
         "strategy_proposal_history.json": list,
         "experiment_history.json": list,

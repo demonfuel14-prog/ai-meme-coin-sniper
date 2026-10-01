@@ -77,6 +77,10 @@ DAILY_LIMIT_STATE_FILENAME = (
     "daily_limit_state.json"
 )
 
+DAILY_LIMIT_CONFIG_FILENAME = (
+    "daily_limit_config.json"
+)
+
 STAGED_REPLACEMENT_FILES = (
     PAPER_HISTORY_FILENAME,
     EXECUTION_HISTORY_FILENAME,
@@ -87,6 +91,7 @@ STAGED_REPLACEMENT_FILES = (
 )
 
 PRESERVE_IN_PLACE_FILES = (
+    DAILY_LIMIT_CONFIG_FILENAME,
     "strategy_proposal_history.json",
     "experiment_history.json",
     "runtime_state.json",
