@@ -53,6 +53,10 @@ from python.phase20_safety_review import phase20_status
 from python.phase21_overnight_research import start_worker, status as phase21_status
 from python.phase22_winrate_intelligence import status as phase22_status
 from python.phase23_evolution_engine import start_worker as start_phase23_worker
+from python.foundry_runtime_orchestrator import (
+    start_worker as start_foundry_worker,
+    status as foundry_runtime_status,
+)
 
 SCAN_INTERVAL_SECONDS = int(
     os.environ.get(
@@ -261,6 +265,12 @@ if __name__ == "__main__":
             validation_run_id,
         )
 
+    foundry_startup = start_foundry_worker()
+    print(
+        "Phase 24 Foundry orchestration:",
+        foundry_startup.get("status"),
+    )
+
     # Import the dashboard only after the production-paper
     # epoch has been resolved so validation readers inherit
     # the correct fresh validation namespace.
@@ -303,6 +313,14 @@ if __name__ == "__main__":
     @app.after_request
     def phase17_security_headers(response):
         return apply_security_headers(response)
+
+    @app.get("/phase24/foundry")
+    def phase24_foundry_status():
+        report = foundry_runtime_status()
+        return (
+            report,
+            200 if report.get("ready") else 503,
+        )
 
     @app.get("/phase22/win-rate")
     def phase22_win_rate_status():
