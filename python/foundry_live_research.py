@@ -1645,10 +1645,49 @@ def run_live_research_cycle(
                 if (
                     len(probe_path) >= 2
                     and entry_liquidity >= ExecutionAssumptions().minimum_liquidity_usd
-                    and any(item.action == "ENTER" for item in probe_batch.candidate_evaluations)
                 ):
-                    selected_work.append(probe_id)
-                    break
+                    probe_opportunity = opportunity_by_id.get(probe_id)
+                    closed_replay_available = False
+                    if probe_opportunity is not None:
+                        for probe_eval in probe_batch.candidate_evaluations:
+                            if probe_eval.action != "ENTER":
+                                continue
+                            probe_candidate = next(
+                                (
+                                    item for item in plan.candidates
+                                    if item.candidate_id == probe_eval.candidate_id
+                                ),
+                                None,
+                            )
+                            if probe_candidate is None:
+                                continue
+                            probe_exit = _exit_plan(probe_candidate)
+                            if probe_exit is None:
+                                continue
+                            try:
+                                probe_outcome = replay_counterfactual(
+                                    opportunity_id=probe_opportunity.opportunity_id,
+                                    correlation_group_id=probe_opportunity.correlation_group_id,
+                                    evaluation_id=probe_eval.evaluation_id,
+                                    strategy_id=probe_candidate.candidate_id,
+                                    ruleset_fingerprint=probe_eval.ruleset_fingerprint,
+                                    decision=probe_eval.action,
+                                    position_size_usd=_position_size(
+                                        probe_candidate,
+                                        _snapshot_from_context(probe_context),
+                                    ),
+                                    path=probe_path,
+                                    exit_plan=probe_exit,
+                                    assumptions=ExecutionAssumptions(),
+                                )
+                            except Exception:
+                                continue
+                            if getattr(probe_outcome, "status", None) == "closed":
+                                closed_replay_available = True
+                                break
+                    if closed_replay_available:
+                        selected_work.append(probe_id)
+                        break
 
     candidate_by_id = {
         candidate.candidate_id:
