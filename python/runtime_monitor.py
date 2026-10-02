@@ -1,4 +1,5 @@
 from __future__ import annotations
+import os
 from python.storage_paths import data_path
 import json
 from datetime import datetime, timezone
@@ -138,4 +139,38 @@ def mark_scan_failure(
         + 1
     )
 
+    save_runtime_state(state)
+
+def startup_alert_identity() -> str:
+    """Return a stable identity for one deployed Railway release."""
+    return (
+        os.environ.get("RAILWAY_DEPLOYMENT_ID", "").strip()
+        or os.environ.get("RAILWAY_GIT_COMMIT_SHA", "").strip()
+        or os.environ.get("RAILWAY_SERVICE_ID", "").strip()
+        or "local-runtime"
+    )
+
+
+def claim_startup_alert(identity: str | None = None) -> bool:
+    """Atomically claim the startup alert for this deployment identity."""
+    deployment_identity = (identity or startup_alert_identity()).strip()
+    state = load_runtime_state()
+
+    if state.get("startup_alert_identity") == deployment_identity:
+        return False
+
+    state["startup_alert_identity"] = deployment_identity
+    state["startup_alert_claimed_at"] = _now()
+    save_runtime_state(state)
+    return True
+
+
+def release_startup_alert_claim(identity: str | None = None) -> None:
+    """Release a failed claim so a later process can retry the notification."""
+    deployment_identity = (identity or startup_alert_identity()).strip()
+    state = load_runtime_state()
+    if state.get("startup_alert_identity") != deployment_identity:
+        return
+    state.pop("startup_alert_identity", None)
+    state.pop("startup_alert_claimed_at", None)
     save_runtime_state(state)
