@@ -237,7 +237,12 @@ def status(state_path: Path | None = None) -> dict[str, Any]:
 
 
 def _worker_loop(interval_seconds: int) -> None:
-    while not _stop.wait(interval_seconds):
+    startup_delay = int(os.environ.get("FOUNDRY_ORCHESTRATOR_STARTUP_DELAY_SECONDS", "10"))
+    if startup_delay < 0:
+        startup_delay = 0
+    if _stop.wait(startup_delay):
+        return
+    while not _stop.is_set():
         try:
             with _lock:
                 run_foundry_cycle()
@@ -257,6 +262,8 @@ def _worker_loop(interval_seconds: int) -> None:
                 "wallet_authority": False,
             })
             _atomic_write(path, current)
+        if _stop.wait(interval_seconds):
+            return
 
 
 def start_worker() -> dict[str, Any]:
@@ -265,9 +272,8 @@ def start_worker() -> dict[str, Any]:
     if interval < 60:
         raise ValueError("FOUNDRY_ORCHESTRATOR_INTERVAL_SECONDS must be >= 60")
     with _lock:
-        initial = run_foundry_cycle()
         if _worker and _worker.is_alive():
-            return initial
+            return status()
         _stop.clear()
         _worker = threading.Thread(
             target=_worker_loop,
@@ -276,7 +282,7 @@ def start_worker() -> dict[str, Any]:
             name="phase24-foundry-orchestrator",
         )
         _worker.start()
-    return initial
+    return status()
 
 
 def stop_worker() -> None:

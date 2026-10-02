@@ -1147,6 +1147,65 @@ def safety_manifest() -> dict[str, Any]:
     }
 
 
+
+# PHASE24_STABLE_EVIDENCE_RETRY_BEGIN
+def _load_stable_evidence(
+    evidence_root,
+    *,
+    max_attempts: int = 5,
+):
+    """
+    Materialize one internally consistent read-only evidence view.
+
+    Production evidence writers may atomically replace a source after
+    discovery but before normalization. The historical-ingestion hash
+    guard correctly detects that race. Retry the entire read so a
+    transient writer cannot degrade the autonomous Foundry worker.
+
+    This function never writes to the evidence root.
+    """
+
+    if max_attempts < 1:
+        raise ValueError(
+            "max_attempts must be at least 1"
+        )
+
+    last_error = None
+
+    for _attempt in range(max_attempts):
+        try:
+            sources = discover_sources(
+                evidence_root
+            )
+
+            deduplicated_sources = (
+                deduplicate_sources(
+                    sources
+                )
+            )
+
+            return tuple(
+                iter_deduplicated_evidence(
+                    deduplicated_sources
+                )
+            )
+
+        except RuntimeError as exc:
+            if (
+                "Source changed after descriptor creation."
+                not in str(exc)
+            ):
+                raise
+
+            last_error = exc
+
+    raise RuntimeError(
+        "Foundry evidence could not stabilize "
+        f"after {max_attempts} read attempts."
+    ) from last_error
+# PHASE24_STABLE_EVIDENCE_RETRY_END
+
+
 def run_live_research_cycle(
     *,
     evidence_root: str | Path,
@@ -1201,19 +1260,8 @@ def run_live_research_cycle(
             candidate,
         )
 
-    sources = discover_sources(
-        evidence_root,
-        include_noncanonical=False,
-    )
-
-    deduplicated = deduplicate_sources(
-        sources
-    )
-
-    evidence = tuple(
-        iter_deduplicated_evidence(
-            deduplicated
-        )
+    evidence = _load_stable_evidence(
+        evidence_root
     )
 
     reconstruction = reconstruct_opportunities(
@@ -2015,7 +2063,11 @@ def run_live_research_cycle(
         "candidate_population":
             len(plan.candidates),
         "source_count":
-            len(deduplicated),
+            len({
+                    record.source_hash
+                    for record in evidence
+                    if record.source_hash
+                }),
         "evidence_record_count":
             len(evidence),
         "independent_opportunities":
