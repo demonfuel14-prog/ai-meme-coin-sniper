@@ -17,8 +17,9 @@ from python.foundry_research_swarm import (
 from python.foundry_strategy_genome import canonical_genome_payload
 from python.foundry_strategy_hq import build_strategy_hq_snapshot
 from python.foundry_strategy_store import load_store, upsert_strategy
+from python.foundry_live_research import run_live_research_cycle
 
-VERSION = "phase24_foundry_runtime_orchestrator_v1"
+VERSION = "phase24_foundry_runtime_orchestrator_v2"
 DEFAULT_INTERVAL_SECONDS = 300
 DEFAULT_ACTIVE_POPULATION = 240
 AUTOMATIC_PRODUCTION_PROMOTION = False
@@ -114,6 +115,26 @@ def run_foundry_cycle(
         )
         inserted += 1
 
+    research = run_live_research_cycle(
+        evidence_root=store_path.parent,
+        store_path=store_path,
+        checkpoint_path=(
+            state_path.parent
+            / "foundry_research_pipeline_checkpoint.json"
+        ),
+        runtime_state_path=(
+            state_path.parent
+            / "foundry_live_research_state.json"
+        ),
+        generation=generation,
+        target_active_population=target,
+        plan=plan,
+    )
+
+    next_generation = int(
+        research.get("next_generation", generation)
+    )
+
     hq = build_strategy_hq_snapshot(store_path)
     cycle_count = int(previous.get("cycle_count", 0)) + 1
     state = {
@@ -122,7 +143,8 @@ def run_foundry_cycle(
         "ready": True,
         "research_only": True,
         "orchestration_active": True,
-        "generation": generation,
+        "generation": next_generation,
+        "research_generation_evaluated": generation,
         "cycle_count": cycle_count,
         "last_cycle_at": _utc_now(),
         "last_error": None,
@@ -138,6 +160,57 @@ def run_foundry_cycle(
         "manual_foundry_champion_activation_available": True,
         "qualification_requires_independent_evidence": True,
         "seed_candidates_are_not_qualified": True,
+        "research_pipeline_active": True,
+        "research_stage": "AUTONOMOUS_RESEARCH",
+        "evidence_source_count": int(
+            research.get("source_count", 0)
+        ),
+        "evidence_record_count": int(
+            research.get("evidence_record_count", 0)
+        ),
+        "independent_opportunities": int(
+            research.get("independent_opportunities", 0)
+        ),
+        "research_work_backlog": int(
+            research.get("work_backlog", 0)
+        ),
+        "opportunities_processed_this_cycle": int(
+            research.get(
+                "opportunities_processed_this_cycle",
+                0,
+            )
+        ),
+        "candidate_evaluations_this_cycle": int(
+            research.get(
+                "candidate_evaluations_this_cycle",
+                0,
+            )
+        ),
+        "counterfactual_outcomes_this_cycle": int(
+            research.get(
+                "counterfactual_outcomes_this_cycle",
+                0,
+            )
+        ),
+        "market_paths_available": int(
+            research.get("market_paths_available", 0)
+        ),
+        "validation_candidates": int(
+            research.get("validation_candidates", 0)
+        ),
+        "sealed_testing_candidates": int(
+            research.get("sealed_testing_candidates", 0)
+        ),
+        "qualified_candidates": int(
+            research.get("qualified_candidates", 0)
+        ),
+        "rejected_candidates": int(
+            research.get("rejected_candidates", 0)
+        ),
+        "generation_advance_ready": bool(
+            research.get("generation_advance_ready", False)
+        ),
+        "research": research,
     }
     _atomic_write(state_path, state)
     return state
@@ -164,7 +237,12 @@ def status(state_path: Path | None = None) -> dict[str, Any]:
 
 
 def _worker_loop(interval_seconds: int) -> None:
-    while not _stop.wait(interval_seconds):
+    startup_delay = int(os.environ.get("FOUNDRY_ORCHESTRATOR_STARTUP_DELAY_SECONDS", "10"))
+    if startup_delay < 0:
+        startup_delay = 0
+    if _stop.wait(startup_delay):
+        return
+    while not _stop.is_set():
         try:
             with _lock:
                 run_foundry_cycle()
@@ -184,6 +262,8 @@ def _worker_loop(interval_seconds: int) -> None:
                 "wallet_authority": False,
             })
             _atomic_write(path, current)
+        if _stop.wait(interval_seconds):
+            return
 
 
 def start_worker() -> dict[str, Any]:
@@ -192,9 +272,8 @@ def start_worker() -> dict[str, Any]:
     if interval < 60:
         raise ValueError("FOUNDRY_ORCHESTRATOR_INTERVAL_SECONDS must be >= 60")
     with _lock:
-        initial = run_foundry_cycle()
         if _worker and _worker.is_alive():
-            return initial
+            return status()
         _stop.clear()
         _worker = threading.Thread(
             target=_worker_loop,
@@ -203,7 +282,7 @@ def start_worker() -> dict[str, Any]:
             name="phase24-foundry-orchestrator",
         )
         _worker.start()
-    return initial
+    return status()
 
 
 def stop_worker() -> None:

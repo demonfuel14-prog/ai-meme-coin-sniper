@@ -691,6 +691,118 @@ def reconstruct_opportunities(
             )
         )
 
+
+    # phase24 canonical-bucket collision repair
+    #
+    # build_market_opportunity() deliberately assigns identity by
+    # token + canonical time bucket. Historical market evidence may
+    # contain several legitimate observations inside that same bucket.
+    #
+    # Those observations are correlated evidence for ONE independent
+    # market Opportunity. They must not create multiple independent
+    # samples and must not trigger a canonical-ID collision.
+    #
+    # Use the earliest observation as the canonical feature snapshot.
+    # Later observations in the bucket remain attached as evidence but
+    # cannot leak later feature values into the earlier Opportunity.
+    coalesced_opportunities: dict[
+        str,
+        CanonicalOpportunity,
+    ] = {}
+
+    for opportunity in opportunities:
+        existing = coalesced_opportunities.get(
+            opportunity.opportunity_id
+        )
+
+        if existing is None:
+            coalesced_opportunities[
+                opportunity.opportunity_id
+            ] = opportunity
+            continue
+
+        if (
+            existing.token_address
+            != opportunity.token_address
+        ):
+            raise ValueError(
+                "Canonical Opportunity ID collision "
+                "across different tokens."
+            )
+
+        if (
+            existing.correlation_group_id
+            != opportunity.correlation_group_id
+        ):
+            raise ValueError(
+                "Canonical Opportunity ID collision "
+                "across correlation groups."
+            )
+
+        canonical = min(
+            (existing, opportunity),
+            key=lambda item: (
+                item.observed_at,
+                item.anchor_evidence_id,
+            ),
+        )
+
+        market_evidence_ids = tuple(
+            sorted(
+                set(existing.market_evidence_ids)
+                | set(opportunity.market_evidence_ids)
+            )
+        )
+
+        source_paths = tuple(
+            sorted(
+                set(existing.source_paths)
+                | set(opportunity.source_paths)
+            )
+        )
+
+        coalesced_opportunities[
+            opportunity.opportunity_id
+        ] = CanonicalOpportunity(
+            opportunity_id=(
+                canonical.opportunity_id
+            ),
+            correlation_group_id=(
+                canonical.correlation_group_id
+            ),
+            token_address=(
+                canonical.token_address
+            ),
+            observed_at=(
+                canonical.observed_at
+            ),
+            anchor_evidence_id=(
+                canonical.anchor_evidence_id
+            ),
+            market_evidence_ids=(
+                market_evidence_ids
+            ),
+            source_paths=(
+                source_paths
+            ),
+            features=dict(
+                canonical.features
+            ),
+            feature_available_at=dict(
+                canonical.feature_available_at
+            ),
+            independent_sample_contribution=1,
+        )
+
+    opportunities = sorted(
+        coalesced_opportunities.values(),
+        key=lambda item: (
+            item.token_address,
+            item.observed_at,
+            item.opportunity_id,
+        ),
+    )
+
     opportunity_ids = [
         item.opportunity_id
         for item in opportunities
