@@ -21,6 +21,11 @@ from python.foundry_research_swarm import (
     candidates_for_family,
 )
 
+from python.foundry_strategy_genome import (
+    evolve_parameters,
+    genome_fingerprint,
+)
+
 
 def good_snapshot(
     *,
@@ -38,14 +43,22 @@ def good_snapshot(
         breakout=True,
         pullback=False,
         buy_pressure=0.95,
+        confirmation_quality=95.0,
         momentum_acceleration=True,
+        buy_pressure_5m=0.80,
+        price_change_5m_pct=8.0,
+        price_change_1m_pct=5.0,
         liquidity_usd=500000.0,
         liquidity_stable=True,
         liquidity_deteriorating=False,
+        liquidity_quality_score=90.0,
         risk_grade="PASS",
+        risk_score=10.0,
         regime="TRENDING",
-        setup_quality=0.95,
+        setup_quality=95.0,
+        same_regime_open_positions=0,
         expected_slippage_pct=0.005,
+        expected_round_trip_cost_pct=0.01,
         expected_latency_ms=100,
         expected_after_cost_edge_pct=0.10,
     )
@@ -556,3 +569,31 @@ def test_manifest_blocks_outcome_features():
         ]
         is True
     )
+
+
+def _candidate_with(**parameters):
+    candidate = build_research_swarm(target_active_population=15).candidates[0]
+    genome = evolve_parameters(candidate.genome, parameters)
+    return replace(candidate, genome=genome, genome_fingerprint=genome_fingerprint(genome))
+
+
+@pytest.mark.parametrize(
+    "parameters,snapshot_change,reason",
+    [
+        ({"entry.min_confirmation_quality": 90.0}, {"confirmation_quality": 80.0}, "confirmation_quality_below_threshold"),
+        ({"momentum.min_buy_pressure_5m": 0.70}, {"buy_pressure_5m": 0.60}, "buy_pressure_5m_below_threshold"),
+        ({"momentum.min_price_change_5m_pct": 7.5}, {"price_change_5m_pct": 5.0}, "price_change_5m_below_threshold"),
+        ({"momentum.max_price_change_1m_pct": 20.0}, {"price_change_1m_pct": 30.0}, "price_change_1m_above_chase_limit"),
+        ({"liquidity.min_quality_score": 80.0}, {"liquidity_quality_score": 70.0}, "liquidity_quality_below_threshold"),
+        ({"risk.max_risk_score": 20.0}, {"risk_score": 30.0}, "risk_score_above_threshold"),
+        ({"sizing.min_setup_quality_score": 80.0}, {"setup_quality": 70.0}, "setup_quality_below_threshold"),
+        ({"portfolio.max_same_regime_positions": 2}, {"same_regime_open_positions": 2}, "same_regime_position_cap_reached"),
+        ({"execution.max_expected_round_trip_cost_pct": 0.03}, {"expected_round_trip_cost_pct": 0.05}, "expected_round_trip_cost_too_high"),
+    ],
+)
+def test_new_profitability_dimensions_are_real_candidate_gates(parameters, snapshot_change, reason):
+    candidate = _candidate_with(**parameters)
+    snapshot = replace(good_snapshot(), **snapshot_change)
+    evaluation = evaluate_candidate(candidate, snapshot)
+    assert evaluation.action == CandidateAction.REJECT.value
+    assert reason in evaluation.reasons
