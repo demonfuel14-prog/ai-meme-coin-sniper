@@ -855,6 +855,9 @@ class PaperTrader:
                 "open_positions"
             ].append(position)
             # PHASE24_TRADE_QUALITY_LEARNING_BEGIN
+            # Capture only the already-available scanner snapshot here.
+            # Expensive intelligence-provider enrichment belongs to the
+            # independent research path and must not block the scanner.
             print(f"[PAPER PROCESS] trade_quality_evidence start address={address}", flush=True)
             try:
                 from python.trade_quality_learning import (
@@ -865,6 +868,7 @@ class PaperTrader:
                     self.history_path,
                     position,
                     token,
+                    provider_payloads={},
                 )
             except Exception:
                 # Research evidence must never block
