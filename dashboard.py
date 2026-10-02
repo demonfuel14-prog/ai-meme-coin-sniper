@@ -7831,7 +7831,7 @@ async function updateFoundryStrategyHQ() {
     foundrySetText("foundryHQCycle", "#" + Number(runtime.cycle_count || 0));
     foundrySetText("foundryHQStrategies", Number(runtime.strategy_store_count || hq.strategy_count || 0));
     foundrySetText("foundryHQPromising", Number(counts.PROMISING || 0));
-    foundrySetText("foundryHQQualified", Number(counts.QUALIFIED || 0));\n    foundrySetText("foundryHQVariables", Number(hq.evolvable_variable_count || 55));
+    foundrySetText("foundryHQQualified", Number(counts.QUALIFIED || 0));\n    foundrySetText("foundryHQVariables", Number(hq.evolvable_variable_count || 56));
     foundrySetText("foundryHQLastCycle", runtime.last_cycle_at ? "Last cycle " + foundryClock(runtime.last_cycle_at) : "Waiting for cycle time…");
     const workerAlive = Boolean(runtime.worker_thread_alive);
     foundrySetText("foundryHQWorkerBadge", workerAlive ? "RUNNING" : "NOT RUNNING");
