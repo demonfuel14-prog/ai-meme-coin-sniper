@@ -1056,7 +1056,7 @@ if paper_trader is not None:
     try:
 
         _paper_step_started = time.monotonic()
-        print("[PAPER TIMING] primary_process_scan start", flush=True)
+        print("[PAPER TIMING] primary_process_scan start", flush=True)  # deploy-trigger
         trade_activity = (
             paper_trader.process_scan(
                 analyzed_tokens,
