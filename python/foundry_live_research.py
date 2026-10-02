@@ -1514,6 +1514,12 @@ def run_live_research_cycle(
         if not fingerprint:
             continue
 
+        # Do not consume/fingerprint an opportunity before there is enough
+        # subsequent market path to simulate an entry and exit. It remains
+        # pending and becomes eligible automatically once a second bar exists.
+        if len(paths.get(opportunity_id, ())) < 2:
+            continue
+
         needs_work = False
 
         for candidate in plan.candidates:
