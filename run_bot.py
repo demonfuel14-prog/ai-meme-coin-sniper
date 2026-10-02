@@ -58,7 +58,14 @@ from python.foundry_runtime_orchestrator import (
     status as foundry_runtime_status,
 )
 
-SCANNER_TIMEOUT_SECONDS = int(\n    os.environ.get(\n        "SCANNER_TIMEOUT_SECONDS",\n        "300",\n    )\n)\n\nSCAN_INTERVAL_SECONDS = int(
+SCANNER_TIMEOUT_SECONDS = int(
+    os.environ.get(
+        "SCANNER_TIMEOUT_SECONDS",
+        "300",
+    )
+)
+
+SCAN_INTERVAL_SECONDS = int(
     os.environ.get(
         "SCAN_INTERVAL_SECONDS",
         "60",
