@@ -61,6 +61,13 @@ SCAN_INTERVAL_SECONDS = int(
     )
 )
 
+SCANNER_TIMEOUT_SECONDS = int(
+    os.environ.get(
+        "SCANNER_TIMEOUT_SECONDS",
+        "300",
+    )
+)
+
 PORT = int(
     os.environ.get(
         "PORT",
@@ -113,6 +120,8 @@ def send_heartbeat():
 
 
 def run_scanner():
+    scan_started_monotonic = time.monotonic()
+    print("[SCANNER TIMING] subprocess start", flush=True)
     mark_scan_started()
     phase16_scan_started()
 
@@ -123,7 +132,13 @@ def run_scanner():
                 "main.py",
             ],
             check=False,
-            timeout=300,
+            timeout=SCANNER_TIMEOUT_SECONDS,
+        )
+
+        elapsed = time.monotonic() - scan_started_monotonic
+        print(
+            f"[SCANNER TIMING] subprocess exit code={result.returncode} elapsed={elapsed:.2f}s",
+            flush=True,
         )
 
         if result.returncode == 0:
@@ -144,9 +159,11 @@ def run_scanner():
         return False
 
     except subprocess.TimeoutExpired:
+        elapsed = time.monotonic() - scan_started_monotonic
         error = (
             "Scanner exceeded the "
-            "300-second timeout."
+            f"{SCANNER_TIMEOUT_SECONDS}-second timeout "
+            f"(elapsed={elapsed:.2f}s)."
         )
 
         print(error)
