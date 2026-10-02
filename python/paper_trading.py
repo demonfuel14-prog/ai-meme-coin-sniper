@@ -560,13 +560,18 @@ class PaperTrader:
             if address:
                 observations[address] = token
 
+        _timing_started = __import__("time").monotonic()
+        print("[PAPER PROCESS] update_open_positions start", flush=True)
         activity.extend(
             self._update_open_positions(
                 observations
             )
         )
+        print(f"[PAPER PROCESS] update_open_positions done elapsed={__import__('time').monotonic() - _timing_started:.2f}s", flush=True)
 
         if self.enforce_daily_limits:
+            _timing_started = __import__("time").monotonic()
+            print("[PAPER PROCESS] daily_limits start", flush=True)
             closed_trades = self.state["closed_trades"]
 
             daily_pnl = calculate_daily_realized_pnl(
@@ -577,7 +582,10 @@ class PaperTrader:
                 closed_trades
             )
 
+            print(f"[PAPER PROCESS] daily_limits calculated elapsed={__import__('time').monotonic() - _timing_started:.2f}s", flush=True)
+
             if daily_limit is not None:
+                print("[PAPER PROCESS] daily_limit_notify start", flush=True)
                 notify_daily_limit_once(
                     daily_limit,
                     daily_pnl,
@@ -590,6 +598,7 @@ class PaperTrader:
                     "New entries blocked."
                 )
 
+                print("[PAPER PROCESS] daily_limit_notify done", flush=True)
                 self._save_state()
                 return activity
 
@@ -693,6 +702,7 @@ class PaperTrader:
                     buys_at_entry / sells_at_entry
                 )
 
+            print(f"[PAPER PROCESS] buy_execution start address={address}", flush=True)
             buy_execution = simulate_execution(
                 side="buy",
                 market_price=entry_price,
@@ -700,6 +710,8 @@ class PaperTrader:
                 liquidity_usd=liquidity_usd,
                 log_execution=True,
             )
+
+            print(f"[PAPER PROCESS] buy_execution done address={address}", flush=True)
 
             if not buy_execution.success:
                 self.state["virtual_balance"] += (
@@ -843,6 +855,7 @@ class PaperTrader:
                 "open_positions"
             ].append(position)
             # PHASE24_TRADE_QUALITY_LEARNING_BEGIN
+            print(f"[PAPER PROCESS] trade_quality_evidence start address={address}", flush=True)
             try:
                 from python.trade_quality_learning import (
                     record_entry_evidence_for_history,
@@ -857,6 +870,7 @@ class PaperTrader:
                 # Research evidence must never block
                 # simulated paper trading.
                 pass
+            print(f"[PAPER PROCESS] trade_quality_evidence done address={address}", flush=True)
             # PHASE24_TRADE_QUALITY_LEARNING_END
 
             open_addresses.add(address)
@@ -871,7 +885,10 @@ class PaperTrader:
                 f"${buy_execution.total_fees_usd:,.2f})"
             )
 
+        _timing_started = __import__("time").monotonic()
+        print("[PAPER PROCESS] save_state start", flush=True)
         self._save_state()
+        print(f"[PAPER PROCESS] save_state done elapsed={__import__('time').monotonic() - _timing_started:.2f}s", flush=True)
 
         return activity
 
