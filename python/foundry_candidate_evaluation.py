@@ -90,19 +90,27 @@ class CandidateFeatureSnapshot:
     breakout: bool | None
     pullback: bool | None
     buy_pressure: float | None
+    confirmation_quality: float | None
 
     momentum_acceleration: bool | None
+    buy_pressure_5m: float | None
+    price_change_5m_pct: float | None
+    price_change_1m_pct: float | None
 
     liquidity_usd: float | None
     liquidity_stable: bool | None
     liquidity_deteriorating: bool | None
+    liquidity_quality_score: float | None
 
     risk_grade: str | None
+    risk_score: float | None
     regime: str | None
 
     setup_quality: float | None
+    same_regime_open_positions: int | None
 
     expected_slippage_pct: float | None
+    expected_round_trip_cost_pct: float | None
     expected_latency_ms: int | None
     expected_after_cost_edge_pct: float | None
 
@@ -367,14 +375,22 @@ def build_feature_snapshot(
     breakout: bool | None = None,
     pullback: bool | None = None,
     buy_pressure: float | None = None,
+    confirmation_quality: float | None = None,
     momentum_acceleration: bool | None = None,
+    buy_pressure_5m: float | None = None,
+    price_change_5m_pct: float | None = None,
+    price_change_1m_pct: float | None = None,
     liquidity_usd: float | None = None,
     liquidity_stable: bool | None = None,
     liquidity_deteriorating: bool | None = None,
+    liquidity_quality_score: float | None = None,
     risk_grade: str | None = None,
+    risk_score: float | None = None,
     regime: str | None = None,
     setup_quality: float | None = None,
+    same_regime_open_positions: int | None = None,
     expected_slippage_pct: float | None = None,
+    expected_round_trip_cost_pct: float | None = None,
     expected_latency_ms: int | None = None,
     expected_after_cost_edge_pct: float | None = None,
 ) -> CandidateFeatureSnapshot:
@@ -446,11 +462,17 @@ def build_feature_snapshot(
             )
         ),
 
+        confirmation_quality=_optional_float(confirmation_quality),
+
         momentum_acceleration=(
             _optional_bool(
                 momentum_acceleration
             )
         ),
+
+        buy_pressure_5m=_optional_float(buy_pressure_5m),
+        price_change_5m_pct=_optional_float(price_change_5m_pct),
+        price_change_1m_pct=_optional_float(price_change_1m_pct),
 
         liquidity_usd=(
             _optional_float(
@@ -470,11 +492,15 @@ def build_feature_snapshot(
             )
         ),
 
+        liquidity_quality_score=_optional_float(liquidity_quality_score),
+
         risk_grade=(
             _optional_text(
                 risk_grade
             )
         ),
+
+        risk_score=_optional_float(risk_score),
 
         regime=(
             _optional_text(
@@ -488,11 +514,15 @@ def build_feature_snapshot(
             )
         ),
 
+        same_regime_open_positions=_optional_int(same_regime_open_positions),
+
         expected_slippage_pct=(
             _optional_float(
                 expected_slippage_pct
             )
         ),
+
+        expected_round_trip_cost_pct=_optional_float(expected_round_trip_cost_pct),
 
         expected_latency_ms=(
             _optional_int(
@@ -528,14 +558,22 @@ def build_feature_snapshot_from_mapping(
         "breakout",
         "pullback",
         "buy_pressure",
+        "confirmation_quality",
         "momentum_acceleration",
+        "buy_pressure_5m",
+        "price_change_5m_pct",
+        "price_change_1m_pct",
         "liquidity_usd",
         "liquidity_stable",
         "liquidity_deteriorating",
+        "liquidity_quality_score",
         "risk_grade",
+        "risk_score",
         "regime",
         "setup_quality",
+        "same_regime_open_positions",
         "expected_slippage_pct",
+        "expected_round_trip_cost_pct",
         "expected_latency_ms",
         "expected_after_cost_edge_pct",
     }
@@ -619,6 +657,8 @@ def evaluate_candidate(
     liquidity = genome.liquidity
     risk = genome.risk
     regime_genome = genome.regime
+    sizing = genome.sizing
+    portfolio = genome.portfolio
     execution = genome.execution
 
     reasons: list[str] = []
@@ -742,6 +782,14 @@ def evaluate_candidate(
                 "buy_pressure_below_threshold",
             )
 
+    minimum_confirmation_quality = float(_field(entry, "min_confirmation_quality", 0.0))
+    if minimum_confirmation_quality > 0.0:
+        if snapshot.confirmation_quality is None:
+            _append_missing(missing, "confirmation_quality")
+        elif snapshot.confirmation_quality < minimum_confirmation_quality:
+            rejected = True
+            _append_reason(reasons, "confirmation_quality_below_threshold")
+
     momentum_enabled = bool(
         _field(
             momentum,
@@ -749,6 +797,31 @@ def evaluate_candidate(
             False,
         )
     )
+
+    if momentum_enabled:
+        minimum_pressure_5m = float(_field(momentum, "min_buy_pressure_5m", 0.0))
+        if minimum_pressure_5m > 0.0:
+            if snapshot.buy_pressure_5m is None:
+                _append_missing(missing, "buy_pressure_5m")
+            elif snapshot.buy_pressure_5m < minimum_pressure_5m:
+                rejected = True
+                _append_reason(reasons, "buy_pressure_5m_below_threshold")
+
+        minimum_change_5m = float(_field(momentum, "min_price_change_5m_pct", -100.0))
+        if minimum_change_5m > -100.0:
+            if snapshot.price_change_5m_pct is None:
+                _append_missing(missing, "price_change_5m_pct")
+            elif snapshot.price_change_5m_pct < minimum_change_5m:
+                rejected = True
+                _append_reason(reasons, "price_change_5m_below_threshold")
+
+        maximum_change_1m = float(_field(momentum, "max_price_change_1m_pct", 1000.0))
+        if maximum_change_1m < 1000.0:
+            if snapshot.price_change_1m_pct is None:
+                _append_missing(missing, "price_change_1m_pct")
+            elif snapshot.price_change_1m_pct > maximum_change_1m:
+                rejected = True
+                _append_reason(reasons, "price_change_1m_above_chase_limit")
 
     require_acceleration = bool(
         _field(
@@ -780,6 +853,14 @@ def evaluate_candidate(
                 reasons,
                 "momentum_acceleration_required",
             )
+
+    minimum_liquidity_quality = float(_field(liquidity, "min_quality_score", 0.0))
+    if minimum_liquidity_quality > 0.0:
+        if snapshot.liquidity_quality_score is None:
+            _append_missing(missing, "liquidity_quality_score")
+        elif snapshot.liquidity_quality_score < minimum_liquidity_quality:
+            rejected = True
+            _append_reason(reasons, "liquidity_quality_below_threshold")
 
     require_stability = bool(
         _field(
@@ -836,6 +917,14 @@ def evaluate_candidate(
                 reasons,
                 "liquidity_deteriorating",
             )
+
+    maximum_risk_score = float(_field(risk, "max_risk_score", 100.0))
+    if maximum_risk_score < 100.0:
+        if snapshot.risk_score is None:
+            _append_missing(missing, "risk_score")
+        elif snapshot.risk_score > maximum_risk_score:
+            rejected = True
+            _append_reason(reasons, "risk_score_above_threshold")
 
     allowed_risk_grades = tuple(
         _field(
@@ -920,6 +1009,22 @@ def evaluate_candidate(
                 reasons,
                 "regime_not_allowed",
             )
+
+    minimum_setup_quality = float(_field(sizing, "min_setup_quality_score", 0.0))
+    if minimum_setup_quality > 0.0:
+        if snapshot.setup_quality is None:
+            _append_missing(missing, "setup_quality")
+        elif snapshot.setup_quality < minimum_setup_quality:
+            rejected = True
+            _append_reason(reasons, "setup_quality_below_threshold")
+
+    maximum_same_regime = int(_field(portfolio, "max_same_regime_positions", 0))
+    if maximum_same_regime > 0:
+        if snapshot.same_regime_open_positions is None:
+            _append_missing(missing, "same_regime_open_positions")
+        elif snapshot.same_regime_open_positions >= maximum_same_regime:
+            rejected = True
+            _append_reason(reasons, "same_regime_position_cap_reached")
 
     minimum_liquidity = _field(
         execution,
@@ -1007,6 +1112,14 @@ def evaluate_candidate(
                 reasons,
                 "expected_latency_too_high",
             )
+
+    maximum_round_trip_cost = float(_field(execution, "max_expected_round_trip_cost_pct", 1.0))
+    if maximum_round_trip_cost < 1.0:
+        if snapshot.expected_round_trip_cost_pct is None:
+            _append_missing(missing, "expected_round_trip_cost_pct")
+        elif snapshot.expected_round_trip_cost_pct > maximum_round_trip_cost:
+            rejected = True
+            _append_reason(reasons, "expected_round_trip_cost_too_high")
 
     minimum_after_cost_edge = float(
         _field(
