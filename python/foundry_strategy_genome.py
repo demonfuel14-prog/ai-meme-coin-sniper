@@ -56,6 +56,7 @@ LIQUIDITY_GRADES = (
 class EntryGenome:
     score_threshold: int = 60
     min_confirmations: int = 3
+    min_confirmation_quality: float = 0.0
 
     require_breakout: bool = False
     allow_pullback: bool = True
@@ -74,6 +75,9 @@ class MomentumGenome:
     weight_15m: float = 0.40
 
     min_composite_score: float = 0.0
+    min_buy_pressure_5m: float = 0.0
+    min_price_change_5m_pct: float = -100.0
+    max_price_change_1m_pct: float = 1000.0
 
     require_acceleration: bool = False
 
@@ -85,6 +89,7 @@ class LiquidityGenome:
     minimum_grade: str = "D"
 
     min_turnover: float = 0.0
+    min_quality_score: float = 0.0
 
     require_stability: bool = False
     reject_deteriorating: bool = True
@@ -97,6 +102,7 @@ class RiskGenome:
         "WARN",
     )
 
+    max_risk_score: float = 100.0
     missing_data_behavior: str = "WAIT"
 
 
@@ -124,6 +130,7 @@ class SizingGenome:
     setup_quality_adjustment: bool = True
     liquidity_adjustment: bool = True
     risk_adjustment: bool = True
+    min_setup_quality_score: float = 0.0
 
     max_liquidity_utilization_pct: float = 0.02
 
@@ -178,6 +185,7 @@ class ExitGenome:
 @dataclass(frozen=True)
 class PortfolioGenome:
     max_concurrent_positions: int = 5
+    max_same_regime_positions: int = 5
 
     cooldown_minutes: int = 0
 
@@ -206,6 +214,7 @@ class ExecutionGenome:
     max_liquidity_utilization_pct: float = 0.02
 
     min_after_cost_edge_pct: float = 0.0
+    max_expected_round_trip_cost_pct: float = 1.0
 
 
 @dataclass(frozen=True)
@@ -399,6 +408,23 @@ def validate_genome(
         errors.append(
             "entry.min_buy_pressure_out_of_range"
         )
+
+    bounded_0_100 = (
+        ("entry.min_confirmation_quality", genome.entry.min_confirmation_quality),
+        ("liquidity.min_quality_score", genome.liquidity.min_quality_score),
+        ("risk.max_risk_score", genome.risk.max_risk_score),
+        ("sizing.min_setup_quality_score", genome.sizing.min_setup_quality_score),
+    )
+
+    for path, value in bounded_0_100:
+        if not 0 <= value <= 100:
+            errors.append(f"{path}_out_of_range")
+
+    if not 0 <= genome.momentum.min_buy_pressure_5m <= 1:
+        errors.append("momentum.min_buy_pressure_5m_out_of_range")
+
+    if genome.momentum.min_price_change_5m_pct > genome.momentum.max_price_change_1m_pct:
+        errors.append("momentum.price_change_bounds_invalid")
 
     weights = (
         genome.momentum.weight_1m,
@@ -608,6 +634,12 @@ def validate_genome(
             "portfolio.max_concurrent_positions_nonpositive"
         )
 
+    if genome.portfolio.max_same_regime_positions <= 0:
+        errors.append("portfolio.max_same_regime_positions_nonpositive")
+
+    if genome.portfolio.max_same_regime_positions > genome.portfolio.max_concurrent_positions:
+        errors.append("portfolio.max_same_regime_positions_exceeds_concurrency")
+
     if (
         genome.portfolio.cooldown_minutes
         < 0
@@ -641,6 +673,9 @@ def validate_genome(
         errors.append(
             "execution.max_slippage_pct_invalid"
         )
+
+    if not 0 <= genome.execution.max_expected_round_trip_cost_pct <= 1:
+        errors.append("execution.max_expected_round_trip_cost_pct_invalid")
 
     if (
         genome.execution.fee_rate
@@ -732,6 +767,12 @@ def build_search_space_registry(
         ),
 
         ParameterSpec(
+            "entry.min_confirmation_quality",
+            "float",
+            values=(0.0, 50.0, 60.0, 70.0, 80.0, 90.0),
+        ),
+
+        ParameterSpec(
             "entry.require_breakout",
             "boolean",
             values=(
@@ -799,6 +840,24 @@ def build_search_space_registry(
         ),
 
         ParameterSpec(
+            "momentum.min_buy_pressure_5m",
+            "float",
+            values=(0.0, 0.50, 0.55, 0.60, 0.65, 0.70),
+        ),
+
+        ParameterSpec(
+            "momentum.min_price_change_5m_pct",
+            "float",
+            values=(-100.0, 0.0, 1.0, 2.5, 5.0, 7.5, 10.0),
+        ),
+
+        ParameterSpec(
+            "momentum.max_price_change_1m_pct",
+            "float",
+            values=(10.0, 20.0, 30.0, 50.0, 75.0, 100.0, 1000.0),
+        ),
+
+        ParameterSpec(
             "momentum.require_acceleration",
             "boolean",
             values=(
@@ -835,6 +894,12 @@ def build_search_space_registry(
         ),
 
         ParameterSpec(
+            "liquidity.min_quality_score",
+            "float",
+            values=(0.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0),
+        ),
+
+        ParameterSpec(
             "liquidity.require_stability",
             "boolean",
             values=(
@@ -864,6 +929,12 @@ def build_search_space_registry(
                     "WARN",
                 ),
             ),
+        ),
+
+        ParameterSpec(
+            "risk.max_risk_score",
+            "float",
+            values=(20.0, 30.0, 40.0, 50.0, 60.0, 75.0, 100.0),
         ),
 
         ParameterSpec(
@@ -933,6 +1004,12 @@ def build_search_space_registry(
                 False,
                 True,
             ),
+        ),
+
+        ParameterSpec(
+            "sizing.min_setup_quality_score",
+            "float",
+            values=(0.0, 50.0, 60.0, 70.0, 80.0, 90.0),
         ),
 
         ParameterSpec(
@@ -1120,6 +1197,12 @@ def build_search_space_registry(
         ),
 
         ParameterSpec(
+            "portfolio.max_same_regime_positions",
+            "integer",
+            values=(1, 2, 3, 5, 8, 10),
+        ),
+
+        ParameterSpec(
             "portfolio.cooldown_minutes",
             "integer",
             values=(
@@ -1181,6 +1264,12 @@ def build_search_space_registry(
                 1500,
                 2500,
             ),
+        ),
+
+        ParameterSpec(
+            "execution.max_expected_round_trip_cost_pct",
+            "float",
+            values=(0.01, 0.02, 0.03, 0.05, 0.075, 0.10, 0.15),
         ),
 
         ParameterSpec(
