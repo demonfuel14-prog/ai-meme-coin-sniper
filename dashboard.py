@@ -3043,14 +3043,14 @@ DASHBOARD_HTML = """
         .foundry-runtime-label { color:#7890a3; font-size:10px; text-transform:uppercase; letter-spacing:.08em; }
         .foundry-runtime-chip strong { color:var(--fhq-green); margin:2px 0; }
         #foundryHQLastCycle { color:#8da2b5; font-size:10px; }
-        .foundry-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-bottom:10px; }
+        .foundry-kpis { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; margin-bottom:10px; }
         .foundry-kpi { display:flex; gap:12px; align-items:center; min-height:92px; padding:14px; border-radius:10px; border:1px solid rgba(116,169,207,.15); background:rgba(6,20,28,.88); }
         .foundry-kpi>span { display:grid; place-items:center; width:48px; height:48px; flex:0 0 48px; border-radius:12px; font-size:22px; }
         .foundry-kpi small,.foundry-kpi strong,.foundry-kpi em { display:block; }
         .foundry-kpi small { color:#9fb2c3; font-size:11px; }
         .foundry-kpi strong { margin:2px 0; color:#f7fbff; font-size:24px; }
         .foundry-kpi em { color:#6d8496; font-size:10px; font-style:normal; }
-        .foundry-kpi-blue>span { color:var(--fhq-blue); background:rgba(22,140,255,.14); }.foundry-kpi-cyan>span{color:var(--fhq-cyan);background:rgba(24,216,255,.12)}.foundry-kpi-green>span{color:var(--fhq-green);background:rgba(51,242,139,.12)}.foundry-kpi-gold>span{color:var(--fhq-gold);background:rgba(255,181,27,.12)}
+        .foundry-kpi-purple>span{color:var(--fhq-purple);background:rgba(156,77,255,.12)}\n        .foundry-kpi-blue>span { color:var(--fhq-blue); background:rgba(22,140,255,.14); }.foundry-kpi-cyan>span{color:var(--fhq-cyan);background:rgba(24,216,255,.12)}.foundry-kpi-green>span{color:var(--fhq-green);background:rgba(51,242,139,.12)}.foundry-kpi-gold>span{color:var(--fhq-gold);background:rgba(255,181,27,.12)}
         .foundry-main-grid { display:grid; grid-template-columns:1.02fr 1.22fr 1fr; gap:10px; }
         .foundry-bottom-grid { display:grid; grid-template-columns:.8fr 1.5fr; gap:10px; margin-top:10px; }
         .foundry-box { border:1px solid rgba(81,153,190,.16); border-radius:10px; background:rgba(4,17,24,.92); overflow:hidden; }
@@ -4108,7 +4108,7 @@ DASHBOARD_HTML = """
     <article class="foundry-kpi foundry-kpi-blue"><span>⚙</span><div><small>Current Cycle</small><strong id="foundryHQCycle">—</strong><em>5-minute research orchestration</em></div></article>
     <article class="foundry-kpi foundry-kpi-cyan"><span>◫</span><div><small>Strategies in Store</small><strong id="foundryHQStrategies">0</strong><em>Persistent Foundry candidates</em></div></article>
     <article class="foundry-kpi foundry-kpi-green"><span>↗</span><div><small>Promising</small><strong id="foundryHQPromising">0</strong><em>Awaiting / gathering evidence</em></div></article>
-    <article class="foundry-kpi foundry-kpi-gold"><span>✓</span><div><small>Qualified</small><strong id="foundryHQQualified">0</strong><em>Passed every qualification gate</em></div></article>
+    <article class="foundry-kpi foundry-kpi-gold"><span>✓</span><div><small>Qualified</small><strong id="foundryHQQualified">0</strong><em>Passed every qualification gate</em></div></article>\n    <article class="foundry-kpi foundry-kpi-purple"><span>🧬</span><div><small>Evolvable Variables</small><strong id="foundryHQVariables">46</strong><em>Entry → execution research genome</em></div></article>
   </div>
 
   <div class="foundry-main-grid">
@@ -7831,7 +7831,7 @@ async function updateFoundryStrategyHQ() {
     foundrySetText("foundryHQCycle", "#" + Number(runtime.cycle_count || 0));
     foundrySetText("foundryHQStrategies", Number(runtime.strategy_store_count || hq.strategy_count || 0));
     foundrySetText("foundryHQPromising", Number(counts.PROMISING || 0));
-    foundrySetText("foundryHQQualified", Number(counts.QUALIFIED || 0));
+    foundrySetText("foundryHQQualified", Number(counts.QUALIFIED || 0));\n    foundrySetText("foundryHQVariables", 46);
     foundrySetText("foundryHQLastCycle", runtime.last_cycle_at ? "Last cycle " + foundryClock(runtime.last_cycle_at) : "Waiting for cycle time…");
     const workerAlive = Boolean(runtime.worker_thread_alive);
     foundrySetText("foundryHQWorkerBadge", workerAlive ? "RUNNING" : "NOT RUNNING");
