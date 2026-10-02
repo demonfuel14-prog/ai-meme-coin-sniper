@@ -31,3 +31,4 @@ jobs:
         run: pytest -q
 
 # Pre-deployment acceptance only; does not deploy production.
+# Railway isolated test runner trigger.
