@@ -33,6 +33,9 @@ CHECKPOINT_SCHEMA_VERSION = (
     "phase24_foundry_research_checkpoint_v1"
 )
 
+DEFAULT_MAX_CHECKPOINT_EVIDENCE_IDS = 10000
+DEFAULT_MAX_CHECKPOINT_OPPORTUNITIES = 10000
+
 _lock = threading.Lock()
 
 
@@ -792,6 +795,37 @@ def commit_pipeline_batch(
                 batch.all_evidence_ids
             )
         )
+
+        max_evidence_ids = int(os.environ.get(
+            "FOUNDRY_MAX_CHECKPOINT_EVIDENCE_IDS",
+            str(DEFAULT_MAX_CHECKPOINT_EVIDENCE_IDS),
+        ))
+        max_opportunities = int(os.environ.get(
+            "FOUNDRY_MAX_CHECKPOINT_OPPORTUNITIES",
+            str(DEFAULT_MAX_CHECKPOINT_OPPORTUNITIES),
+        ))
+        if max_evidence_ids < 1000 or max_opportunities < 1000:
+            raise ValueError("Foundry checkpoint bounds must be >= 1000")
+
+        # The live evidence window is bounded. Older raw evidence remains on
+        # disk, so the checkpoint only needs a bounded dedupe horizon.
+        if len(seen_evidence) > max_evidence_ids:
+            seen_evidence = seen_evidence[-max_evidence_ids:]
+
+        if len(fingerprints) > max_opportunities:
+            active_ids = set(batch.all_opportunity_fingerprints)
+            retained = {
+                key: value
+                for key, value in fingerprints.items()
+                if key in active_ids
+            }
+            if len(retained) < max_opportunities:
+                for key in reversed(list(fingerprints)):
+                    if key not in retained:
+                        retained[key] = fingerprints[key]
+                    if len(retained) >= max_opportunities:
+                        break
+            fingerprints = dict(list(retained.items())[:max_opportunities])
 
         newly_committed = sum(
             1
