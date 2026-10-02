@@ -861,3 +861,36 @@ def test_38_exit_search_dimensions_complete():
         required
         <= paths
     )
+
+def test_39_phase24_profitability_genome_has_exactly_55_dimensions():
+    registry = build_search_space_registry()
+    assert len(registry.dimensions) == 55
+
+
+def test_40_nine_profitability_dimensions_registered():
+    paths = {item.path for item in build_search_space_registry().dimensions}
+    assert {
+        "entry.min_confirmation_quality",
+        "momentum.min_buy_pressure_5m",
+        "momentum.min_price_change_5m_pct",
+        "momentum.max_price_change_1m_pct",
+        "liquidity.min_quality_score",
+        "risk.max_risk_score",
+        "sizing.min_setup_quality_score",
+        "portfolio.max_same_regime_positions",
+        "execution.max_expected_round_trip_cost_pct",
+    } <= paths
+
+
+def test_41_new_profitability_bounds_are_enforced():
+    baseline = build_default_genome()
+    invalid = replace(
+        baseline,
+        risk=replace(baseline.risk, max_risk_score=101.0),
+        liquidity=replace(baseline.liquidity, min_quality_score=-1.0),
+        execution=replace(baseline.execution, max_expected_round_trip_cost_pct=1.1),
+    )
+    errors = validate_genome(invalid)
+    assert "risk.max_risk_score_out_of_range" in errors
+    assert "liquidity.min_quality_score_out_of_range" in errors
+    assert "execution.max_expected_round_trip_cost_pct_invalid" in errors
