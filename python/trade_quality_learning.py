@@ -499,8 +499,6 @@ def record_entry_evidence_for_history(
     history_path: Path | str,
     position: dict[str, Any],
     token: dict[str, Any],
-    provider_payloads:
-        dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     # Never allow normal pytest runs to create
     # production-style runtime evidence.
@@ -524,7 +522,6 @@ def record_entry_evidence_for_history(
     return record_entry_evidence(
         position,
         token,
-        provider_payloads=provider_payloads,
     )
 
 
@@ -701,3 +698,423 @@ def _pattern_values(
 
     momentum = intelligence.get(
         "multi_timeframe_momentum"
+    )
+
+    liquidity = intelligence.get(
+        "liquidity_quality"
+    )
+
+    confirmation = intelligence.get(
+        "entry_confirmation"
+    )
+
+    regime = intelligence.get(
+        "market_regime"
+    )
+
+    risk = intelligence.get(
+        "token_risk"
+    )
+
+    sizing = intelligence.get(
+        "setup_specific_position_sizing"
+    )
+
+    values = {
+        "Base Score Band":
+            _score_band(
+                raw.get("score")
+            ),
+        "Momentum Direction":
+            _first(
+                momentum,
+                (
+                    "direction",
+                    "overall_direction",
+                    "momentum_direction",
+                ),
+            ),
+        "Liquidity Grade":
+            _first(
+                liquidity,
+                (
+                    "grade",
+                    "liquidity_grade",
+                ),
+            ),
+        "Entry Confirmation":
+            _first(
+                confirmation,
+                (
+                    "decision",
+                    "entry_confirmation",
+                ),
+            ),
+        "Market Regime":
+            _first(
+                regime,
+                (
+                    "regime",
+                    "current_regime",
+                    "dominant_regime",
+                ),
+            ),
+        "Token Risk":
+            _first(
+                risk,
+                (
+                    "classification",
+                    "risk_classification",
+                    "decision",
+                    "risk_status",
+                ),
+            ),
+        "Setup Quality":
+            _first(
+                sizing,
+                (
+                    "setup_quality",
+                    "quality",
+                    "quality_tier",
+                    "quality_band",
+                    "setup_quality_band",
+                ),
+            ),
+    }
+
+    return {
+        key: str(value)
+        for key, value in values.items()
+        if value not in (
+            None,
+            "",
+        )
+    }
+
+
+def _profit_factor(
+    pnls: list[float],
+) -> float | None:
+    gross_profit = sum(
+        pnl
+        for pnl in pnls
+        if pnl > 0
+    )
+
+    gross_loss = abs(
+        sum(
+            pnl
+            for pnl in pnls
+            if pnl < 0
+        )
+    )
+
+    if gross_loss == 0:
+        if gross_profit == 0:
+            return None
+
+        return float("inf")
+
+    return (
+        gross_profit
+        / gross_loss
+    )
+
+
+def learn_patterns(
+    entries: list[dict[str, Any]],
+    min_samples:
+        int = MIN_PATTERN_SAMPLES,
+) -> dict[str, Any]:
+    buckets = {}
+
+    for entry in entries:
+        outcome = entry.get("outcome")
+
+        if not isinstance(
+            outcome,
+            dict,
+        ):
+            continue
+
+        pnl = _number(
+            outcome.get(
+                "after_fee_pnl_usd"
+            )
+        )
+
+        if pnl is None:
+            continue
+
+        features = _pattern_values(
+            entry
+        )
+
+        for feature, value in (
+            features.items()
+        ):
+            key = (
+                "single",
+                feature,
+                value,
+            )
+
+            buckets.setdefault(
+                key,
+                [],
+            ).append(pnl)
+
+        for left, right in (
+            itertools.combinations(
+                sorted(
+                    features.items()
+                ),
+                2,
+            )
+        ):
+            key = (
+                "pair",
+                (
+                    left[0]
+                    + " + "
+                    + right[0]
+                ),
+                (
+                    left[1]
+                    + " + "
+                    + right[1]
+                ),
+            )
+
+            buckets.setdefault(
+                key,
+                [],
+            ).append(pnl)
+
+    rows = []
+
+    for key, pnls in buckets.items():
+        if len(pnls) < min_samples:
+            continue
+
+        wins = sum(
+            1
+            for pnl in pnls
+            if pnl > 0
+        )
+
+        losses = sum(
+            1
+            for pnl in pnls
+            if pnl < 0
+        )
+
+        total_pnl = sum(pnls)
+
+        rows.append(
+            {
+                "pattern_type":
+                    key[0],
+                "feature":
+                    key[1],
+                "value":
+                    key[2],
+                "samples":
+                    len(pnls),
+                "wins":
+                    wins,
+                "losses":
+                    losses,
+                "win_rate_pct":
+                    (
+                        wins
+                        / len(pnls)
+                        * 100.0
+                    ),
+                "total_after_fee_pnl_usd":
+                    total_pnl,
+                "after_fee_expectancy_usd":
+                    (
+                        total_pnl
+                        / len(pnls)
+                    ),
+                "profit_factor":
+                    _profit_factor(
+                        pnls
+                    ),
+            }
+        )
+
+    winning = [
+        row
+        for row in rows
+        if row[
+            "after_fee_expectancy_usd"
+        ] > 0
+    ]
+
+    losing = [
+        row
+        for row in rows
+        if row[
+            "after_fee_expectancy_usd"
+        ] < 0
+    ]
+
+    winning.sort(
+        key=lambda row: (
+            row[
+                "after_fee_expectancy_usd"
+            ],
+            row["samples"],
+        ),
+        reverse=True,
+    )
+
+    losing.sort(
+        key=lambda row: (
+            row[
+                "after_fee_expectancy_usd"
+            ],
+            -row["samples"],
+        )
+    )
+
+    return {
+        "winning_patterns": winning,
+        "losing_patterns": losing,
+        "all_patterns": rows,
+    }
+
+
+def status(
+    evidence_path:
+        Path = EVIDENCE_PATH,
+    paper_history_path:
+        Path = PAPER_HISTORY_PATH,
+) -> dict[str, Any]:
+    store = load_evidence(
+        evidence_path
+    )
+
+    closed = _load_closed_trades(
+        paper_history_path
+    )
+
+    linked, linkage = (
+        link_closed_outcomes(
+            store["entries"],
+            closed,
+        )
+    )
+
+    completed = [
+        row
+        for row in linked
+        if isinstance(
+            row.get("outcome"),
+            dict,
+        )
+    ]
+
+    patterns = learn_patterns(
+        completed
+    )
+
+    coverage = {}
+
+    for entry in store["entries"]:
+        availability = (
+            entry.get(
+                "feature_state",
+                {},
+            ).get(
+                "feature_availability",
+                {},
+            )
+        )
+
+        for key, available in (
+            availability.items()
+        ):
+            if available:
+                coverage[key] = (
+                    coverage.get(
+                        key,
+                        0,
+                    )
+                    + 1
+                )
+
+    return {
+        "version": VERSION,
+        "schema_version":
+            SCHEMA_VERSION,
+        "status":
+            (
+                "ready"
+                if completed
+                else "collecting"
+            ),
+        "research_only":
+            RESEARCH_ONLY,
+        "simulation_only":
+            SIMULATION_ONLY,
+        "controls_production_entries":
+            CONTROLS_PRODUCTION_ENTRIES,
+        "controls_production_position_size":
+            CONTROLS_PRODUCTION_POSITION_SIZE,
+        "controls_production_exits":
+            CONTROLS_PRODUCTION_EXITS,
+        "mutates_existing_paper_history":
+            MUTATES_EXISTING_PAPER_HISTORY,
+        "production_champion_mutation_allowed":
+            PRODUCTION_CHAMPION_MUTATION_ALLOWED,
+        "automatic_production_promotion_allowed":
+            AUTOMATIC_PRODUCTION_PROMOTION_ALLOWED,
+        "live_execution_allowed":
+            LIVE_EXECUTION_ALLOWED,
+        "minimum_pattern_samples":
+            MIN_PATTERN_SAMPLES,
+        "entry_snapshots":
+            len(store["entries"]),
+        "linked_outcomes":
+            len(completed),
+        "open_entry_snapshots":
+            (
+                len(store["entries"])
+                - len(completed)
+            ),
+        "historical_unlinked_closed_trades":
+            max(
+                0,
+                len(closed)
+                - len(completed),
+            ),
+        "winning_pattern_count":
+            len(
+                patterns[
+                    "winning_patterns"
+                ]
+            ),
+        "losing_pattern_count":
+            len(
+                patterns[
+                    "losing_patterns"
+                ]
+            ),
+        "winning_patterns":
+            patterns[
+                "winning_patterns"
+            ][:20],
+        "losing_patterns":
+            patterns[
+                "losing_patterns"
+            ][:20],
+        "feature_coverage_counts":
+            coverage,
+        "linkage":
+            linkage,
+        "recent_rows":
+            linked[-20:],
+    }
