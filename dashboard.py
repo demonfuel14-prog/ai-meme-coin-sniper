@@ -4118,7 +4118,7 @@ DASHBOARD_HTML = """
     </article>
 
     <article class="foundry-box foundry-candidate-box">
-      <div class="foundry-box-head"><h3>↗ Top Qualified Candidates</h3><span id="foundryHQCandidateCount">0 ready</span></div>
+      <div class="foundry-box-head"><h3>↗ Top 5 Strategy Candidates</h3><span id="foundryHQCandidateCount">0 tracked</span></div>
       <div class="foundry-table-wrap">
         <table class="foundry-table">
           <thead><tr><th>Strategy</th><th>Stage</th><th>Score</th><th>Evidence</th><th>Action</th></tr></thead>
@@ -7751,18 +7751,18 @@ function renderFoundryActivity(runtime, hq) {
 }
 
 function renderFoundryCandidates(hq) {
-    const rows = Array.isArray(hq.top_discoveries) ? hq.top_discoveries : [];
+    const rows = Array.isArray(hq.top_candidates) ? hq.top_candidates : [];\n    const qualifiedRows = Array.isArray(hq.top_discoveries) ? hq.top_discoveries : [];
     const body = document.getElementById("foundryHQCandidateRows");
     const select = document.getElementById("foundryPromotionSelect");
     const review = document.getElementById("foundryReviewButton");
     const activate = document.getElementById("foundryActivateButton");
-    foundrySetText("foundryHQCandidateCount", rows.length + " ready");
+    foundrySetText("foundryHQCandidateCount", rows.length + " tracked");
     if (body) {
         body.innerHTML = rows.length ? rows.map(row => {
             const q = row.qualification || {};
             const evidence = row.evidence_fingerprint || "—";
-            return `<tr><td><strong>${foundryEscape(row.strategy_id)}</strong></td><td><span class="foundry-stage">${foundryEscape(row.status || "QUALIFIED")}</span></td><td>${foundryEscape(Number(q.score || 0).toFixed(2))}</td><td title="${foundryEscape(evidence)}">VERIFIED</td><td><button type="button" onclick="viewFoundryStrategy('${foundryEscape(row.strategy_id)}')">VIEW</button></td></tr>`;
-        }).join("") : `<tr><td colspan="5"><div class="foundry-empty"><strong>No qualified strategies yet.</strong><br>The 240 seeded strategies are stored safely, but none has passed the full independent-evidence → validation → sealed-testing → qualification pipeline yet.</div></td></tr>`;
+            return `<tr><td><strong>${foundryEscape(row.strategy_id)}</strong></td><td><span class="foundry-stage">${foundryEscape(row.status || "PROMISING")}</span></td><td>${foundryEscape(Number(q.score || 0).toFixed(2))}</td><td title="${foundryEscape(evidence)}">VERIFIED</td><td><button type="button" onclick="viewFoundryStrategy('${foundryEscape(row.strategy_id)}')">VIEW</button></td></tr>`;
+        }).join("") : `<tr><td colspan="5"><div class="foundry-empty"><strong>No active strategy candidates yet.</strong><br>The live Top 5 will appear here as Foundry gathers evidence.</div></td></tr>`;
     }
     if (select) {
         select.innerHTML = rows.length ? `<option value="">Select a QUALIFIED strategy…</option>` + rows.map(row => `<option value="${foundryEscape(row.strategy_id)}">${foundryEscape(row.strategy_id)} · score ${Number((row.qualification || {}).score || 0).toFixed(2)}</option>`).join("") : `<option value="">No qualified strategies yet</option>`;
