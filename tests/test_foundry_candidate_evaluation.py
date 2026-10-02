@@ -61,6 +61,9 @@ def good_snapshot(
         expected_round_trip_cost_pct=0.01,
         expected_latency_ms=100,
         expected_after_cost_edge_pct=0.10,
+        volume_velocity_ratio_m5_vs_h1=2.0,
+        token_age_minutes=120.0,
+        transactions_24h=500,
     )
 
 
@@ -620,3 +623,20 @@ def test_edge_to_cost_ratio_accepts_sufficient_after_cost_edge():
     )
     evaluation = evaluate_candidate(candidate, snapshot)
     assert "edge_to_cost_ratio_below_threshold" not in evaluation.reasons
+
+
+@pytest.mark.parametrize(
+    "parameters,snapshot_change,reason",
+    [
+        ({"entry.min_volume_velocity_ratio": 1.5}, {"volume_velocity_ratio_m5_vs_h1": 1.0}, "volume_velocity_below_threshold"),
+        ({"entry.min_transactions_24h": 200}, {"transactions_24h": 100}, "transactions_24h_below_threshold"),
+        ({"entry.min_token_age_minutes": 60.0}, {"token_age_minutes": 30.0}, "token_too_new"),
+        ({"entry.max_token_age_minutes": 60.0}, {"token_age_minutes": 120.0}, "token_too_old"),
+    ],
+)
+def test_activity_and_age_dimensions_are_real_candidate_gates(parameters, snapshot_change, reason):
+    candidate = _candidate_with(**parameters)
+    snapshot = replace(good_snapshot(), **snapshot_change)
+    evaluation = evaluate_candidate(candidate, snapshot)
+    assert evaluation.action == CandidateAction.REJECT.value
+    assert reason in evaluation.reasons
