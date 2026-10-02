@@ -192,6 +192,12 @@ def run_foundry_cycle(
                 0,
             )
         ),
+        "closed_counterfactual_trades_this_cycle": int(
+            research.get(
+                "closed_counterfactual_trades_this_cycle",
+                0,
+            )
+        ),
         "candidate_actions_this_cycle": dict(
             research.get("candidate_actions_this_cycle", {})
         ),
