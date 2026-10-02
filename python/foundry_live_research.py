@@ -1604,30 +1604,7 @@ def run_live_research_cycle(
     )
     if work_ids:
         selected_set = set(selected_work)
-        has_enterable_selected = False
-        for probe_id in selected_work:
-            probe_context = context_by_id.get(probe_id)
-            if probe_context is None:
-                continue
-            probe_batch = evaluate_swarm_on_opportunity(
-                plan,
-                _snapshot_from_context(probe_context),
-            )
-            probe_path = paths.get(probe_id, ())
-            entry_liquidity = (
-                float(getattr(probe_path[0], "liquidity_usd", 0.0))
-                if probe_path else 0.0
-            )
-            if (
-                len(probe_path) >= 2
-                and entry_liquidity >= ExecutionAssumptions().minimum_liquidity_usd
-                and any(item.action == "ENTER" for item in probe_batch.candidate_evaluations)
-            ):
-                has_enterable_selected = True
-                break
-
-        if not has_enterable_selected:
-            for probe_id in work_ids[max_work:entry_probe_lookahead]:
+        for probe_id in work_ids[max_work:entry_probe_lookahead]:
                 if probe_id in selected_set:
                     continue
                 probe_context = context_by_id.get(probe_id)
