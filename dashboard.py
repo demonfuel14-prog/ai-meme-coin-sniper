@@ -4108,7 +4108,7 @@ DASHBOARD_HTML = """
     <article class="foundry-kpi foundry-kpi-blue"><span>⚙</span><div><small>Current Cycle</small><strong id="foundryHQCycle">—</strong><em>5-minute research orchestration</em></div></article>
     <article class="foundry-kpi foundry-kpi-cyan"><span>◫</span><div><small>Strategies in Store</small><strong id="foundryHQStrategies">0</strong><em>Persistent Foundry candidates</em></div></article>
     <article class="foundry-kpi foundry-kpi-green"><span>↗</span><div><small>Promising</small><strong id="foundryHQPromising">0</strong><em>Awaiting / gathering evidence</em></div></article>
-    <article class="foundry-kpi foundry-kpi-gold"><span>✓</span><div><small>Qualified</small><strong id="foundryHQQualified">0</strong><em>Passed every qualification gate</em></div></article>\n    <article class="foundry-kpi foundry-kpi-purple"><span>🧬</span><div><small>Evolvable Variables</small><strong id="foundryHQVariables">46</strong><em>Entry → execution research genome</em></div></article>
+    <article class="foundry-kpi foundry-kpi-gold"><span>✓</span><div><small>Qualified</small><strong id="foundryHQQualified">0</strong><em>Passed every qualification gate</em></div></article>\n    <article class="foundry-kpi foundry-kpi-purple"><span>🧬</span><div><small>Evolvable Variables</small><strong id="foundryHQVariables">55</strong><em>Entry → execution research genome</em></div></article>
   </div>
 
   <div class="foundry-main-grid">
@@ -7831,7 +7831,7 @@ async function updateFoundryStrategyHQ() {
     foundrySetText("foundryHQCycle", "#" + Number(runtime.cycle_count || 0));
     foundrySetText("foundryHQStrategies", Number(runtime.strategy_store_count || hq.strategy_count || 0));
     foundrySetText("foundryHQPromising", Number(counts.PROMISING || 0));
-    foundrySetText("foundryHQQualified", Number(counts.QUALIFIED || 0));\n    foundrySetText("foundryHQVariables", 46);
+    foundrySetText("foundryHQQualified", Number(counts.QUALIFIED || 0));\n    foundrySetText("foundryHQVariables", Number(hq.evolvable_variable_count || 55));
     foundrySetText("foundryHQLastCycle", runtime.last_cycle_at ? "Last cycle " + foundryClock(runtime.last_cycle_at) : "Waiting for cycle time…");
     const workerAlive = Boolean(runtime.worker_thread_alive);
     foundrySetText("foundryHQWorkerBadge", workerAlive ? "RUNNING" : "NOT RUNNING");
