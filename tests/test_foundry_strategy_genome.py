@@ -862,9 +862,9 @@ def test_38_exit_search_dimensions_complete():
         <= paths
     )
 
-def test_39_phase24_profitability_genome_has_exactly_55_dimensions():
+def test_39_phase24_profitability_genome_has_exactly_56_dimensions():
     registry = build_search_space_registry()
-    assert len(registry.dimensions) == 55
+    assert len(registry.dimensions) == 56
 
 
 def test_40_nine_profitability_dimensions_registered():
@@ -879,6 +879,7 @@ def test_40_nine_profitability_dimensions_registered():
         "sizing.min_setup_quality_score",
         "portfolio.max_same_regime_positions",
         "execution.max_expected_round_trip_cost_pct",
+        "execution.min_edge_to_cost_ratio",
     } <= paths
 
 
@@ -894,3 +895,12 @@ def test_41_new_profitability_bounds_are_enforced():
     assert "risk.max_risk_score_out_of_range" in errors
     assert "liquidity.min_quality_score_out_of_range" in errors
     assert "execution.max_expected_round_trip_cost_pct_invalid" in errors
+
+
+def test_42_edge_to_cost_ratio_must_be_nonnegative():
+    baseline = build_default_genome()
+    invalid = replace(
+        baseline,
+        execution=replace(baseline.execution, min_edge_to_cost_ratio=-0.1),
+    )
+    assert "execution.min_edge_to_cost_ratio_negative" in validate_genome(invalid)
