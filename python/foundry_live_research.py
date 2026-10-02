@@ -546,104 +546,64 @@ def _market_paths(
 
 
 def _exit_plan(candidate: Any) -> ExitPlan | None:
-    exit_genome = getattr(
-        getattr(candidate, "genome", None),
-        "exit",
-        None,
-    )
-
+    exit_genome = getattr(getattr(candidate, "genome", None), "exit", None)
     if exit_genome is None:
         return None
-
-    if is_dataclass(exit_genome):
-        source = asdict(exit_genome)
-    elif isinstance(exit_genome, Mapping):
-        source = dict(exit_genome)
-    else:
-        source = {}
-
-    aliases = {
-        "architecture": (
-            "architecture",
-            "exit_architecture",
-        ),
-        "take_profit_pct": (
-            "take_profit_pct",
-            "take_profit",
-        ),
-        "stop_loss_pct": (
-            "stop_loss_pct",
-            "stop_loss",
-        ),
-        "trailing_profit_pct": (
-            "trailing_profit_pct",
-            "trailing_take_profit_pct",
-        ),
-        "trailing_stop_pct": (
-            "trailing_stop_pct",
-        ),
-        "break_even_trigger_pct": (
-            "break_even_trigger_pct",
-        ),
-        "partial_exit_pct": (
-            "partial_exit_pct",
-        ),
-        "partial_exit_fraction": (
-            "partial_exit_fraction",
-        ),
-        "max_bars": (
-            "max_bars",
-            "max_hold_bars",
-        ),
-        "time_exit_bars": (
-            "time_exit_bars",
-            "max_hold_bars",
-        ),
+    source = asdict(exit_genome) if is_dataclass(exit_genome) else dict(exit_genome) if isinstance(exit_genome, Mapping) else {}
+    architecture = str(source.get("architecture") or "FIXED").upper()
+    architecture_map = {
+        "FIXED": "fixed_tp_sl", "TRAILING_PROFIT": "trailing_profit",
+        "TRAILING_STOP": "trailing_stop", "HYBRID": "hybrid",
+        "BREAK_EVEN": "break_even", "PARTIAL": "partial_exit",
+        "DYNAMIC": "dynamic_exit", "MOMENTUM": "momentum_exit",
+        "LIQUIDITY": "liquidity_exit", "TIME": "time_exit",
     }
+    hold_minutes = max(1, int(source.get("max_hold_minutes") or 120))
+    values = {
+        "architecture": architecture_map.get(architecture, architecture.lower()),
+        "stop_loss_pct": float(source.get("fixed_stop_loss_pct", 0.20)),
+        "take_profit_pct": float(source.get("fixed_take_profit_pct", 0.05)),
+        "trailing_activation_pct": float(source.get("trailing_profit_activation_pct", 0.05)),
+        "trailing_stop_activation_pct": float(source.get("trailing_stop_activation_pct", 0.0)),
+        "trailing_distance_pct": float(
+            source.get("trailing_profit_distance_pct", 0.02)
+            if architecture in {"TRAILING_PROFIT", "HYBRID"}
+            else source.get("trailing_stop_distance_pct", 0.02)
+        ),
+        "break_even_activation_pct": float(source.get("break_even_activation_pct", 0.03)),
+        "partial_take_profit_pct": float(source.get("partial_take_profit_pct", 0.05)),
+        "partial_fraction": float(source.get("partial_exit_fraction", 0.50)),
+        "time_limit_bars": hold_minutes,
+        "momentum_exit_threshold": float(source.get("momentum_exit_threshold", -0.10)),
+        "liquidity_exit_fraction": float(source.get("liquidity_exit_fraction", 0.60)),
+        "dynamic_tighten_after_pct": float(source.get("dynamic_tighten_after_pct", 0.10)),
+        "dynamic_stop_pct": float(source.get("dynamic_stop_pct", 0.03)),
+    }
+    return _construct(ExitPlan, values)
 
-    values = dict(source)
 
-    for target, names in aliases.items():
-        if values.get(target) is None:
-            values[target] = _pick(
-                source,
-                *names,
-            )
-
-    return _construct(
-        ExitPlan,
-        values,
-    )
-
-
-def _position_size(candidate: Any) -> float:
-    sizing = getattr(
-        getattr(candidate, "genome", None),
-        "sizing",
-        None,
-    )
-
-    source = (
-        asdict(sizing)
-        if sizing is not None
-        and is_dataclass(sizing)
-        else {}
-    )
-
-    for name in (
-        "position_size_usd",
-        "base_position_usd",
-        "base_usd",
-        "fixed_position_usd",
-    ):
-        value = _number(
-            source.get(name)
-        )
-
-        if value is not None and value > 0:
-            return value
-
-    return DEFAULT_RESEARCH_POSITION_USD
+def _position_size(candidate: Any, snapshot: Any | None = None) -> float:
+    sizing = getattr(getattr(candidate, "genome", None), "sizing", None)
+    source = asdict(sizing) if sizing is not None and is_dataclass(sizing) else {}
+    base = _number(source.get("base_position_usd")) or DEFAULT_RESEARCH_POSITION_USD
+    minimum = _number(source.get("min_position_usd")) or 1.0
+    maximum = _number(source.get("max_position_usd")) or max(base, minimum)
+    size = base
+    if snapshot is not None and bool(source.get("setup_quality_adjustment", False)):
+        quality = _number(getattr(snapshot, "setup_quality", None))
+        if quality is not None:
+            quality = max(0.0, min(1.0, quality))
+            size *= 0.5 + quality
+    if snapshot is not None and bool(source.get("risk_adjustment", False)):
+        grade = str(getattr(snapshot, "risk_grade", "") or "").upper()
+        if grade == "WARN":
+            size *= 0.65
+    if snapshot is not None and bool(source.get("liquidity_adjustment", False)):
+        liquidity = _number(getattr(snapshot, "liquidity_usd", None))
+        cap = _number(source.get("max_liquidity_utilization_pct"))
+        if liquidity is not None and cap is not None and cap > 0:
+            size = min(size, liquidity * cap)
+    return max(minimum, min(size, maximum))
 
 
 def _compact_outcome(
@@ -1570,7 +1530,8 @@ def run_live_research_cycle(
                     ),
                     position_size_usd=(
                         _position_size(
-                            candidate
+                            candidate,
+                            snapshot,
                         )
                     ),
                     path=path,
