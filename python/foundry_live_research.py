@@ -1,0 +1,2155 @@
+from __future__ import annotations
+
+from dataclasses import asdict, is_dataclass
+from datetime import datetime, timedelta, timezone
+import hashlib
+import inspect
+import json
+import math
+import os
+from pathlib import Path
+import tempfile
+from typing import Any, Iterable, Mapping
+
+from python.foundry_candidate_evaluation import (
+    build_feature_snapshot,
+    evaluate_swarm_on_opportunity,
+)
+from python.foundry_counterfactual_execution import (
+    ExecutionAssumptions,
+    ExitPlan,
+    MarketBar,
+    replay_counterfactual,
+)
+from python.foundry_diversity import genome_distance
+from python.foundry_historical_ingestion import (
+    deduplicate_sources,
+    discover_sources,
+    iter_deduplicated_evidence,
+)
+from python.foundry_opportunity_reconstruction import (
+    reconstruct_opportunities,
+)
+from python.foundry_performance_ranking import (
+    calculate_strategy_performance,
+)
+from python.foundry_qualification import qualify_strategy
+from python.foundry_research_pipeline import (
+    commit_pipeline_batch,
+    prepare_research_batch,
+)
+from python.foundry_research_swarm import (
+    build_research_swarm,
+    validate_research_swarm,
+)
+from python.foundry_sealed_forward_validation import (
+    assert_candidate_not_trained_on_seal,
+    seal_forward_evidence,
+    verify_seal,
+)
+from python.foundry_strategy_store import (
+    ALLOWED,
+    LIFECYCLE,
+    load_store,
+)
+from python.foundry_torture_chamber import (
+    DEFAULT_SCENARIOS,
+    run_torture_chamber,
+)
+from python.foundry_unified_intelligence import (
+    build_contexts_from_reconstruction,
+)
+from python.foundry_walk_forward_validation import (
+    build_walk_forward_folds,
+    validate_no_walk_forward_leakage,
+)
+
+
+VERSION = "phase24_foundry_live_research_v1"
+STATE_VERSION = "phase24_foundry_live_research_state_v1"
+
+DEFAULT_MAX_OPPORTUNITIES_PER_CYCLE = 10
+DEFAULT_PATH_HORIZON_SECONDS = 3600
+DEFAULT_RESEARCH_POSITION_USD = 100.0
+
+AUTOMATIC_PRODUCTION_PROMOTION = False
+PRODUCTION_RUNTIME_CONNECTED = False
+WALLET_AUTHORITY = False
+REAL_MONEY_EXECUTION_AUTHORITY = False
+
+
+SNAPSHOT_FIELDS = (
+    "base_score",
+    "confirmation_count",
+    "breakout",
+    "pullback",
+    "buy_pressure",
+    "momentum_acceleration",
+    "liquidity_usd",
+    "liquidity_stable",
+    "liquidity_deteriorating",
+    "risk_grade",
+    "regime",
+    "setup_quality",
+    "expected_slippage_pct",
+    "expected_latency_ms",
+    "expected_after_cost_edge_pct",
+)
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _parse_time(value: Any) -> datetime | None:
+    if value is None:
+        return None
+
+    try:
+        text = str(value).strip()
+
+        if text.endswith("Z"):
+            text = text[:-1] + "+00:00"
+
+        parsed = datetime.fromisoformat(text)
+
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+
+        return parsed.astimezone(timezone.utc)
+
+    except Exception:
+        return None
+
+
+def _number(value: Any) -> float | None:
+    try:
+        if value is None or isinstance(value, bool):
+            return None
+
+        result = float(value)
+
+        if not math.isfinite(result):
+            return None
+
+        return result
+
+    except (TypeError, ValueError):
+        return None
+
+
+def _pick(mapping: Mapping[str, Any], *names: str) -> Any:
+    for name in names:
+        if name in mapping and mapping[name] is not None:
+            return mapping[name]
+
+    return None
+
+
+def _stable_hash(value: Any) -> str:
+    payload = json.dumps(
+        value,
+        sort_keys=True,
+        separators=(",", ":"),
+        default=str,
+    )
+
+    return hashlib.sha256(
+        payload.encode("utf-8")
+    ).hexdigest()
+
+
+def _safe_value(value: Any) -> Any:
+    if isinstance(value, float):
+        if math.isnan(value):
+            return None
+
+        if math.isinf(value):
+            return 999999.0 if value > 0 else -999999.0
+
+        return value
+
+    if isinstance(value, Mapping):
+        return {
+            str(key): _safe_value(item)
+            for key, item in value.items()
+        }
+
+    if isinstance(value, (list, tuple)):
+        return [
+            _safe_value(item)
+            for item in value
+        ]
+
+    return value
+
+
+def _atomic_write(path: Path, payload: Mapping[str, Any]) -> None:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    # Do not use .tmp/.partial/.pending because production startup
+    # hardening treats old files with those suffixes as stale artifacts.
+    fd, scratch = tempfile.mkstemp(
+        prefix="." + path.name + ".write-",
+        dir=str(path.parent),
+    )
+
+    try:
+        with os.fdopen(
+            fd,
+            "w",
+            encoding="utf-8",
+            newline="\n",
+        ) as handle:
+            json.dump(
+                _safe_value(payload),
+                handle,
+                indent=2,
+                sort_keys=True,
+                default=str,
+            )
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+
+        os.replace(scratch, path)
+
+    finally:
+        if os.path.exists(scratch):
+            os.unlink(scratch)
+
+
+def _load_json(path: Path, default: Mapping[str, Any]) -> dict[str, Any]:
+    path = Path(path)
+
+    if not path.exists():
+        return dict(default)
+
+    try:
+        payload = json.loads(
+            path.read_text(encoding="utf-8")
+        )
+
+    except Exception as exc:
+        raise ValueError(
+            "invalid Foundry live research state: "
+            + str(exc)
+        ) from exc
+
+    if not isinstance(payload, dict):
+        raise ValueError(
+            "invalid Foundry live research state root"
+        )
+
+    return payload
+
+
+def _empty_state() -> dict[str, Any]:
+    return {
+        "version": STATE_VERSION,
+        "updated_at": None,
+        "cycle_count": 0,
+        "candidates": {},
+        "opportunities": {},
+        "last_telemetry": {},
+    }
+
+
+def _construct(cls: type, values: Mapping[str, Any]) -> Any | None:
+    signature = inspect.signature(cls)
+    kwargs: dict[str, Any] = {}
+
+    for name, parameter in signature.parameters.items():
+        if name == "self":
+            continue
+
+        value = values.get(name)
+
+        if value is not None:
+            kwargs[name] = value
+            continue
+
+        if parameter.default is inspect.Parameter.empty:
+            return None
+
+    try:
+        return cls(**kwargs)
+
+    except Exception:
+        return None
+
+
+def _snapshot_from_context(context: Any):
+    features = dict(
+        getattr(context, "decision_features", {})
+        or {}
+    )
+
+    aliases = {
+        "base_score": (
+            "base_score",
+            "score",
+        ),
+        "confirmation_count": (
+            "confirmation_count",
+            "confirmations",
+        ),
+        "breakout": (
+            "breakout",
+            "breakout_confirmed",
+        ),
+        "pullback": (
+            "pullback",
+            "pullback_confirmed",
+        ),
+        "buy_pressure": (
+            "buy_pressure",
+            "buy_pressure_24h",
+        ),
+        "momentum_acceleration": (
+            "momentum_acceleration",
+        ),
+        "liquidity_usd": (
+            "liquidity_usd",
+            "liquidity",
+        ),
+        "liquidity_stable": (
+            "liquidity_stable",
+        ),
+        "liquidity_deteriorating": (
+            "liquidity_deteriorating",
+        ),
+        "risk_grade": (
+            "risk_grade",
+            "risk_classification",
+        ),
+        "regime": (
+            "regime",
+            "market_regime",
+        ),
+        "setup_quality": (
+            "setup_quality",
+        ),
+        "expected_slippage_pct": (
+            "expected_slippage_pct",
+        ),
+        "expected_latency_ms": (
+            "expected_latency_ms",
+        ),
+        "expected_after_cost_edge_pct": (
+            "expected_after_cost_edge_pct",
+        ),
+    }
+
+    values: dict[str, Any] = {}
+
+    for target, names in aliases.items():
+        values[target] = _pick(
+            features,
+            *names,
+        )
+
+    return build_feature_snapshot(
+        opportunity_id=context.opportunity_id,
+        correlation_group_id=context.correlation_group_id,
+        context_id=context.context_id,
+        decision_at=context.decision_at,
+        **values,
+    )
+
+
+def _market_bar(record: Any) -> MarketBar | None:
+    payload = dict(
+        getattr(record, "raw_payload", {})
+        or {}
+    )
+
+    timestamp = (
+        getattr(record, "event_time", None)
+        or getattr(record, "available_at", None)
+        or _pick(
+            payload,
+            "timestamp",
+            "observed_at",
+            "created_at",
+        )
+    )
+
+    price = _number(
+        _pick(
+            payload,
+            "price",
+            "price_usd",
+            "current_price",
+            "market_price",
+            "market_price_at_signal",
+        )
+    )
+
+    liquidity = _number(
+        _pick(
+            payload,
+            "liquidity_usd",
+            "liquidity",
+            "liquidity_at_entry",
+        )
+    )
+
+    if not timestamp or price is None or price <= 0:
+        return None
+
+    values = {
+        "timestamp": str(timestamp),
+        "price": price,
+        "liquidity_usd": liquidity,
+        "volume_usd": _number(
+            _pick(
+                payload,
+                "volume_usd",
+                "volume_24h_usd",
+                "volume_24h",
+                "volume",
+            )
+        ),
+        "volume_24h_usd": _number(
+            _pick(
+                payload,
+                "volume_24h_usd",
+                "volume_24h",
+                "volume",
+            )
+        ),
+        "buys": _number(
+            _pick(
+                payload,
+                "buys",
+                "buys_24h",
+            )
+        ),
+        "sells": _number(
+            _pick(
+                payload,
+                "sells",
+                "sells_24h",
+            )
+        ),
+        "buy_pressure": _number(
+            _pick(
+                payload,
+                "buy_pressure",
+                "buy_pressure_24h",
+            )
+        ),
+        "momentum": _number(
+            _pick(
+                payload,
+                "momentum",
+                "momentum_score",
+            )
+        ),
+    }
+
+    return _construct(
+        MarketBar,
+        values,
+    )
+
+
+def _market_paths(
+    evidence: Iterable[Any],
+    opportunities: Iterable[Any],
+    *,
+    horizon_seconds: int,
+) -> dict[str, tuple[MarketBar, ...]]:
+    by_token: dict[str, list[tuple[datetime, MarketBar]]] = {}
+
+    for record in evidence:
+        if getattr(record, "source_kind", "") != "market_observation":
+            continue
+
+        token = getattr(record, "token_address", None)
+
+        if not token:
+            continue
+
+        when = _parse_time(
+            getattr(record, "event_time", None)
+            or getattr(record, "available_at", None)
+        )
+
+        bar = _market_bar(record)
+
+        if when is None or bar is None:
+            continue
+
+        by_token.setdefault(
+            str(token),
+            [],
+        ).append(
+            (when, bar)
+        )
+
+    for rows in by_token.values():
+        rows.sort(
+            key=lambda item: (
+                item[0],
+                str(getattr(item[1], "timestamp", "")),
+            )
+        )
+
+    result: dict[str, tuple[MarketBar, ...]] = {}
+
+    for opportunity in opportunities:
+        start = _parse_time(
+            opportunity.observed_at
+        )
+
+        if start is None:
+            continue
+
+        end = start + timedelta(
+            seconds=horizon_seconds
+        )
+
+        rows = [
+            bar
+            for when, bar
+            in by_token.get(
+                str(opportunity.token_address),
+                [],
+            )
+            if start <= when <= end
+        ]
+
+        unique: list[MarketBar] = []
+        identities: set[tuple[str, float]] = set()
+
+        for bar in rows:
+            identity = (
+                str(getattr(bar, "timestamp", "")),
+                float(getattr(bar, "price", 0.0)),
+            )
+
+            if identity in identities:
+                continue
+
+            identities.add(identity)
+            unique.append(bar)
+
+        if len(unique) >= 2:
+            result[
+                opportunity.opportunity_id
+            ] = tuple(unique)
+
+    return result
+
+
+def _exit_plan(candidate: Any) -> ExitPlan | None:
+    exit_genome = getattr(
+        getattr(candidate, "genome", None),
+        "exit",
+        None,
+    )
+
+    if exit_genome is None:
+        return None
+
+    if is_dataclass(exit_genome):
+        source = asdict(exit_genome)
+    elif isinstance(exit_genome, Mapping):
+        source = dict(exit_genome)
+    else:
+        source = {}
+
+    aliases = {
+        "architecture": (
+            "architecture",
+            "exit_architecture",
+        ),
+        "take_profit_pct": (
+            "take_profit_pct",
+            "take_profit",
+        ),
+        "stop_loss_pct": (
+            "stop_loss_pct",
+            "stop_loss",
+        ),
+        "trailing_profit_pct": (
+            "trailing_profit_pct",
+            "trailing_take_profit_pct",
+        ),
+        "trailing_stop_pct": (
+            "trailing_stop_pct",
+        ),
+        "break_even_trigger_pct": (
+            "break_even_trigger_pct",
+        ),
+        "partial_exit_pct": (
+            "partial_exit_pct",
+        ),
+        "partial_exit_fraction": (
+            "partial_exit_fraction",
+        ),
+        "max_bars": (
+            "max_bars",
+            "max_hold_bars",
+        ),
+        "time_exit_bars": (
+            "time_exit_bars",
+            "max_hold_bars",
+        ),
+    }
+
+    values = dict(source)
+
+    for target, names in aliases.items():
+        if values.get(target) is None:
+            values[target] = _pick(
+                source,
+                *names,
+            )
+
+    return _construct(
+        ExitPlan,
+        values,
+    )
+
+
+def _position_size(candidate: Any) -> float:
+    sizing = getattr(
+        getattr(candidate, "genome", None),
+        "sizing",
+        None,
+    )
+
+    source = (
+        asdict(sizing)
+        if sizing is not None
+        and is_dataclass(sizing)
+        else {}
+    )
+
+    for name in (
+        "position_size_usd",
+        "base_position_usd",
+        "base_usd",
+        "fixed_position_usd",
+    ):
+        value = _number(
+            source.get(name)
+        )
+
+        if value is not None and value > 0:
+            return value
+
+    return DEFAULT_RESEARCH_POSITION_USD
+
+
+def _compact_outcome(
+    outcome: Any,
+    *,
+    timestamp: str,
+    scope: str,
+) -> dict[str, Any]:
+    payload = (
+        asdict(outcome)
+        if is_dataclass(outcome)
+        else dict(outcome)
+    )
+
+    return _safe_value(
+        {
+            **payload,
+            "timestamp": timestamp,
+            "decision_time": timestamp,
+            "scope": scope,
+            "path_quality":
+                "repeated_market_observations",
+        }
+    )
+
+
+def _performance(
+    outcomes: Iterable[Mapping[str, Any]],
+    candidate_id: str,
+) -> dict[str, Any] | None:
+    rows = list(outcomes)
+
+    if not rows:
+        return None
+
+    try:
+        performance = (
+            calculate_strategy_performance(
+                rows,
+                strategy_id=candidate_id,
+            )
+        )
+
+    except Exception:
+        return None
+
+    return _safe_value(
+        asdict(performance)
+    )
+
+
+def _walk_forward_pass_rate(
+    rows: list[Mapping[str, Any]],
+    candidate_id: str,
+) -> float:
+    unique_ids = {
+        str(row.get("opportunity_id") or "")
+        for row in rows
+        if row.get("opportunity_id")
+    }
+
+    if len(unique_ids) < 30:
+        return 0.0
+
+    try:
+        folds = build_walk_forward_folds(
+            rows,
+            min_train=20,
+            validation_size=10,
+        )
+
+        if not folds:
+            return 0.0
+
+        if not validate_no_walk_forward_leakage(
+            folds
+        ):
+            return 0.0
+
+    except Exception:
+        return 0.0
+
+    passed = 0
+
+    for fold in folds:
+        try:
+            perf = calculate_strategy_performance(
+                fold.validation,
+                strategy_id=candidate_id,
+            )
+
+        except Exception:
+            continue
+
+        pf = perf.profit_factor
+
+        if (
+            perf.expectancy_usd > 0
+            and pf is not None
+            and pf >= 1.0
+            and perf.max_drawdown_pct <= 30.0
+        ):
+            passed += 1
+
+    return passed / len(folds)
+
+
+def _sealed_forward_pass(
+    training_rows: list[Mapping[str, Any]],
+    forward_rows: list[Mapping[str, Any]],
+    candidate_id: str,
+) -> tuple[bool, int]:
+    forward_ids = {
+        str(row.get("opportunity_id") or "")
+        for row in forward_rows
+        if row.get("opportunity_id")
+    }
+
+    if len(forward_ids) < 10:
+        return False, len(forward_ids)
+
+    try:
+        sealed = seal_forward_evidence(
+            forward_rows
+        )
+
+        if not verify_seal(sealed):
+            return False, len(forward_ids)
+
+        training_ids = {
+            str(row.get("opportunity_id") or "")
+            for row in training_rows
+            if row.get("opportunity_id")
+        }
+
+        assert_candidate_not_trained_on_seal(
+            training_ids,
+            sealed,
+        )
+
+        perf = calculate_strategy_performance(
+            forward_rows,
+            strategy_id=candidate_id,
+        )
+
+    except Exception:
+        return False, len(forward_ids)
+
+    pf = perf.profit_factor
+
+    passed = (
+        perf.executed_trades >= 5
+        and perf.expectancy_usd > 0
+        and pf is not None
+        and pf >= 1.1
+        and perf.max_drawdown_pct <= 30.0
+    )
+
+    return passed, len(forward_ids)
+
+
+def _stress_pass_rate(
+    rows: list[Mapping[str, Any]],
+    candidate_id: str,
+) -> float:
+    if len(
+        {
+            str(row.get("opportunity_id") or "")
+            for row in rows
+            if row.get("opportunity_id")
+        }
+    ) < 30:
+        return 0.0
+
+    def evaluate(scenario: Mapping[str, Any]) -> Mapping[str, Any]:
+        stressed: list[dict[str, Any]] = []
+
+        fee_multiplier = 1.0
+        slippage_multiplier = 1.0
+        latency_multiplier = 1.0
+        liquidity_multiplier = 1.0
+
+        for key, raw_value in scenario.items():
+            value = _number(raw_value)
+
+            if value is None:
+                continue
+
+            lowered = str(key).lower()
+
+            if "fee" in lowered and "mult" in lowered:
+                fee_multiplier = max(
+                    fee_multiplier,
+                    value,
+                )
+
+            if "slippage" in lowered and "mult" in lowered:
+                slippage_multiplier = max(
+                    slippage_multiplier,
+                    value,
+                )
+
+            if "latency" in lowered and "mult" in lowered:
+                latency_multiplier = max(
+                    latency_multiplier,
+                    value,
+                )
+
+            if "liquidity" in lowered and "mult" in lowered:
+                liquidity_multiplier = value
+
+        for row in rows:
+            clone = dict(row)
+
+            if clone.get("status") != "closed":
+                stressed.append(clone)
+                continue
+
+            pnl = _number(
+                clone.get("realized_pnl_usd")
+            ) or 0.0
+
+            fees = _number(
+                clone.get("total_fees_usd")
+            ) or 0.0
+
+            requested = _number(
+                clone.get("requested_position_usd")
+            ) or DEFAULT_RESEARCH_POSITION_USD
+
+            penalty = (
+                fees
+                * max(
+                    0.0,
+                    fee_multiplier - 1.0,
+                )
+            )
+
+            penalty += (
+                requested
+                * 0.001
+                * max(
+                    0.0,
+                    slippage_multiplier - 1.0,
+                )
+            )
+
+            penalty += (
+                requested
+                * 0.0005
+                * max(
+                    0.0,
+                    latency_multiplier - 1.0,
+                )
+            )
+
+            if (
+                liquidity_multiplier > 0
+                and liquidity_multiplier < 1.0
+            ):
+                penalty += (
+                    requested
+                    * 0.001
+                    * (
+                        (1.0 / liquidity_multiplier)
+                        - 1.0
+                    )
+                )
+
+            clone["realized_pnl_usd"] = (
+                pnl - penalty
+            )
+
+            stressed.append(clone)
+
+        try:
+            perf = calculate_strategy_performance(
+                stressed,
+                strategy_id=candidate_id,
+            )
+
+            return {
+                "expectancy_usd":
+                    perf.expectancy_usd,
+                "max_drawdown_pct":
+                    perf.max_drawdown_pct,
+            }
+
+        except Exception:
+            return {
+                "expectancy_usd": 0.0,
+                "max_drawdown_pct": 100.0,
+            }
+
+    try:
+        results = run_torture_chamber(
+            evaluate,
+            DEFAULT_SCENARIOS,
+            min_expectancy_usd=0.0,
+            max_drawdown_pct=35.0,
+        )
+
+    except Exception:
+        return 0.0
+
+    if not results:
+        return 0.0
+
+    return (
+        sum(
+            bool(result.passed)
+            for result in results
+        )
+        / len(results)
+    )
+
+
+def _candidate_state(
+    state: dict[str, Any],
+    candidate: Any,
+) -> dict[str, Any]:
+    candidates = state.setdefault(
+        "candidates",
+        {},
+    )
+
+    existing = candidates.get(
+        candidate.candidate_id
+    )
+
+    if isinstance(existing, dict):
+        return existing
+
+    created = {
+        "candidate_id":
+            candidate.candidate_id,
+        "island_id":
+            candidate.island_id,
+        "generation":
+            candidate.generation,
+        "created_at":
+            _utc_now(),
+        "opportunity_fingerprints":
+            {},
+        "training_opportunity_ids":
+            [],
+        "forward_opportunity_ids":
+            [],
+        "action_counts": {
+            "ENTER": 0,
+            "WAIT": 0,
+            "REJECT": 0,
+        },
+        "outcomes": {},
+        "performance": None,
+        "walk_forward_pass_rate": 0.0,
+        "sealed_forward_pass": False,
+        "sealed_forward_opportunities": 0,
+        "stress_pass_rate": 0.0,
+        "parameter_robustness": 0.0,
+        "qualification": {},
+    }
+
+    candidates[
+        candidate.candidate_id
+    ] = created
+
+    return created
+
+
+def _transition(
+    record: dict[str, Any],
+    new_status: str,
+) -> None:
+    current = str(
+        record.get("status")
+        or "PROMISING"
+    )
+
+    if current == new_status:
+        return
+
+    if new_status not in LIFECYCLE:
+        raise ValueError(
+            "invalid Foundry lifecycle status"
+        )
+
+    if new_status not in ALLOWED.get(
+        current,
+        set(),
+    ):
+        raise ValueError(
+            "invalid Foundry lifecycle transition "
+            + current
+            + " -> "
+            + new_status
+        )
+
+    record["status"] = new_status
+    record["updated_at"] = _utc_now()
+
+
+def _parameter_robustness(
+    candidate: Any,
+    plan: Any,
+    performance_by_id: Mapping[str, Mapping[str, Any] | None],
+) -> float:
+    neighbors = []
+
+    for other in plan.candidates:
+        if other.candidate_id == candidate.candidate_id:
+            continue
+
+        if other.island_id != candidate.island_id:
+            continue
+
+        perf = performance_by_id.get(
+            other.candidate_id
+        )
+
+        if not perf:
+            continue
+
+        try:
+            distance = genome_distance(
+                candidate.genome,
+                other.genome,
+            )
+
+        except Exception:
+            continue
+
+        neighbors.append(
+            (
+                float(distance),
+                other.candidate_id,
+                perf,
+            )
+        )
+
+    neighbors.sort(
+        key=lambda item: (
+            item[0],
+            item[1],
+        )
+    )
+
+    local = neighbors[:5]
+
+    if len(local) < 3:
+        return 0.0
+
+    passing = 0
+
+    for _, _, perf in local:
+        pf = _number(
+            perf.get("profit_factor")
+        )
+
+        if (
+            (_number(
+                perf.get("expectancy_usd")
+            ) or 0.0) > 0
+            and pf is not None
+            and pf >= 1.0
+            and (
+                _number(
+                    perf.get("max_drawdown_pct")
+                )
+                or 100.0
+            ) <= 35.0
+        ):
+            passing += 1
+
+    return passing / len(local)
+
+
+def safety_manifest() -> dict[str, Any]:
+    return {
+        "version": VERSION,
+        "research_only": True,
+        "independent_opportunity_accounting": True,
+        "full_evidence_reconstruction": True,
+        "leakage_safe_intelligence": True,
+        "counterfactual_execution": True,
+        "realistic_execution_required": True,
+        "walk_forward_validation": True,
+        "sealed_forward_validation": True,
+        "sealed_forward_requires_post_candidate_evidence": True,
+        "torture_chamber": True,
+        "parameter_neighborhood_robustness": True,
+        "qualification_gate": True,
+        "automatic_production_promotion":
+            AUTOMATIC_PRODUCTION_PROMOTION,
+        "production_runtime_connected":
+            PRODUCTION_RUNTIME_CONNECTED,
+        "wallet_authority":
+            WALLET_AUTHORITY,
+        "real_money_execution_authority":
+            REAL_MONEY_EXECUTION_AUTHORITY,
+    }
+
+
+
+# PHASE24_STABLE_EVIDENCE_RETRY_BEGIN
+def _load_stable_evidence(
+    evidence_root,
+    *,
+    max_attempts: int = 5,
+):
+    """
+    Materialize one internally consistent read-only evidence view.
+
+    Production evidence writers may atomically replace a source after
+    discovery but before normalization. The historical-ingestion hash
+    guard correctly detects that race. Retry the entire read so a
+    transient writer cannot degrade the autonomous Foundry worker.
+
+    This function never writes to the evidence root.
+    """
+
+    if max_attempts < 1:
+        raise ValueError(
+            "max_attempts must be at least 1"
+        )
+
+    last_error = None
+
+    for _attempt in range(max_attempts):
+        try:
+            sources = discover_sources(
+                evidence_root
+            )
+
+            deduplicated_sources = (
+                deduplicate_sources(
+                    sources
+                )
+            )
+
+            return tuple(
+                iter_deduplicated_evidence(
+                    deduplicated_sources
+                )
+            )
+
+        except RuntimeError as exc:
+            if (
+                "Source changed after descriptor creation."
+                not in str(exc)
+            ):
+                raise
+
+            last_error = exc
+
+    raise RuntimeError(
+        "Foundry evidence could not stabilize "
+        f"after {max_attempts} read attempts."
+    ) from last_error
+# PHASE24_STABLE_EVIDENCE_RETRY_END
+
+
+def run_live_research_cycle(
+    *,
+    evidence_root: str | Path,
+    store_path: Path,
+    checkpoint_path: Path,
+    runtime_state_path: Path,
+    generation: int,
+    target_active_population: int,
+    plan: Any | None = None,
+) -> dict[str, Any]:
+    if AUTOMATIC_PRODUCTION_PROMOTION:
+        raise RuntimeError(
+            "automatic production promotion must remain disabled"
+        )
+
+    if PRODUCTION_RUNTIME_CONNECTED:
+        raise RuntimeError(
+            "Foundry research must remain isolated from production runtime"
+        )
+
+    if WALLET_AUTHORITY or REAL_MONEY_EXECUTION_AUTHORITY:
+        raise RuntimeError(
+            "Foundry research cannot have wallet/real-money authority"
+        )
+
+    plan = plan or build_research_swarm(
+        generation=generation,
+        target_active_population=target_active_population,
+    )
+
+    errors = validate_research_swarm(plan)
+
+    if errors:
+        raise ValueError(
+            "invalid live Foundry swarm: "
+            + ", ".join(errors)
+        )
+
+    state = _load_json(
+        runtime_state_path,
+        _empty_state(),
+    )
+
+    if state.get("version") != STATE_VERSION:
+        raise ValueError(
+            "Foundry live research state version mismatch"
+        )
+
+    for candidate in plan.candidates:
+        _candidate_state(
+            state,
+            candidate,
+        )
+
+    evidence = _load_stable_evidence(
+        evidence_root
+    )
+
+    reconstruction = reconstruct_opportunities(
+        evidence
+    )
+
+    contexts = build_contexts_from_reconstruction(
+        reconstruction
+    )
+
+    context_by_id = {
+        context.opportunity_id:
+            context
+        for context in contexts
+    }
+
+    opportunity_by_id = {
+        opportunity.opportunity_id:
+            opportunity
+        for opportunity
+        in reconstruction.opportunities
+    }
+
+    batch = prepare_research_batch(
+        evidence_root,
+        checkpoint_path,
+    )
+
+    all_fingerprints = dict(
+        batch.all_opportunity_fingerprints
+    )
+
+    paths = _market_paths(
+        evidence,
+        reconstruction.opportunities,
+        horizon_seconds=int(
+            os.environ.get(
+                "FOUNDRY_RESEARCH_PATH_HORIZON_SECONDS",
+                DEFAULT_PATH_HORIZON_SECONDS,
+            )
+        ),
+    )
+
+    work_ids: list[str] = []
+
+    for opportunity in reconstruction.opportunities:
+        opportunity_id = opportunity.opportunity_id
+        fingerprint = all_fingerprints.get(
+            opportunity_id
+        )
+
+        if not fingerprint:
+            continue
+
+        needs_work = False
+
+        for candidate in plan.candidates:
+            candidate_state = _candidate_state(
+                state,
+                candidate,
+            )
+
+            previous = (
+                candidate_state
+                .get(
+                    "opportunity_fingerprints",
+                    {},
+                )
+                .get(
+                    opportunity_id
+                )
+            )
+
+            if previous != fingerprint:
+                needs_work = True
+                break
+
+        if needs_work:
+            work_ids.append(
+                opportunity_id
+            )
+
+    work_ids.sort(
+        key=lambda opportunity_id: (
+            str(
+                opportunity_by_id[
+                    opportunity_id
+                ].observed_at
+            ),
+            opportunity_id,
+        )
+    )
+
+    max_work = int(
+        os.environ.get(
+            "FOUNDRY_RESEARCH_MAX_OPPORTUNITIES_PER_CYCLE",
+            DEFAULT_MAX_OPPORTUNITIES_PER_CYCLE,
+        )
+    )
+
+    if max_work < 1:
+        raise ValueError(
+            "FOUNDRY_RESEARCH_MAX_OPPORTUNITIES_PER_CYCLE must be positive"
+        )
+
+    selected_work = work_ids[
+        :max_work
+    ]
+
+    candidate_by_id = {
+        candidate.candidate_id:
+            candidate
+        for candidate
+        in plan.candidates
+    }
+
+    evaluated_opportunities = 0
+    candidate_evaluations = 0
+    counterfactual_outcomes = 0
+
+    for opportunity_id in selected_work:
+        opportunity = opportunity_by_id.get(
+            opportunity_id
+        )
+
+        context = context_by_id.get(
+            opportunity_id
+        )
+
+        fingerprint = all_fingerprints.get(
+            opportunity_id
+        )
+
+        if (
+            opportunity is None
+            or context is None
+            or fingerprint is None
+        ):
+            continue
+
+        snapshot = _snapshot_from_context(
+            context
+        )
+
+        evaluation_batch = (
+            evaluate_swarm_on_opportunity(
+                plan,
+                snapshot,
+            )
+        )
+
+        path = paths.get(
+            opportunity_id,
+            (),
+        )
+
+        evaluation_map: dict[
+            str,
+            dict[str, Any]
+        ] = {}
+
+        for evaluation in (
+            evaluation_batch
+            .candidate_evaluations
+        ):
+            candidate = candidate_by_id.get(
+                evaluation.candidate_id
+            )
+
+            if candidate is None:
+                continue
+
+            candidate_state = _candidate_state(
+                state,
+                candidate,
+            )
+
+            previous_fingerprint = (
+                candidate_state
+                .get(
+                    "opportunity_fingerprints",
+                    {},
+                )
+                .get(
+                    opportunity_id
+                )
+            )
+
+            if previous_fingerprint == fingerprint:
+                continue
+
+            created_at = _parse_time(
+                candidate_state.get(
+                    "created_at"
+                )
+            )
+
+            observed_at = _parse_time(
+                opportunity.observed_at
+            )
+
+            scope = (
+                "forward"
+                if (
+                    created_at is not None
+                    and observed_at is not None
+                    and observed_at > created_at
+                )
+                else "training"
+            )
+
+            scope_key = (
+                "forward_opportunity_ids"
+                if scope == "forward"
+                else "training_opportunity_ids"
+            )
+
+            ids = set(
+                candidate_state.get(
+                    scope_key,
+                    [],
+                )
+            )
+
+            ids.add(
+                opportunity_id
+            )
+
+            candidate_state[
+                scope_key
+            ] = sorted(ids)
+
+            action_counts = (
+                candidate_state
+                .setdefault(
+                    "action_counts",
+                    {
+                        "ENTER": 0,
+                        "WAIT": 0,
+                        "REJECT": 0,
+                    },
+                )
+            )
+
+            action_counts[
+                evaluation.action
+            ] = (
+                int(
+                    action_counts.get(
+                        evaluation.action,
+                        0,
+                    )
+                )
+                + 1
+            )
+
+            candidate_state.setdefault(
+                "opportunity_fingerprints",
+                {},
+            )[
+                opportunity_id
+            ] = fingerprint
+
+            evaluation_map[
+                evaluation.candidate_id
+            ] = {
+                "evaluation_id":
+                    evaluation.evaluation_id,
+                "action":
+                    evaluation.action,
+                "ruleset_fingerprint":
+                    evaluation.ruleset_fingerprint,
+            }
+
+            candidate_evaluations += 1
+
+            if len(path) < 2:
+                continue
+
+            exit_plan = _exit_plan(
+                candidate
+            )
+
+            if exit_plan is None:
+                continue
+
+            try:
+                outcome = replay_counterfactual(
+                    opportunity_id=(
+                        opportunity.opportunity_id
+                    ),
+                    correlation_group_id=(
+                        opportunity.correlation_group_id
+                    ),
+                    evaluation_id=(
+                        evaluation.evaluation_id
+                    ),
+                    strategy_id=(
+                        candidate.candidate_id
+                    ),
+                    ruleset_fingerprint=(
+                        evaluation.ruleset_fingerprint
+                    ),
+                    decision=(
+                        evaluation.action
+                    ),
+                    position_size_usd=(
+                        _position_size(
+                            candidate
+                        )
+                    ),
+                    path=path,
+                    exit_plan=exit_plan,
+                    assumptions=ExecutionAssumptions(),
+                )
+
+            except Exception:
+                continue
+
+            candidate_state.setdefault(
+                "outcomes",
+                {},
+            )[
+                opportunity_id
+            ] = _compact_outcome(
+                outcome,
+                timestamp=(
+                    opportunity.observed_at
+                ),
+                scope=scope,
+            )
+
+            counterfactual_outcomes += 1
+
+        state.setdefault(
+            "opportunities",
+            {},
+        )[
+            opportunity_id
+        ] = {
+            "opportunity_id":
+                opportunity_id,
+            "fingerprint":
+                fingerprint,
+            "observed_at":
+                opportunity.observed_at,
+            "correlation_group_id":
+                opportunity.correlation_group_id,
+            "token_address":
+                opportunity.token_address,
+            "path_available":
+                len(path) >= 2,
+            "path_bar_count":
+                len(path),
+            "evaluation_count":
+                len(evaluation_map),
+        }
+
+        evaluated_opportunities += 1
+
+    performance_by_id: dict[
+        str,
+        dict[str, Any] | None,
+    ] = {}
+
+    for candidate in plan.candidates:
+        candidate_state = _candidate_state(
+            state,
+            candidate,
+        )
+
+        outcomes = list(
+            candidate_state
+            .get(
+                "outcomes",
+                {},
+            )
+            .values()
+        )
+
+        training_rows = [
+            row
+            for row in outcomes
+            if row.get("scope")
+            == "training"
+        ]
+
+        performance = _performance(
+            training_rows,
+            candidate.candidate_id,
+        )
+
+        performance_by_id[
+            candidate.candidate_id
+        ] = performance
+
+        candidate_state[
+            "performance"
+        ] = performance
+
+        candidate_state[
+            "walk_forward_pass_rate"
+        ] = _walk_forward_pass_rate(
+            training_rows,
+            candidate.candidate_id,
+        )
+
+        sealed_pass, sealed_count = (
+            _sealed_forward_pass(
+                training_rows,
+                [
+                    row
+                    for row in outcomes
+                    if row.get("scope")
+                    == "forward"
+                ],
+                candidate.candidate_id,
+            )
+        )
+
+        candidate_state[
+            "sealed_forward_pass"
+        ] = sealed_pass
+
+        candidate_state[
+            "sealed_forward_opportunities"
+        ] = sealed_count
+
+    for candidate in plan.candidates:
+        candidate_state = _candidate_state(
+            state,
+            candidate,
+        )
+
+        candidate_state[
+            "parameter_robustness"
+        ] = _parameter_robustness(
+            candidate,
+            plan,
+            performance_by_id,
+        )
+
+    store = load_store(
+        store_path
+    )
+
+    strategies = store.setdefault(
+        "strategies",
+        {},
+    )
+
+    validation_count = 0
+    sealed_count = 0
+    qualified_count = 0
+    rejected_count = 0
+
+    current_generation_records = []
+
+    for candidate in plan.candidates:
+        candidate_state = _candidate_state(
+            state,
+            candidate,
+        )
+
+        record = strategies.get(
+            candidate.candidate_id
+        )
+
+        if not isinstance(record, dict):
+            continue
+
+        current_generation_records.append(
+            record
+        )
+
+        outcomes = list(
+            candidate_state
+            .get(
+                "outcomes",
+                {},
+            )
+            .values()
+        )
+
+        training_rows = [
+            row
+            for row in outcomes
+            if row.get("scope")
+            == "training"
+        ]
+
+        performance = (
+            candidate_state.get(
+                "performance"
+            )
+            or {}
+        )
+
+        independent = len(
+            set(
+                candidate_state.get(
+                    "training_opportunity_ids",
+                    [],
+                )
+            )
+        )
+
+        executed = int(
+            performance.get(
+                "executed_trades",
+                0,
+            )
+            or 0
+        )
+
+        expectancy = _number(
+            performance.get(
+                "expectancy_usd"
+            )
+        ) or 0.0
+
+        profit_factor = _number(
+            performance.get(
+                "profit_factor"
+            )
+        )
+
+        drawdown = _number(
+            performance.get(
+                "max_drawdown_pct"
+            )
+        )
+
+        consistency = _number(
+            performance.get(
+                "consistency_score"
+            )
+        ) or 0.0
+
+        walk_forward = float(
+            candidate_state.get(
+                "walk_forward_pass_rate",
+                0.0,
+            )
+            or 0.0
+        )
+
+        robustness = float(
+            candidate_state.get(
+                "parameter_robustness",
+                0.0,
+            )
+            or 0.0
+        )
+
+        sealed_forward_pass = bool(
+            candidate_state.get(
+                "sealed_forward_pass",
+                False,
+            )
+        )
+
+        status = str(
+            record.get("status")
+            or "PROMISING"
+        )
+
+        if (
+            status == "PROMISING"
+            and independent >= 30
+            and executed >= 10
+        ):
+            _transition(
+                record,
+                "VALIDATION",
+            )
+            status = "VALIDATION"
+
+        base_validation_pass = (
+            independent >= 30
+            and executed >= 10
+            and expectancy > 0
+            and profit_factor is not None
+            and profit_factor >= 1.1
+            and drawdown is not None
+            and drawdown <= 30.0
+            and consistency >= 0.5
+            and walk_forward >= 0.6
+            and robustness >= 0.6
+        )
+
+        if (
+            status == "VALIDATION"
+            and base_validation_pass
+        ):
+            _transition(
+                record,
+                "SEALED_TESTING",
+            )
+            status = "SEALED_TESTING"
+
+        stress_pass_rate = 0.0
+
+        if status == "SEALED_TESTING":
+            stress_pass_rate = (
+                _stress_pass_rate(
+                    training_rows,
+                    candidate.candidate_id,
+                )
+            )
+
+        candidate_state[
+            "stress_pass_rate"
+        ] = stress_pass_rate
+
+        qualification_evidence = {
+            "expectancy_usd":
+                expectancy,
+            "profit_factor":
+                profit_factor,
+            "max_drawdown_pct":
+                drawdown,
+            "consistency_score":
+                consistency,
+            "independent_opportunities":
+                independent,
+            "executed_trades":
+                executed,
+            "walk_forward_pass_rate":
+                walk_forward,
+            "sealed_forward_pass":
+                sealed_forward_pass,
+            "sealed_forward_opportunities":
+                int(
+                    candidate_state.get(
+                        "sealed_forward_opportunities",
+                        0,
+                    )
+                    or 0
+                ),
+            "stress_pass_rate":
+                stress_pass_rate,
+            "parameter_robustness":
+                robustness,
+            "research_only":
+                True,
+            "production_authority":
+                False,
+            "automatic_production_promotion":
+                False,
+            "wallet_authority":
+                False,
+            "real_money_execution_authority":
+                False,
+        }
+
+        qualification = qualify_strategy(
+            candidate.candidate_id,
+            qualification_evidence,
+        )
+
+        qualification_payload = {
+            **qualification_evidence,
+            **qualification.to_dict(),
+        }
+
+        candidate_state[
+            "qualification"
+        ] = qualification_payload
+
+        record[
+            "qualification"
+        ] = _safe_value(
+            qualification_payload
+        )
+
+        record[
+            "evidence_fingerprint"
+        ] = _stable_hash(
+            qualification_payload
+        )
+
+        record[
+            "updated_at"
+        ] = _utc_now()
+
+        if (
+            status == "SEALED_TESTING"
+            and qualification.qualified
+        ):
+            _transition(
+                record,
+                "QUALIFIED",
+            )
+            status = "QUALIFIED"
+
+        clearly_failed = (
+            independent >= 60
+            and executed >= 20
+            and (
+                expectancy <= 0
+                or (
+                    profit_factor is not None
+                    and profit_factor < 0.9
+                )
+            )
+        )
+
+        if (
+            clearly_failed
+            and status
+            in {
+                "PROMISING",
+                "VALIDATION",
+                "SEALED_TESTING",
+            }
+        ):
+            _transition(
+                record,
+                "REJECTED",
+            )
+            status = "REJECTED"
+
+        if status == "VALIDATION":
+            validation_count += 1
+
+        elif status == "SEALED_TESTING":
+            sealed_count += 1
+
+        elif status == "QUALIFIED":
+            qualified_count += 1
+
+        elif status == "REJECTED":
+            rejected_count += 1
+
+    store["version"] = store.get(
+        "version",
+        "phase24_foundry_strategy_store_v1",
+    )
+
+    _atomic_write(
+        store_path,
+        store,
+    )
+
+    all_current_have_mature_evidence = (
+        bool(plan.candidates)
+        and all(
+            len(
+                set(
+                    _candidate_state(
+                        state,
+                        candidate,
+                    ).get(
+                        "training_opportunity_ids",
+                        [],
+                    )
+                )
+            )
+            >= 60
+            for candidate
+            in plan.candidates
+        )
+    )
+
+    generation_advance_ready = (
+        all_current_have_mature_evidence
+        and rejected_count
+        >= max(
+            30,
+            len(plan.candidates) // 2,
+        )
+    )
+
+    lifecycle_counts: dict[str, int] = {}
+
+    for record in strategies.values():
+        status = str(
+            record.get("status")
+            or "UNKNOWN"
+        )
+
+        lifecycle_counts[
+            status
+        ] = (
+            lifecycle_counts.get(
+                status,
+                0,
+            )
+            + 1
+        )
+
+    telemetry = {
+        "version": VERSION,
+        "status": "READY",
+        "research_only": True,
+        "pipeline_active": True,
+        "generation": generation,
+        "candidate_population":
+            len(plan.candidates),
+        "source_count":
+            len({
+                    record.source_hash
+                    for record in evidence
+                    if record.source_hash
+                }),
+        "evidence_record_count":
+            len(evidence),
+        "independent_opportunities":
+            len(
+                reconstruction.opportunities
+            ),
+        "unresolved_evidence":
+            len(
+                reconstruction.unresolved
+            ),
+        "work_backlog":
+            max(
+                0,
+                len(work_ids)
+                - len(selected_work),
+            ),
+        "opportunities_processed_this_cycle":
+            evaluated_opportunities,
+        "candidate_evaluations_this_cycle":
+            candidate_evaluations,
+        "counterfactual_outcomes_this_cycle":
+            counterfactual_outcomes,
+        "market_paths_available":
+            len(paths),
+        "validation_candidates":
+            validation_count,
+        "sealed_testing_candidates":
+            sealed_count,
+        "qualified_candidates":
+            qualified_count,
+        "rejected_candidates":
+            rejected_count,
+        "lifecycle_counts":
+            lifecycle_counts,
+        "generation_advance_ready":
+            generation_advance_ready,
+        "next_generation":
+            (
+                generation + 1
+                if generation_advance_ready
+                else generation
+            ),
+        "automatic_production_promotion":
+            False,
+        "production_runtime_connected":
+            False,
+        "wallet_authority":
+            False,
+        "real_money_execution_authority":
+            False,
+        "updated_at":
+            _utc_now(),
+    }
+
+    state["cycle_count"] = (
+        int(
+            state.get(
+                "cycle_count",
+                0,
+            )
+        )
+        + 1
+    )
+
+    state["updated_at"] = (
+        telemetry["updated_at"]
+    )
+
+    state["last_telemetry"] = (
+        telemetry
+    )
+
+    _atomic_write(
+        runtime_state_path,
+        state,
+    )
+
+    # Commit the canonical evidence cursor only after
+    # candidate research state has been durably persisted.
+    commit_pipeline_batch(
+        checkpoint_path,
+        batch,
+    )
+
+    return telemetry
