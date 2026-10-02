@@ -37,7 +37,7 @@ from python.foundry_performance_ranking import (
 from python.foundry_qualification import qualify_strategy
 from python.foundry_research_pipeline import (
     commit_pipeline_batch,
-    prepare_research_batch,
+    prepare_batch_from_reconstruction,
 )
 from python.foundry_research_swarm import (
     build_research_swarm,
@@ -1306,9 +1306,23 @@ def run_live_research_cycle(
         in reconstruction.opportunities
     }
 
-    batch = prepare_research_batch(
-        evidence_root,
-        checkpoint_path,
+    # Reuse the bounded, internally consistent evidence/reconstruction view
+    # already loaded for this live cycle. Calling prepare_research_batch() here
+    # would rediscover and materialize the complete canonical evidence corpus a
+    # second time, defeating FOUNDRY_MAX_MARKET_EVIDENCE_RECORDS and causing
+    # production memory spikes near the 1 GB container limit.
+    source_snapshot_fingerprint = hashlib.sha256(
+        json.dumps(
+            sorted({record.source_path for record in evidence}),
+            separators=(",", ":"),
+            ensure_ascii=True,
+        ).encode("utf-8")
+    ).hexdigest()
+    batch = prepare_batch_from_reconstruction(
+        reconstruction,
+        checkpoint_path=checkpoint_path,
+        source_snapshot_fingerprint=source_snapshot_fingerprint,
+        evidence_ids=tuple(record.evidence_id for record in evidence),
     )
 
     all_fingerprints = dict(
