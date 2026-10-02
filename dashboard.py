@@ -79,6 +79,12 @@ from python.historical_data_status import build_historical_data_status
 
 from python.phase21_overnight_research import status as phase21_research_status
 from python.foundry_strategy_hq import build_strategy_hq_snapshot
+from python.foundry_champion_control import (
+    view_complete_strategy,
+    compare_with_current_champion,
+    activate_foundry_champion,
+    rollback_foundry_champion,
+)
 
 app = Flask(__name__)
 
@@ -912,6 +918,58 @@ def phase23_evolution_status():
 @app.route("/api/foundry/strategy-hq")
 def foundry_strategy_hq_status():
     return jsonify(build_strategy_hq_snapshot())
+
+
+@app.route("/api/foundry/strategy/<strategy_id>")
+def foundry_strategy_detail(strategy_id):
+    try:
+        return jsonify(view_complete_strategy(data_path("foundry_strategy_store.json"), strategy_id))
+    except KeyError:
+        return jsonify({"ok": False, "error": "Strategy not found."}), 404
+
+@app.route("/api/foundry/strategy/<strategy_id>/compare")
+def foundry_strategy_compare(strategy_id):
+    try:
+        candidate = view_complete_strategy(data_path("foundry_strategy_store.json"), strategy_id)
+    except KeyError:
+        return jsonify({"ok": False, "error": "Strategy not found."}), 404
+    active_path = data_path("foundry_active_champion.json")
+    current = {"strategy_id": "CURRENT_PRODUCTION_CHAMPION", "qualification": {"score": 0.0}}
+    if Path(active_path).exists():
+        try:
+            active = json.loads(Path(active_path).read_text(encoding="utf-8"))
+            current = active.get("strategy") or current
+        except Exception:
+            pass
+    return jsonify(compare_with_current_champion(candidate, current))
+
+@app.route("/api/foundry/activate", methods=["POST"])
+def foundry_strategy_activate():
+    data = request.get_json(silent=True) or {}
+    try:
+        result = activate_foundry_champion(
+            store_path=data_path("foundry_strategy_store.json"),
+            strategy_id=str(data.get("strategy_id") or "").strip(),
+            activation_path=data_path("foundry_active_champion.json"),
+            password_ok=verify_control_password(data.get("password")),
+            confirmation=str(data.get("confirmation") or ""),
+        )
+        return jsonify({"ok": True, "activation": result})
+    except (PermissionError, ValueError, KeyError) as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+
+@app.route("/api/foundry/rollback", methods=["POST"])
+def foundry_strategy_rollback():
+    data = request.get_json(silent=True) or {}
+    try:
+        result = rollback_foundry_champion(
+            activation_path=data_path("foundry_active_champion.json"),
+            password_ok=verify_control_password(data.get("password")),
+            confirmation=str(data.get("confirmation") or ""),
+        )
+        return jsonify({"ok": True, "activation": result})
+    except (PermissionError, ValueError, FileNotFoundError, json.JSONDecodeError) as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
 
 
 @app.route("/phase23/evolution/promote", methods=["POST"])
@@ -4077,6 +4135,7 @@ DASHBOARD_HTML = """
   </div>
   <div style="margin-top:14px;"><strong>Foundry Command Center · Research Labs · Top Discoveries · Champion vs Candidates · Exit Intelligence Lab · Market & Coin Intelligence · Strategy Store · Research Evidence · System Health</strong></div>
   <div id="foundryHQDiscoveries" class="muted" style="margin-top:10px;">No qualified discoveries yet.</div>
+  <div style="margin-top:12px;"><button id="foundryHQRollbackButton" type="button" onclick="rollbackFoundryChampion()">ROLL BACK FOUNDRY CHAMPION</button></div>
 </div>
 
 
@@ -7449,6 +7508,23 @@ updatePhase23Evolution().catch(console.error);
 setInterval(() => updatePhase23Evolution().catch(console.error), 15000);
 
 
+async function viewFoundryStrategy(strategyId) {
+    const r=await fetch("/api/foundry/strategy/"+encodeURIComponent(strategyId),{cache:"no-store"}); const d=await r.json(); window.alert(JSON.stringify(d,null,2));
+}
+async function compareFoundryStrategy(strategyId) {
+    const r=await fetch("/api/foundry/strategy/"+encodeURIComponent(strategyId)+"/compare",{cache:"no-store"}); const d=await r.json(); window.alert(JSON.stringify(d,null,2));
+}
+async function activateFoundryStrategy(strategyId) {
+    if(!window.confirm("Activate this QUALIFIED strategy as the Foundry Champion? Production runtime remains disconnected until Step 29.")) return;
+    const password=window.prompt("Enter the dashboard control password:"); if(!password) return;
+    const confirmation=window.prompt('Type exactly: USE THIS STRATEGY'); if(confirmation!=="USE THIS STRATEGY") return;
+    const r=await fetch("/api/foundry/activate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({strategy_id:strategyId,password,confirmation})}); const d=await r.json(); if(!r.ok||!d.ok){window.alert(d.error||"Activation failed safely.");return;} window.alert("Foundry Champion activated. Production runtime is still disconnected until Step 29."); await updateFoundryStrategyHQ();
+}
+async function rollbackFoundryChampion() {
+    if(!window.confirm("Roll back to the previous Foundry Champion activation snapshot?")) return; const password=window.prompt("Enter the dashboard control password:"); if(!password) return;
+    const r=await fetch("/api/foundry/rollback",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password,confirmation:"ROLLBACK"})}); const d=await r.json(); if(!r.ok||!d.ok){window.alert(d.error||"Rollback failed safely.");return;} window.alert("Foundry Champion rolled back."); await updateFoundryStrategyHQ();
+}
+
 async function updateFoundryStrategyHQ() {
     const response = await fetch("/api/foundry/strategy-hq", {cache:"no-store"});
     if (!response.ok) throw new Error("Strategy HQ HTTP " + response.status);
@@ -7459,7 +7535,7 @@ async function updateFoundryStrategyHQ() {
     set("foundryHQPromising",counts.PROMISING||0); set("foundryHQValidation",counts.VALIDATION||0);
     set("foundryHQSealed",counts.SEALED_TESTING||0); set("foundryHQQualified",counts.QUALIFIED||0);
     const discoveries=document.getElementById("foundryHQDiscoveries");
-    if(discoveries){const rows=Array.isArray(data.top_discoveries)?data.top_discoveries:[]; discoveries.textContent=rows.length?rows.map(x=>x.strategy_id+" [QUALIFIED]").join(" · "):"No qualified discoveries yet.";}
+    if(discoveries){const rows=Array.isArray(data.top_discoveries)?data.top_discoveries:[]; discoveries.innerHTML=rows.length?rows.map(x=>`<div style="margin:8px 0;"><strong>${x.strategy_id}</strong> [QUALIFIED] <button onclick="viewFoundryStrategy('${x.strategy_id}')">VIEW COMPLETE STRATEGY</button> <button onclick="compareFoundryStrategy('${x.strategy_id}')">COMPARE WITH CURRENT CHAMPION</button> <button onclick="activateFoundryStrategy('${x.strategy_id}')">USE THIS STRATEGY</button></div>`).join(""):"No qualified discoveries yet.";}
 }
 updateFoundryStrategyHQ().catch(console.error);
 setInterval(()=>updateFoundryStrategyHQ().catch(console.error),15000);
