@@ -192,6 +192,15 @@ def run_foundry_cycle(
                 0,
             )
         ),
+        "candidate_actions_this_cycle": dict(
+            research.get("candidate_actions_this_cycle", {})
+        ),
+        "missing_features_this_cycle": dict(
+            research.get("missing_features_this_cycle", {})
+        ),
+        "rejection_reasons_this_cycle": dict(
+            research.get("rejection_reasons_this_cycle", {})
+        ),
         "market_paths_available": int(
             research.get("market_paths_available", 0)
         ),
@@ -252,7 +261,11 @@ def _worker_loop(interval_seconds: int) -> None:
                     f"generation={cycle_state.get('generation')} "
                     f"cycle={cycle_state.get('cycle_count')} "
                     f"candidates={cycle_state.get('candidate_population')} "
-                    f"evaluations={cycle_state.get('candidate_evaluations_this_cycle')}"
+                    f"evaluations={cycle_state.get('candidate_evaluations_this_cycle')} "
+                    f"outcomes={cycle_state.get('counterfactual_outcomes_this_cycle')} "
+                    f"actions={cycle_state.get('candidate_actions_this_cycle')} "
+                    f"missing={cycle_state.get('missing_features_this_cycle')} "
+                    f"reasons={cycle_state.get('rejection_reasons_this_cycle')}"
                 )
         except Exception as exc:
             path = _data_path("foundry_orchestrator_state.json")
