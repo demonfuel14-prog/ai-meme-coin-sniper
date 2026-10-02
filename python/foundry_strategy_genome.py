@@ -215,6 +215,7 @@ class ExecutionGenome:
 
     min_after_cost_edge_pct: float = 0.0
     max_expected_round_trip_cost_pct: float = 1.0
+    min_edge_to_cost_ratio: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -673,6 +674,9 @@ def validate_genome(
 
     if not 0 <= genome.execution.max_expected_round_trip_cost_pct <= 1:
         errors.append("execution.max_expected_round_trip_cost_pct_invalid")
+
+    if genome.execution.min_edge_to_cost_ratio < 0:
+        errors.append("execution.min_edge_to_cost_ratio_negative")
 
     if (
         genome.execution.fee_rate
@@ -1267,6 +1271,12 @@ def build_search_space_registry(
             "execution.max_expected_round_trip_cost_pct",
             "float",
             values=(0.01, 0.02, 0.03, 0.05, 0.075, 0.10, 0.15),
+        ),
+
+        ParameterSpec(
+            "execution.min_edge_to_cost_ratio",
+            "float",
+            values=(0.0, 1.25, 1.5, 2.0, 2.5, 3.0, 4.0),
         ),
 
         ParameterSpec(
