@@ -407,6 +407,27 @@ def _snapshot_from_context(context: Any):
             *names,
         )
 
+    # Execution latency/slippage are properties of the same simulation model
+    # used by counterfactual replay. Raw market observations do not carry
+    # these fields, so leaving them None made every candidate with execution
+    # gates WAIT forever. Use the declared research execution assumptions
+    # rather than inventing market data.
+    assumptions = ExecutionAssumptions()
+    if values.get("expected_slippage_pct") is None:
+        values["expected_slippage_pct"] = assumptions.base_slippage_pct
+    if values.get("expected_latency_ms") is None:
+        values["expected_latency_ms"] = assumptions.latency_ms
+    if values.get("expected_round_trip_cost_pct") is None:
+        network_cost_pct = (
+            (2.0 * assumptions.network_fee_usd)
+            / DEFAULT_RESEARCH_POSITION_USD
+        )
+        values["expected_round_trip_cost_pct"] = (
+            (2.0 * assumptions.trading_fee_rate)
+            + (2.0 * assumptions.base_slippage_pct)
+            + network_cost_pct
+        )
+
     return build_feature_snapshot(
         opportunity_id=context.opportunity_id,
         correlation_group_id=context.correlation_group_id,
