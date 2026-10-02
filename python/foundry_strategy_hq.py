@@ -22,9 +22,11 @@ def _candidate_rank(strategy: dict[str, Any]) -> tuple:
     performance = strategy.get("performance") or {}
     return (
         _STAGE_RANK.get(str(strategy.get("status") or ""), 0),
+        int(performance.get("executed_trades") or 0),
+        float(performance.get("expectancy_usd") or 0),
+        float(performance.get("profit_factor") or 0),
         int(performance.get("independent_opportunities") or qualification.get("independent_opportunities") or 0),
         float(qualification.get("score") or 0),
-        float(performance.get("expectancy_usd") or 0),
         str(strategy.get("strategy_id") or ""),
     )
 
