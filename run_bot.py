@@ -220,7 +220,16 @@ if __name__ == "__main__":
     print("Foundry fair-start reset:", reset_result.get("status", "complete"))
 
     start_worker()
-    start_phase23_worker()
+
+    # Phase 24 Foundry supersedes the legacy Phase 23 continuous evolution
+    # worker. Keep Phase 23 code/data available for historical evidence and
+    # manual inspection, but do not continuously grow its archive in the
+    # production process unless explicitly re-enabled.
+    if os.environ.get("PHASE23_BACKGROUND_RESEARCH_ENABLED", "0") == "1":
+        start_phase23_worker()
+        print("Legacy Phase 23 background research: ENABLED")
+    else:
+        print("Legacy Phase 23 background research: DISABLED (Phase 24 authoritative)")
 
     try:
         initialize_production_runtime()

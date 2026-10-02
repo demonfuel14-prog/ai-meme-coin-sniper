@@ -72,6 +72,8 @@ STATE_VERSION = "phase24_foundry_live_research_state_v1"
 DEFAULT_MAX_OPPORTUNITIES_PER_CYCLE = 10
 DEFAULT_PATH_HORIZON_SECONDS = 3600
 DEFAULT_RESEARCH_POSITION_USD = 100.0
+DEFAULT_MAX_CORRELATED_EVIDENCE_PER_KIND = 500
+DEFAULT_MAX_RUNTIME_OPPORTUNITIES = 5000
 
 AUTOMATIC_PRODUCTION_PROMOTION = False
 PRODUCTION_RUNTIME_CONNECTED = False
@@ -1203,13 +1205,27 @@ def _load_stable_evidence(
             if max_market < 100:
                 raise ValueError("FOUNDRY_MAX_MARKET_EVIDENCE_RECORDS must be >= 100")
             market = deque(maxlen=max_market)
-            correlated = []
+            max_correlated = int(os.environ.get(
+                "FOUNDRY_MAX_CORRELATED_EVIDENCE_PER_KIND",
+                str(DEFAULT_MAX_CORRELATED_EVIDENCE_PER_KIND),
+            ))
+            if max_correlated < 50:
+                raise ValueError("FOUNDRY_MAX_CORRELATED_EVIDENCE_PER_KIND must be >= 50")
+            correlated_by_kind: dict[str, deque] = {}
             for record in iter_deduplicated_evidence(deduplicated_sources):
                 if record.source_kind == "market_observation":
                     market.append(record)
                 else:
-                    correlated.append(record)
-            return tuple(market) + tuple(correlated)
+                    correlated_by_kind.setdefault(
+                        str(record.source_kind),
+                        deque(maxlen=max_correlated),
+                    ).append(record)
+            correlated = tuple(
+                record
+                for kind in sorted(correlated_by_kind)
+                for record in correlated_by_kind[kind]
+            )
+            return tuple(market) + correlated
 
         except RuntimeError as exc:
             if (
@@ -1225,6 +1241,73 @@ def _load_stable_evidence(
         f"after {max_attempts} read attempts."
     ) from last_error
 # PHASE24_STABLE_EVIDENCE_RETRY_END
+
+
+def _bound_runtime_state(state: dict[str, Any]) -> dict[str, int]:
+    """Keep live Foundry JSON state bounded without touching source evidence."""
+    limit = int(os.environ.get(
+        "FOUNDRY_MAX_RUNTIME_OPPORTUNITIES",
+        str(DEFAULT_MAX_RUNTIME_OPPORTUNITIES),
+    ))
+    if limit < 120:
+        raise ValueError("FOUNDRY_MAX_RUNTIME_OPPORTUNITIES must be >= 120")
+
+    opportunities = state.get("opportunities", {})
+    if isinstance(opportunities, dict) and len(opportunities) > limit:
+        ordered = sorted(
+            opportunities.items(),
+            key=lambda item: (
+                str((item[1] or {}).get("observed_at") or ""),
+                item[0],
+            ),
+        )
+        state["opportunities"] = dict(ordered[-limit:])
+
+    for candidate in (state.get("candidates", {}) or {}).values():
+        if not isinstance(candidate, dict):
+            continue
+
+        outcomes = candidate.get("outcomes", {})
+        if isinstance(outcomes, dict) and len(outcomes) > limit:
+            ordered = sorted(
+                outcomes.items(),
+                key=lambda item: (
+                    str((item[1] or {}).get("timestamp") or ""),
+                    item[0],
+                ),
+            )
+            candidate["outcomes"] = dict(ordered[-limit:])
+
+        retained = set(candidate.get("outcomes", {}))
+        for key in ("training_opportunity_ids", "forward_opportunity_ids"):
+            values = [str(x) for x in candidate.get(key, []) if x]
+            if len(values) > limit:
+                values = values[-limit:]
+            candidate[key] = values
+            retained.update(values)
+
+        fingerprints = candidate.get("opportunity_fingerprints", {})
+        if isinstance(fingerprints, dict) and len(fingerprints) > limit:
+            preferred = {
+                key: fingerprints[key]
+                for key in retained
+                if key in fingerprints
+            }
+            if len(preferred) < limit:
+                for key in reversed(list(fingerprints)):
+                    if key not in preferred:
+                        preferred[key] = fingerprints[key]
+                    if len(preferred) >= limit:
+                        break
+            candidate["opportunity_fingerprints"] = dict(
+                list(preferred.items())[:limit]
+            )
+
+    return {
+        "runtime_opportunities": len(state.get("opportunities", {}) or {}),
+        "candidate_count": len(state.get("candidates", {}) or {}),
+        "runtime_limit": limit,
+    }
 
 
 def run_live_research_cycle(
@@ -2175,6 +2258,10 @@ def run_live_research_cycle(
     state["last_telemetry"] = (
         telemetry
     )
+
+    bounded_state = _bound_runtime_state(state)
+    telemetry["bounded_state"] = bounded_state
+    state["last_telemetry"] = telemetry
 
     _atomic_write(
         runtime_state_path,
