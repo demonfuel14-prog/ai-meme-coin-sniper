@@ -1,3 +1,4 @@
+import time
 import argparse
 import json
 import os
@@ -844,6 +845,9 @@ print("======================")
 
 # --------------- CHAMPION VS CHALLENGER SHADOW TRADING ---------------
 
+_post_stage_started = time.monotonic()
+print("[POSTSCAN TIMING] shadow start", flush=True)
+
 shadow_history = load_shadow_history()
 
 token_prices = {
@@ -952,6 +956,10 @@ for token in analyzed_tokens:
         )
 
 
+print(f"[POSTSCAN TIMING] shadow done elapsed={time.monotonic() - _post_stage_started:.2f}s", flush=True)
+_post_stage_started = time.monotonic()
+print("[POSTSCAN TIMING] phase22_market start", flush=True)
+
 # ---------------- PHASE 22 MARKET INTELLIGENCE ----------------
 
 try:
@@ -969,6 +977,10 @@ except Exception as error:
         "error": str(error),
     }
 
+print(f"[POSTSCAN TIMING] phase22_market done elapsed={time.monotonic() - _post_stage_started:.2f}s", flush=True)
+_post_stage_started = time.monotonic()
+print("[POSTSCAN TIMING] phase22_observer start", flush=True)
+
 # Observe existing rejected candidates BEFORE the Step 1
 # scanner updater so expired samples are censored first.
 try:
@@ -980,6 +992,10 @@ except Exception as error:
         "simulation_only": True,
         "error": str(error),
     }
+
+print(f"[POSTSCAN TIMING] phase22_observer done elapsed={time.monotonic() - _post_stage_started:.2f}s", flush=True)
+_post_stage_started = time.monotonic()
+print("[POSTSCAN TIMING] phase22_counterfactual start", flush=True)
 
 # ---------------- PHASE 22 COUNTERFACTUAL RESEARCH ----------------
 
@@ -1000,6 +1016,10 @@ except Exception as error:
         "error": str(error),
     }
 
+
+print(f"[POSTSCAN TIMING] phase22_counterfactual done elapsed={time.monotonic() - _post_stage_started:.2f}s", flush=True)
+_post_stage_started = time.monotonic()
+print("[POSTSCAN TIMING] phase22_research_cycle start", flush=True)
 
 # ---------------- PHASE 22 RESEARCH CYCLE ----------------
 
@@ -1024,6 +1044,10 @@ except Exception as error:
         "error": str(error),
     }
 
+
+print(f"[POSTSCAN TIMING] phase22_research_cycle done elapsed={time.monotonic() - _post_stage_started:.2f}s", flush=True)
+_post_stage_started = time.monotonic()
+print("[POSTSCAN TIMING] paper_trading start", flush=True)
 
 # ---------------- PAPER TRADING ----------------
 
@@ -1439,3 +1463,5 @@ if paper_trader is not None:
             "❌ Paper trading update failed:"
         )
         print(error)
+
+print(f"[POSTSCAN TIMING] paper_trading done elapsed={time.monotonic() - _post_stage_started:.2f}s", flush=True)
