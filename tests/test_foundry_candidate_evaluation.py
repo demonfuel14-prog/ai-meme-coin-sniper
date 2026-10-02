@@ -597,3 +597,26 @@ def test_new_profitability_dimensions_are_real_candidate_gates(parameters, snaps
     evaluation = evaluate_candidate(candidate, snapshot)
     assert evaluation.action == CandidateAction.REJECT.value
     assert reason in evaluation.reasons
+
+
+def test_edge_to_cost_ratio_rejects_marginal_after_cost_edge():
+    candidate = _candidate_with(**{"execution.min_edge_to_cost_ratio": 2.0})
+    snapshot = replace(
+        good_snapshot(),
+        expected_round_trip_cost_pct=0.03,
+        expected_after_cost_edge_pct=0.05,
+    )
+    evaluation = evaluate_candidate(candidate, snapshot)
+    assert evaluation.action == CandidateAction.REJECT.value
+    assert "edge_to_cost_ratio_below_threshold" in evaluation.reasons
+
+
+def test_edge_to_cost_ratio_accepts_sufficient_after_cost_edge():
+    candidate = _candidate_with(**{"execution.min_edge_to_cost_ratio": 2.0})
+    snapshot = replace(
+        good_snapshot(),
+        expected_round_trip_cost_pct=0.03,
+        expected_after_cost_edge_pct=0.07,
+    )
+    evaluation = evaluate_candidate(candidate, snapshot)
+    assert "edge_to_cost_ratio_below_threshold" not in evaluation.reasons
