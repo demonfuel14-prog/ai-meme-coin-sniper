@@ -637,9 +637,6 @@ def validate_genome(
     if genome.portfolio.max_same_regime_positions <= 0:
         errors.append("portfolio.max_same_regime_positions_nonpositive")
 
-    if genome.portfolio.max_same_regime_positions > genome.portfolio.max_concurrent_positions:
-        errors.append("portfolio.max_same_regime_positions_exceeds_concurrency")
-
     if (
         genome.portfolio.cooldown_minutes
         < 0
