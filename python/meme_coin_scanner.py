@@ -1055,6 +1055,8 @@ if paper_trader is not None:
 
     try:
 
+        _paper_step_started = time.monotonic()
+        print("[PAPER TIMING] primary_process_scan start", flush=True)
         trade_activity = (
             paper_trader.process_scan(
                 analyzed_tokens,
@@ -1062,10 +1064,16 @@ if paper_trader is not None:
             )
         )
 
+        print(f"[PAPER TIMING] primary_process_scan done elapsed={time.monotonic() - _paper_step_started:.2f}s", flush=True)
+        _paper_step_started = time.monotonic()
+        print("[PAPER TIMING] primary_summary start", flush=True)
         paper_summary = (
             paper_trader.summary()
         )
 
+        print(f"[PAPER TIMING] primary_summary done elapsed={time.monotonic() - _paper_step_started:.2f}s", flush=True)
+        _paper_step_started = time.monotonic()
+        print("[PAPER TIMING] proposal_dataset start", flush=True)
         try:
             proposal_selection_dataset = (
                 build_proposal_selection_dataset(
@@ -1077,6 +1085,7 @@ if paper_trader is not None:
         except LearningDataSafeguardError:
             proposal_selection_dataset = None
 
+        print(f"[PAPER TIMING] proposal_dataset done elapsed={time.monotonic() - _paper_step_started:.2f}s", flush=True)
         test_champion_activity = []
         test_champion_summary = None
         challenger_final_result = None
@@ -1373,6 +1382,8 @@ if paper_trader is not None:
                         activity_item,
                     )
 
+        _paper_step_started = time.monotonic()
+        print("[PAPER TIMING] learning_evaluation start", flush=True)
         learning_evaluation = (
             evaluate_and_record_learning(
                 champion_version=(
@@ -1396,6 +1407,7 @@ if paper_trader is not None:
             )
         )
 
+        print(f"[PAPER TIMING] learning_evaluation done elapsed={time.monotonic() - _paper_step_started:.2f}s", flush=True)
         strategy_proposal = (
             learning_evaluation[
                 "proposal"
