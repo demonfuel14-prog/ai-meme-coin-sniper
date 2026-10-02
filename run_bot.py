@@ -4,6 +4,7 @@ import threading
 import time
 import os
 from pathlib import Path
+from python.foundry_fair_start_reset import maybe_run_foundry_fair_start_reset
 
 import requests
 from waitress import serve
@@ -214,6 +215,9 @@ def scanner_loop():
 
 
 if __name__ == "__main__":
+
+    reset_result = maybe_run_foundry_fair_start_reset()
+    print("Foundry fair-start reset:", reset_result.get("status", "complete"))
 
     start_worker()
     start_phase23_worker()
