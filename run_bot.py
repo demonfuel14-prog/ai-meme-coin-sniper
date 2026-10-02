@@ -53,18 +53,22 @@ from python.phase20_safety_review import phase20_status
 from python.phase21_overnight_research import start_worker, status as phase21_status
 from python.phase22_winrate_intelligence import status as phase22_status
 from python.phase23_evolution_engine import start_worker as start_phase23_worker
-
-SCAN_INTERVAL_SECONDS = int(
-    os.environ.get(
-        "SCAN_INTERVAL_SECONDS",
-        "60",
-    )
+from python.foundry_runtime_orchestrator import (
+    start_worker as start_foundry_worker,
+    status as foundry_runtime_status,
 )
 
 SCANNER_TIMEOUT_SECONDS = int(
     os.environ.get(
         "SCANNER_TIMEOUT_SECONDS",
         "300",
+    )
+)
+
+SCAN_INTERVAL_SECONDS = int(
+    os.environ.get(
+        "SCAN_INTERVAL_SECONDS",
+        "60",
     )
 )
 
@@ -120,8 +124,6 @@ def send_heartbeat():
 
 
 def run_scanner():
-    scan_started_monotonic = time.monotonic()
-    print("[SCANNER TIMING] subprocess start", flush=True)
     mark_scan_started()
     phase16_scan_started()
 
@@ -133,12 +135,6 @@ def run_scanner():
             ],
             check=False,
             timeout=SCANNER_TIMEOUT_SECONDS,
-        )
-
-        elapsed = time.monotonic() - scan_started_monotonic
-        print(
-            f"[SCANNER TIMING] subprocess exit code={result.returncode} elapsed={elapsed:.2f}s",
-            flush=True,
         )
 
         if result.returncode == 0:
@@ -159,11 +155,9 @@ def run_scanner():
         return False
 
     except subprocess.TimeoutExpired:
-        elapsed = time.monotonic() - scan_started_monotonic
         error = (
             "Scanner exceeded the "
-            f"{SCANNER_TIMEOUT_SECONDS}-second timeout "
-            f"(elapsed={elapsed:.2f}s)."
+            f"{SCANNER_TIMEOUT_SECONDS}-second timeout."
         )
 
         print(error)
@@ -278,6 +272,12 @@ if __name__ == "__main__":
             validation_run_id,
         )
 
+    foundry_startup = start_foundry_worker()
+    print(
+        "Phase 24 Foundry orchestration:",
+        foundry_startup.get("status"),
+    )
+
     # Import the dashboard only after the production-paper
     # epoch has been resolved so validation readers inherit
     # the correct fresh validation namespace.
@@ -320,6 +320,14 @@ if __name__ == "__main__":
     @app.after_request
     def phase17_security_headers(response):
         return apply_security_headers(response)
+
+    @app.get("/phase24/foundry")
+    def phase24_foundry_status():
+        report = foundry_runtime_status()
+        return (
+            report,
+            200 if report.get("ready") else 503,
+        )
 
     @app.get("/phase22/win-rate")
     def phase22_win_rate_status():

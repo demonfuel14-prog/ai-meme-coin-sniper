@@ -8,7 +8,7 @@ def rendered_dashboard():
     return response.get_data(as_text=True)
 
 
-def test_dashboard_has_five_page_navigation():
+def test_dashboard_has_six_page_navigation():
     html = rendered_dashboard()
 
     assert 'id="dashboardPageNav"' in html
@@ -16,6 +16,7 @@ def test_dashboard_has_five_page_navigation():
     for target in (
         "overview",
         "trading",
+        "legacy",
         "strategy",
         "champion",
         "history",
@@ -24,7 +25,8 @@ def test_dashboard_has_five_page_navigation():
 
     assert "Overview" in html
     assert "Live Trading" in html
-    assert "Strategy Lab" in html
+    assert "Legacy Research" in html
+    assert "Strategy HQ" in html
     assert "Champion &amp; Validation" in html
     assert "Learning &amp; History" in html
 

@@ -78,6 +78,13 @@ from python.experiment_database_dashboard import (
 from python.historical_data_status import build_historical_data_status
 
 from python.phase21_overnight_research import status as phase21_research_status
+from python.foundry_strategy_hq import build_strategy_hq_snapshot
+from python.foundry_champion_control import (
+    view_complete_strategy,
+    compare_with_current_champion,
+    activate_foundry_champion,
+    rollback_foundry_champion,
+)
 
 app = Flask(__name__)
 
@@ -906,6 +913,63 @@ def phase21_research_dashboard_data():
 @app.route("/phase23/evolution")
 def phase23_evolution_status():
     return jsonify(phase23_status())
+
+
+@app.route("/api/foundry/strategy-hq")
+def foundry_strategy_hq_status():
+    return jsonify(build_strategy_hq_snapshot())
+
+
+@app.route("/api/foundry/strategy/<strategy_id>")
+def foundry_strategy_detail(strategy_id):
+    try:
+        return jsonify(view_complete_strategy(data_path("foundry_strategy_store.json"), strategy_id))
+    except KeyError:
+        return jsonify({"ok": False, "error": "Strategy not found."}), 404
+
+@app.route("/api/foundry/strategy/<strategy_id>/compare")
+def foundry_strategy_compare(strategy_id):
+    try:
+        candidate = view_complete_strategy(data_path("foundry_strategy_store.json"), strategy_id)
+    except KeyError:
+        return jsonify({"ok": False, "error": "Strategy not found."}), 404
+    active_path = data_path("foundry_active_champion.json")
+    current = {"strategy_id": "CURRENT_PRODUCTION_CHAMPION", "qualification": {"score": 0.0}}
+    if Path(active_path).exists():
+        try:
+            active = json.loads(Path(active_path).read_text(encoding="utf-8"))
+            current = active.get("strategy") or current
+        except Exception:
+            pass
+    return jsonify(compare_with_current_champion(candidate, current))
+
+@app.route("/api/foundry/activate", methods=["POST"])
+def foundry_strategy_activate():
+    data = request.get_json(silent=True) or {}
+    try:
+        result = activate_foundry_champion(
+            store_path=data_path("foundry_strategy_store.json"),
+            strategy_id=str(data.get("strategy_id") or "").strip(),
+            activation_path=data_path("foundry_active_champion.json"),
+            password_ok=verify_control_password(data.get("password")),
+            confirmation=str(data.get("confirmation") or ""),
+        )
+        return jsonify({"ok": True, "activation": result})
+    except (PermissionError, ValueError, KeyError) as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+
+@app.route("/api/foundry/rollback", methods=["POST"])
+def foundry_strategy_rollback():
+    data = request.get_json(silent=True) or {}
+    try:
+        result = rollback_foundry_champion(
+            activation_path=data_path("foundry_active_champion.json"),
+            password_ok=verify_control_password(data.get("password")),
+            confirmation=str(data.get("confirmation") or ""),
+        )
+        return jsonify({"ok": True, "activation": result})
+    except (PermissionError, ValueError, FileNotFoundError, json.JSONDecodeError) as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
 
 
 @app.route("/phase23/evolution/promote", methods=["POST"])
@@ -2950,6 +3014,62 @@ DASHBOARD_HTML = """
 
 
 
+
+        /* =========================================================
+           FOUNDRY LIVE DASHBOARD V2
+           Dedicated Strategy HQ surface. Real data only.
+           ========================================================= */
+        .foundry-live-page { width: 100%; }
+        .foundry-live-panel {
+            --fhq-green:#33f28b; --fhq-cyan:#18d8ff; --fhq-blue:#168cff;
+            --fhq-purple:#9c4dff; --fhq-gold:#ffb51b; --fhq-red:#ff5364;
+            padding: 14px; border: 1px solid rgba(39,218,141,.20); border-radius: 14px;
+            background: radial-gradient(circle at 80% 0%,rgba(20,139,255,.08),transparent 30%), linear-gradient(180deg,rgba(3,15,20,.98),rgba(2,10,14,.99));
+            box-shadow: 0 20px 60px rgba(0,0,0,.28); color:#e8f4ff;
+        }
+        .foundry-hero-row,.foundry-title-line,.foundry-box-head,.foundry-promotion-controls,.foundry-step,.foundry-safety-strip>div { display:flex; align-items:center; }
+        .foundry-hero-row { justify-content:space-between; gap:18px; padding:8px 4px 16px; }
+        .foundry-title-wrap { display:flex; align-items:center; gap:14px; min-width:0; }
+        .foundry-flask { display:grid; place-items:center; width:58px; height:58px; border-radius:14px; font-size:30px; color:var(--fhq-cyan); background:linear-gradient(145deg,rgba(16,109,255,.28),rgba(20,221,255,.08)); border:1px solid rgba(24,216,255,.18); }
+        .foundry-title-line { gap:12px; flex-wrap:wrap; }
+        .foundry-title-line h2 { margin:0; font-size:clamp(24px,3vw,38px); letter-spacing:-.04em; color:#f3f8ff; }
+        .foundry-live-badge { color:var(--fhq-green); font-weight:900; font-size:12px; letter-spacing:.03em; }
+        .foundry-pulse { display:inline-block; width:9px; height:9px; margin-right:6px; border-radius:50%; background:var(--fhq-green); box-shadow:0 0 0 0 rgba(51,242,139,.55); animation:foundryPulse 1.7s infinite; }
+        @keyframes foundryPulse { 70%{box-shadow:0 0 0 8px rgba(51,242,139,0)} 100%{box-shadow:0 0 0 0 rgba(51,242,139,0)} }
+        .foundry-flow { margin-top:5px; color:#b7c9db; font-size:13px; font-weight:700; }
+        .foundry-subtitle { margin-top:4px; color:#6f8799; font-size:11px; }
+        .foundry-runtime-chip { min-width:180px; padding:10px 13px; border:1px solid rgba(24,216,255,.18); border-radius:10px; background:rgba(7,22,30,.82); text-align:right; }
+        .foundry-runtime-chip span,.foundry-runtime-chip strong { display:block; }
+        .foundry-runtime-label { color:#7890a3; font-size:10px; text-transform:uppercase; letter-spacing:.08em; }
+        .foundry-runtime-chip strong { color:var(--fhq-green); margin:2px 0; }
+        #foundryHQLastCycle { color:#8da2b5; font-size:10px; }
+        .foundry-kpis { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; margin-bottom:10px; }
+        .foundry-kpi { display:flex; gap:12px; align-items:center; min-height:92px; padding:14px; border-radius:10px; border:1px solid rgba(116,169,207,.15); background:rgba(6,20,28,.88); }
+        .foundry-kpi>span { display:grid; place-items:center; width:48px; height:48px; flex:0 0 48px; border-radius:12px; font-size:22px; }
+        .foundry-kpi small,.foundry-kpi strong,.foundry-kpi em { display:block; }
+        .foundry-kpi small { color:#9fb2c3; font-size:11px; }
+        .foundry-kpi strong { margin:2px 0; color:#f7fbff; font-size:24px; }
+        .foundry-kpi em { color:#6d8496; font-size:10px; font-style:normal; }
+        .foundry-kpi-purple>span{color:var(--fhq-purple);background:rgba(156,77,255,.12)}\n        .foundry-kpi-blue>span { color:var(--fhq-blue); background:rgba(22,140,255,.14); }.foundry-kpi-cyan>span{color:var(--fhq-cyan);background:rgba(24,216,255,.12)}.foundry-kpi-green>span{color:var(--fhq-green);background:rgba(51,242,139,.12)}.foundry-kpi-gold>span{color:var(--fhq-gold);background:rgba(255,181,27,.12)}
+        .foundry-main-grid { display:grid; grid-template-columns:1.02fr 1.22fr 1fr; gap:10px; }
+        .foundry-bottom-grid { display:grid; grid-template-columns:.8fr 1.5fr; gap:10px; margin-top:10px; }
+        .foundry-box { border:1px solid rgba(81,153,190,.16); border-radius:10px; background:rgba(4,17,24,.92); overflow:hidden; }
+        .foundry-box-head { justify-content:space-between; gap:10px; min-height:46px; padding:10px 13px; border-bottom:1px solid rgba(81,153,190,.12); }
+        .foundry-box-head h3 { margin:0; font-size:14px; color:#eef8ff; }.foundry-box-head>span{color:#8299ab;font-size:10px;font-weight:800}
+        .foundry-live-mini { padding:4px 7px; border-radius:5px; color:var(--fhq-green)!important; background:rgba(51,242,139,.09); }
+        .foundry-activity-list { min-height:260px; max-height:310px; overflow:auto; padding:7px 12px; }
+        .foundry-activity-item { display:grid; grid-template-columns:72px 1fr auto; gap:8px; align-items:center; padding:8px 0; border-bottom:1px solid rgba(105,159,190,.08); font-size:11px; }
+        .foundry-activity-time { color:#718a9c; font-variant-numeric:tabular-nums; }.foundry-activity-text{color:#c4d5e3}.foundry-activity-tag{padding:3px 6px;border-radius:4px;background:rgba(24,216,255,.10);color:var(--fhq-cyan);font-weight:900;font-size:9px}.foundry-activity-tag.good{background:rgba(51,242,139,.10);color:var(--fhq-green)}.foundry-activity-tag.wait{background:rgba(255,181,27,.10);color:var(--fhq-gold)}
+        .foundry-empty { padding:22px 8px; color:#7790a2; line-height:1.6; }
+        .foundry-table-wrap { overflow:auto; max-height:310px; }.foundry-table{width:100%;border-collapse:collapse;font-size:11px}.foundry-table th,.foundry-table td{padding:9px 10px;border-bottom:1px solid rgba(93,151,185,.09);text-align:left;white-space:nowrap}.foundry-table th{color:#8fa6b7;font-size:9px;text-transform:uppercase;letter-spacing:.06em}.foundry-table td{color:#d7e4ee}.foundry-stage{display:inline-block;padding:3px 6px;border-radius:4px;color:var(--fhq-green);background:rgba(51,242,139,.10);font-size:9px;font-weight:900}.foundry-table button{padding:5px 8px;font-size:9px}
+        .foundry-progress-list { padding:10px 14px 14px; }.foundry-progress-row{margin:9px 0 14px}.foundry-progress-row>div:first-child{display:grid;grid-template-columns:24px 1fr auto;gap:7px;align-items:center}.foundry-progress-row b{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:rgba(22,140,255,.18);color:#8cc8ff}.foundry-progress-row span{font-size:11px;color:#c6d6e2}.foundry-progress-row strong{font-size:10px;color:#91a8ba}.foundry-track{height:7px;margin:7px 0 0 31px;border-radius:6px;background:#142431;overflow:hidden}.foundry-track i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,var(--fhq-blue),var(--fhq-cyan));transition:width .4s ease}.foundry-progress-row:nth-child(3) .foundry-track i{background:linear-gradient(90deg,var(--fhq-purple),#d94cff)}.foundry-progress-row:nth-child(4) .foundry-track i{background:linear-gradient(90deg,var(--fhq-gold),#ff7b19)}.foundry-progress-row:nth-child(5) .foundry-track i{background:linear-gradient(90deg,#f2b533,var(--fhq-green))}
+        .foundry-champion-box { border-color:rgba(255,181,27,.28); }.foundry-gold-pill{padding:4px 7px;border-radius:5px!important;color:var(--fhq-gold)!important;background:rgba(255,181,27,.10)}.foundry-champion-name{padding:14px 14px 6px;color:#fff;font-size:24px;font-weight:900}.foundry-champion-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px 14px}.foundry-champion-stats div{padding:9px;border-radius:7px;background:rgba(255,255,255,.025)}.foundry-champion-stats small,.foundry-champion-stats strong{display:block}.foundry-champion-stats small{color:#7f96a8;font-size:9px}.foundry-champion-stats strong{margin-top:3px;color:#dce9f2}.foundry-champion-params{padding:8px 14px 14px;color:#8298a8;font-size:10px;line-height:1.5}
+        .foundry-promotion-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px}.foundry-step{gap:8px;padding:9px;border-radius:7px;background:rgba(255,255,255,.025)}.foundry-step>b{display:grid;place-items:center;width:25px;height:25px;flex:0 0 25px;border-radius:50%;background:var(--fhq-blue);color:white}.foundry-step strong,.foundry-step span{display:block}.foundry-step strong{font-size:11px}.foundry-step span{margin-top:2px;color:#7f96a8;font-size:9px}.foundry-promotion-controls{gap:8px;padding:0 12px 10px;flex-wrap:wrap}.foundry-promotion-controls select{flex:1 1 240px;min-height:38px;background:#081722;color:#dceaf4;border:1px solid rgba(81,153,190,.25);border-radius:7px;padding:0 10px}.foundry-promotion-controls button{min-height:38px}.foundry-action-primary{background:linear-gradient(90deg,#2bea78,#4cff91)!important;color:#03210f!important;border-color:#57ff9a!important;font-weight:900}.foundry-production-warning{margin:0 12px 9px;padding:9px 10px;border:1px solid rgba(255,181,27,.20);border-radius:7px;background:rgba(255,181,27,.045);color:#9fb0bd;font-size:10px;line-height:1.5}.foundry-production-warning strong{color:var(--fhq-gold)}.foundry-disabled-production,.foundry-rollback{margin:0 12px 10px;min-height:34px}.foundry-disabled-production{opacity:.48;cursor:not-allowed}.foundry-rollback{background:transparent!important;color:#9fb0bd!important}
+        .foundry-safety-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-top:10px;padding:10px 12px;border:1px solid rgba(51,242,139,.13);border-radius:10px;background:rgba(4,17,24,.92)}.foundry-safety-strip>div{gap:7px;min-width:0}.foundry-safety-strip small,.foundry-safety-strip strong{display:block}.foundry-safety-strip small{color:#748b9c;font-size:8px}.foundry-safety-strip strong{color:#cfe0eb;font-size:9px}.foundry-safe-dot,.foundry-block-dot{width:9px;height:9px;flex:0 0 9px;border-radius:50%}.foundry-safe-dot{background:var(--fhq-green);box-shadow:0 0 10px rgba(51,242,139,.35)}.foundry-block-dot{border:2px solid var(--fhq-red);position:relative}.foundry-block-dot:after{content:"";position:absolute;width:8px;height:2px;background:var(--fhq-red);transform:rotate(-45deg);left:-1px;top:2px}
+        @media(max-width:1200px){.foundry-main-grid{grid-template-columns:1fr 1fr}.foundry-progress-box{grid-column:1/-1}.foundry-safety-strip{grid-template-columns:repeat(4,1fr)}}
+        @media(max-width:820px){.foundry-kpis,.foundry-main-grid,.foundry-bottom-grid{grid-template-columns:1fr 1fr}.foundry-activity-box,.foundry-candidate-box,.foundry-progress-box,.foundry-promotion-box{grid-column:1/-1}.foundry-promotion-steps{grid-template-columns:1fr}.foundry-safety-strip{grid-template-columns:repeat(2,1fr)}.foundry-hero-row{align-items:flex-start;flex-direction:column}.foundry-runtime-chip{text-align:left;width:100%}}
+        @media(max-width:560px){.foundry-kpis,.foundry-main-grid,.foundry-bottom-grid{grid-template-columns:1fr}.foundry-safety-strip{grid-template-columns:1fr 1fr}.foundry-live-panel{padding:9px}.foundry-flask{width:46px;height:46px;flex-basis:46px}.foundry-title-line h2{font-size:25px}}
+
         /* =========================================================
            MULTI-PAGE DASHBOARD NAVIGATION
            Presentation only. Existing API/update logic is shared.
@@ -3151,8 +3271,14 @@ DASHBOARD_HTML = """
             <button
                 class="dashboard-tab"
                 type="button"
+                data-page-target="legacy"
+            >Legacy Research</button>
+
+            <button
+                class="dashboard-tab"
+                type="button"
                 data-page-target="strategy"
-            >Strategy Lab</button>
+            >Strategy HQ</button>
 
             <button
                 class="dashboard-tab"
@@ -3958,6 +4084,105 @@ DASHBOARD_HTML = """
         </div>
     </div>
 
+<section class="foundry-live-panel" id="foundryStrategyHQPanel" aria-label="Phase 24 Strategy HQ">
+  <div class="foundry-hero-row">
+    <div class="foundry-title-wrap">
+      <div class="foundry-flask" aria-hidden="true">⚗</div>
+      <div>
+        <div class="foundry-title-line">
+          <h2>Strategy HQ</h2>
+          <span class="foundry-live-badge"><span class="foundry-pulse"></span> AUTONOMOUS STRATEGY FOUNDRY RUNNING 24/7</span>
+        </div>
+        <div class="foundry-flow">Research → Evidence → Validate → Store → Manual Review</div>
+        <div class="foundry-subtitle">Real Foundry state only. No fake P/L, win rate, or testing activity is displayed.</div>
+      </div>
+    </div>
+    <div class="foundry-runtime-chip">
+      <span class="foundry-runtime-label">Runtime</span>
+      <strong id="foundryHQStatus">LOADING</strong>
+      <span id="foundryHQLastCycle">Waiting for first status…</span>
+    </div>
+  </div>
+
+  <div class="foundry-kpis">
+    <article class="foundry-kpi foundry-kpi-blue"><span>⚙</span><div><small>Current Cycle</small><strong id="foundryHQCycle">—</strong><em>5-minute research orchestration</em></div></article>
+    <article class="foundry-kpi foundry-kpi-cyan"><span>◫</span><div><small>Strategies in Store</small><strong id="foundryHQStrategies">0</strong><em>Persistent Foundry candidates</em></div></article>
+    <article class="foundry-kpi foundry-kpi-green"><span>↗</span><div><small>Promising</small><strong id="foundryHQPromising">0</strong><em>Awaiting / gathering evidence</em></div></article>
+    <article class="foundry-kpi foundry-kpi-gold"><span>✓</span><div><small>Qualified</small><strong id="foundryHQQualified">0</strong><em>Passed every qualification gate</em></div></article>\n    <article class="foundry-kpi foundry-kpi-purple"><span>🧬</span><div><small>Evolvable Variables</small><strong id="foundryHQVariables">55</strong><em>Entry → execution research genome</em></div></article>
+  </div>
+
+  <div class="foundry-main-grid">
+    <article class="foundry-box foundry-activity-box">
+      <div class="foundry-box-head"><h3>⌁ Live Research Activity</h3><span class="foundry-live-mini" id="foundryHQWorkerBadge">CHECKING</span></div>
+      <div id="foundryHQActivity" class="foundry-activity-list"><div class="foundry-empty">Loading real Foundry runtime state…</div></div>
+    </article>
+
+    <article class="foundry-box foundry-candidate-box">
+      <div class="foundry-box-head"><h3>↗ Top Qualified Candidates</h3><span id="foundryHQCandidateCount">0 ready</span></div>
+      <div class="foundry-table-wrap">
+        <table class="foundry-table">
+          <thead><tr><th>Strategy</th><th>Stage</th><th>Score</th><th>Evidence</th><th>Action</th></tr></thead>
+          <tbody id="foundryHQCandidateRows"><tr><td colspan="5">Waiting for Strategy Store…</td></tr></tbody>
+        </table>
+      </div>
+    </article>
+
+    <article class="foundry-box foundry-progress-box">
+      <div class="foundry-box-head"><h3>⟳ Foundry Progress</h3><span id="foundryHQProgressCycle">Cycle —</span></div>
+      <div class="foundry-progress-list">
+        <div class="foundry-progress-row"><div><b>1</b><span>Research swarm</span><strong id="foundryProgressResearchText">0/240</strong></div><div class="foundry-track"><i id="foundryProgressResearch"></i></div></div>
+        <div class="foundry-progress-row"><div><b>2</b><span>Persistent Strategy Store</span><strong id="foundryProgressStoreText">0/240</strong></div><div class="foundry-track"><i id="foundryProgressStore"></i></div></div>
+        <div class="foundry-progress-row"><div><b>3</b><span>Validation</span><strong id="foundryProgressValidationText">0</strong></div><div class="foundry-track"><i id="foundryProgressValidation"></i></div></div>
+        <div class="foundry-progress-row"><div><b>4</b><span>Sealed testing</span><strong id="foundryProgressSealedText">0</strong></div><div class="foundry-track"><i id="foundryProgressSealed"></i></div></div>
+        <div class="foundry-progress-row"><div><b>5</b><span>Qualified for review</span><strong id="foundryProgressQualifiedText">0</strong></div><div class="foundry-track"><i id="foundryProgressQualified"></i></div></div>
+      </div>
+    </article>
+  </div>
+
+  <div class="foundry-bottom-grid">
+    <article class="foundry-box foundry-champion-box">
+      <div class="foundry-box-head"><h3>🏆 Current Paper-Bot Champion</h3><span class="foundry-gold-pill">ACTIVE</span></div>
+      <div class="foundry-champion-name" id="foundryCurrentChampion">Loading…</div>
+      <div class="foundry-champion-stats">
+        <div><small>Paper Balance</small><strong id="foundryPaperBalance">—</strong></div>
+        <div><small>Closed Trades</small><strong id="foundryPaperClosed">—</strong></div>
+        <div><small>Open Positions</small><strong id="foundryPaperOpen">—</strong></div>
+      </div>
+      <div class="foundry-champion-params" id="foundryChampionParams">Loading Champion parameters…</div>
+    </article>
+
+    <article class="foundry-box foundry-promotion-box">
+      <div class="foundry-box-head"><h3>⚡ Promote a Strategy — Simple 3-Step Process</h3><span>MANUAL ONLY</span></div>
+      <div class="foundry-promotion-steps">
+        <div class="foundry-step"><b>1</b><div><strong>Select</strong><span>Only QUALIFIED strategies appear here.</span></div></div>
+        <div class="foundry-step"><b>2</b><div><strong>Review</strong><span>View the full genome and compare evidence.</span></div></div>
+        <div class="foundry-step"><b>3</b><div><strong>Activate</strong><span>Set the selected strategy as Foundry Champion.</span></div></div>
+      </div>
+      <div class="foundry-promotion-controls">
+        <select id="foundryPromotionSelect" aria-label="Qualified Foundry strategy"><option value="">No qualified strategies yet</option></select>
+        <button type="button" id="foundryReviewButton" title="VIEW COMPLETE STRATEGY / COMPARE WITH CURRENT CHAMPION" onclick="reviewSelectedFoundryStrategy()" disabled>REVIEW</button>
+        <button type="button" id="foundryActivateButton" class="foundry-action-primary" onclick="activateSelectedFoundryStrategy()" disabled>SET AS FOUNDRY CHAMPION</button>
+      </div>
+      <div class="foundry-production-warning"><strong>Paper-bot activation is NOT connected yet.</strong> This button does not replace <span id="foundryProductionChampionInline">strategy_16</span>. The production bridge remains intentionally disabled until we build and verify it separately.</div>
+      <button type="button" class="foundry-disabled-production" disabled title="Production activation bridge is intentionally disconnected">PROMOTE TO PAPER BOT — NOT CONNECTED</button>
+      <button id="foundryHQRollbackButton" class="foundry-rollback" type="button" onclick="rollbackFoundryChampion()">ROLL BACK FOUNDRY CHAMPION</button>
+    </article>
+  </div>
+
+  <article class="foundry-safety-strip">
+    <div><span class="foundry-safe-dot"></span><small>Simulation Mode</small><strong>ACTIVE</strong></div>
+    <div><span class="foundry-block-dot"></span><small>Auto Promotion</small><strong>DISABLED</strong></div>
+    <div><span class="foundry-block-dot"></span><small>Real-Money Trading</small><strong>DISABLED</strong></div>
+    <div><span class="foundry-block-dot"></span><small>Wallet Authority</small><strong>NONE</strong></div>
+    <div><span class="foundry-safe-dot"></span><small>Research Only</small><strong>ENABLED</strong></div>
+    <div><span class="foundry-block-dot"></span><small>Production Connected</small><strong id="foundryProductionConnected">DISABLED</strong></div>
+    <div><span class="foundry-safe-dot"></span><small>System</small><strong id="foundrySystemHealth">CHECKING</strong></div>
+  </article>
+</section>
+
+
+
+
 <section id="experimentDatabasePanel">
     <h2>🧠 Experiment Database — Historical Memory</h2>
 
@@ -4055,7 +4280,10 @@ DASHBOARD_HTML = """
     </details>
 
 
-    <div class="card" id="phase23EvolutionPanel" style="margin-bottom:18px;">
+    
+
+
+<div class="card" id="phase23EvolutionPanel" hidden style="display:none;margin-bottom:18px;">
         <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;">
             <div>
                 <h3 style="margin-bottom:4px;">Phase 23 Continuous Strategy Evolution</h3>
@@ -7424,6 +7652,199 @@ updatePhase23Evolution().catch(console.error);
 setInterval(() => updatePhase23Evolution().catch(console.error), 15000);
 
 
+let foundryLatestHQ = null;
+let foundryLatestRuntime = null;
+let foundryLatestChampion = null;
+let foundryLatestPortfolio = null;
+
+function foundrySetText(id, value) {
+    const element = document.getElementById(id);
+    if (element) element.textContent = value;
+}
+function foundryPct(value, total) {
+    const n = Number(value || 0), d = Math.max(1, Number(total || 0));
+    return Math.max(0, Math.min(100, (n / d) * 100));
+}
+function foundrySetBar(id, value, total) {
+    const element = document.getElementById(id);
+    if (element) element.style.width = foundryPct(value, total).toFixed(1) + "%";
+}
+function foundryMoney(value) {
+    const number = Number(value);
+    return Number.isFinite(number) ? "$" + number.toFixed(2) : "—";
+}
+function foundryClock(value) {
+    if (!value) return "—";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleTimeString([], {hour:"2-digit", minute:"2-digit", second:"2-digit"});
+}
+function foundryEscape(value) {
+    return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+}
+
+async function viewFoundryStrategy(strategyId) {
+    const r = await fetch("/api/foundry/strategy/" + encodeURIComponent(strategyId), {cache:"no-store"});
+    const d = await r.json();
+    window.alert(JSON.stringify(d, null, 2));
+}
+async function compareFoundryStrategy(strategyId) {
+    const r = await fetch("/api/foundry/strategy/" + encodeURIComponent(strategyId) + "/compare", {cache:"no-store"});
+    const d = await r.json();
+    window.alert(JSON.stringify(d, null, 2));
+}
+async function activateFoundryStrategy(strategyId) {
+    if (!window.confirm("Set this QUALIFIED strategy as the Foundry Champion? This does NOT replace the paper bot's production Champion.")) return;
+    const password = window.prompt("Enter the dashboard control password:");
+    if (!password) return;
+    const confirmation = window.prompt('Type exactly: USE THIS STRATEGY');
+    if (confirmation !== "USE THIS STRATEGY") return;
+    const r = await fetch("/api/foundry/activate", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({strategy_id:strategyId,password,confirmation})});
+    const d = await r.json();
+    if (!r.ok || !d.ok) { window.alert(d.error || "Activation failed safely."); return; }
+    window.alert("Foundry Champion updated. The paper bot's production Champion was NOT changed.");
+    await updateFoundryStrategyHQ();
+}
+async function rollbackFoundryChampion() {
+    if (!window.confirm("Roll back the previous Foundry Champion activation snapshot? The paper bot Champion is not changed by this action.")) return;
+    const password = window.prompt("Enter the dashboard control password:");
+    if (!password) return;
+    const r = await fetch("/api/foundry/rollback", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({password,confirmation:"ROLLBACK"})});
+    const d = await r.json();
+    if (!r.ok || !d.ok) { window.alert(d.error || "Rollback failed safely."); return; }
+    window.alert("Foundry Champion rolled back. Production Champion unchanged.");
+    await updateFoundryStrategyHQ();
+}
+function selectedFoundryStrategyId() {
+    const select = document.getElementById("foundryPromotionSelect");
+    return select ? String(select.value || "") : "";
+}
+function reviewSelectedFoundryStrategy() {
+    const strategyId = selectedFoundryStrategyId();
+    if (!strategyId) return;
+    compareFoundryStrategy(strategyId);
+}
+function activateSelectedFoundryStrategy() {
+    const strategyId = selectedFoundryStrategyId();
+    if (!strategyId) return;
+    activateFoundryStrategy(strategyId);
+}
+
+function renderFoundryActivity(runtime, hq) {
+    const target = document.getElementById("foundryHQActivity");
+    if (!target) return;
+    const counts = hq.lifecycle_counts || {};
+    const last = runtime.last_cycle_at || null;
+    const events = [
+        [last, `Research orchestration cycle #${Number(runtime.cycle_count || 0)} completed`, "CYCLE", "good"],
+        [last, `Bounded research swarm checked: ${Number(runtime.candidate_population || 0)}/${Number(runtime.target_active_population || 240)} candidates`, "SWARM", ""],
+        [last, `Persistent Strategy Store contains ${Number(runtime.strategy_store_count || hq.strategy_count || 0)} strategies`, "STORE", ""],
+        [last, `${Number(runtime.new_candidates_seeded || 0)} new candidates seeded this cycle`, "SEED", ""],
+        [last, `${Number(counts.VALIDATION || 0)} in validation · ${Number(counts.SEALED_TESTING || 0)} sealed · ${Number(counts.QUALIFIED || 0)} qualified`, "GATES", Number(counts.QUALIFIED || 0) > 0 ? "good" : "wait"],
+        [last, runtime.qualification_requires_independent_evidence ? "Qualification requires independent Opportunity evidence" : "Qualification contract unavailable", "EVIDENCE", "wait"]
+    ];
+    target.innerHTML = events.map(([time, message, tag, cls]) => `<div class="foundry-activity-item"><span class="foundry-activity-time">${foundryEscape(foundryClock(time))}</span><span class="foundry-activity-text">${foundryEscape(message)}</span><span class="foundry-activity-tag ${cls}">${foundryEscape(tag)}</span></div>`).join("");
+}
+
+function renderFoundryCandidates(hq) {
+    const rows = Array.isArray(hq.top_discoveries) ? hq.top_discoveries : [];
+    const body = document.getElementById("foundryHQCandidateRows");
+    const select = document.getElementById("foundryPromotionSelect");
+    const review = document.getElementById("foundryReviewButton");
+    const activate = document.getElementById("foundryActivateButton");
+    foundrySetText("foundryHQCandidateCount", rows.length + " ready");
+    if (body) {
+        body.innerHTML = rows.length ? rows.map(row => {
+            const q = row.qualification || {};
+            const evidence = row.evidence_fingerprint || "—";
+            return `<tr><td><strong>${foundryEscape(row.strategy_id)}</strong></td><td><span class="foundry-stage">${foundryEscape(row.status || "QUALIFIED")}</span></td><td>${foundryEscape(Number(q.score || 0).toFixed(2))}</td><td title="${foundryEscape(evidence)}">VERIFIED</td><td><button type="button" onclick="viewFoundryStrategy('${foundryEscape(row.strategy_id)}')">VIEW</button></td></tr>`;
+        }).join("") : `<tr><td colspan="5"><div class="foundry-empty"><strong>No qualified strategies yet.</strong><br>The 240 seeded strategies are stored safely, but none has passed the full independent-evidence → validation → sealed-testing → qualification pipeline yet.</div></td></tr>`;
+    }
+    if (select) {
+        select.innerHTML = rows.length ? `<option value="">Select a QUALIFIED strategy…</option>` + rows.map(row => `<option value="${foundryEscape(row.strategy_id)}">${foundryEscape(row.strategy_id)} · score ${Number((row.qualification || {}).score || 0).toFixed(2)}</option>`).join("") : `<option value="">No qualified strategies yet</option>`;
+        select.disabled = !rows.length;
+        select.onchange = () => {
+            const enabled = Boolean(select.value);
+            if (review) review.disabled = !enabled;
+            if (activate) activate.disabled = !enabled;
+        };
+    }
+    if (review) review.disabled = true;
+    if (activate) activate.disabled = true;
+}
+
+function renderFoundryProgress(runtime, hq) {
+    const counts = hq.lifecycle_counts || {};
+    const target = Number(runtime.target_active_population || 240);
+    const population = Number(runtime.candidate_population || 0);
+    const store = Number(runtime.strategy_store_count || hq.strategy_count || 0);
+    const validation = Number(counts.VALIDATION || 0) + Number(counts.SEALED_TESTING || 0) + Number(counts.QUALIFIED || 0);
+    const sealed = Number(counts.SEALED_TESTING || 0) + Number(counts.QUALIFIED || 0);
+    const qualified = Number(counts.QUALIFIED || 0);
+    foundrySetText("foundryHQProgressCycle", "Cycle #" + Number(runtime.cycle_count || 0));
+    foundrySetText("foundryProgressResearchText", population + "/" + target);
+    foundrySetText("foundryProgressStoreText", store + "/" + target);
+    foundrySetText("foundryProgressValidationText", validation);
+    foundrySetText("foundryProgressSealedText", sealed);
+    foundrySetText("foundryProgressQualifiedText", qualified);
+    foundrySetBar("foundryProgressResearch", population, target);
+    foundrySetBar("foundryProgressStore", store, target);
+    foundrySetBar("foundryProgressValidation", validation, target);
+    foundrySetBar("foundryProgressSealed", sealed, target);
+    foundrySetBar("foundryProgressQualified", qualified, target);
+}
+
+function renderFoundryChampion(championData, portfolioData) {
+    const champion = championData.champion || {};
+    const version = champion.configured ? (champion.champion_version || "UNKNOWN") : "COMPATIBILITY DEFAULTS";
+    const parameters = champion.parameters || {};
+    const portfolio = portfolioData.portfolio || {};
+    foundrySetText("foundryCurrentChampion", version);
+    foundrySetText("foundryProductionChampionInline", version);
+    foundrySetText("foundryPaperBalance", foundryMoney(portfolio.virtual_balance));
+    foundrySetText("foundryPaperClosed", Array.isArray(portfolio.closed_trades) ? portfolio.closed_trades.length : 0);
+    foundrySetText("foundryPaperOpen", Array.isArray(portfolio.open_positions) ? portfolio.open_positions.length : 0);
+    const parameterText = Object.entries(parameters).map(([key, value]) => `${key}=${value}`).join(" · ");
+    foundrySetText("foundryChampionParams", parameterText || "Canonical paper Champion parameters unavailable.");
+}
+
+async function updateFoundryStrategyHQ() {
+    const [runtimeResponse, hqResponse, championResponse, portfolioResponse] = await Promise.all([
+        fetch("/phase24/foundry", {cache:"no-store"}),
+        fetch("/api/foundry/strategy-hq", {cache:"no-store"}),
+        fetch("/api/champion-status", {cache:"no-store"}),
+        fetch("/api/data", {cache:"no-store"})
+    ]);
+    if (!runtimeResponse.ok) throw new Error("Foundry runtime HTTP " + runtimeResponse.status);
+    if (!hqResponse.ok) throw new Error("Strategy HQ HTTP " + hqResponse.status);
+    const runtime = await runtimeResponse.json();
+    const hq = await hqResponse.json();
+    const championData = championResponse.ok ? await championResponse.json() : {champion:{}};
+    const portfolioData = portfolioResponse.ok ? await portfolioResponse.json() : {portfolio:{}};
+    foundryLatestRuntime = runtime; foundryLatestHQ = hq; foundryLatestChampion = championData; foundryLatestPortfolio = portfolioData;
+    const counts = hq.lifecycle_counts || {};
+    foundrySetText("foundryHQStatus", runtime.status || hq.status || "UNKNOWN");
+    foundrySetText("foundryHQCycle", "#" + Number(runtime.cycle_count || 0));
+    foundrySetText("foundryHQStrategies", Number(runtime.strategy_store_count || hq.strategy_count || 0));
+    foundrySetText("foundryHQPromising", Number(counts.PROMISING || 0));
+    foundrySetText("foundryHQQualified", Number(counts.QUALIFIED || 0));\n    foundrySetText("foundryHQVariables", Number(hq.evolvable_variable_count || 60));
+    foundrySetText("foundryHQLastCycle", runtime.last_cycle_at ? "Last cycle " + foundryClock(runtime.last_cycle_at) : "Waiting for cycle time…");
+    const workerAlive = Boolean(runtime.worker_thread_alive);
+    foundrySetText("foundryHQWorkerBadge", workerAlive ? "RUNNING" : "NOT RUNNING");
+    foundrySetText("foundrySystemHealth", runtime.ready && workerAlive ? "HEALTHY" : "CHECK");
+    foundrySetText("foundryProductionConnected", runtime.production_runtime_connected ? "ENABLED" : "DISABLED");
+    renderFoundryActivity(runtime, hq);
+    renderFoundryCandidates(hq);
+    renderFoundryProgress(runtime, hq);
+    renderFoundryChampion(championData, portfolioData);
+}
+updateFoundryStrategyHQ().catch(error => { console.error(error); foundrySetText("foundryHQStatus", "ERROR"); foundrySetText("foundrySystemHealth", "CHECK"); });
+setInterval(() => updateFoundryStrategyHQ().catch(console.error), 15000);
+
         const DASHBOARD_PAGE_INFO = {
             overview: {
                 title: "Overview",
@@ -7435,10 +7856,15 @@ setInterval(() => updatePhase23Evolution().catch(console.error), 15000);
                 description:
                     "Scanner activity, current paper positions, closed outcomes, and scanner health."
             },
-            strategy: {
-                title: "Strategy Lab",
+            legacy: {
+                title: "Legacy Research",
                 description:
-                    "Continuous strategy evolution, research leaderboards, and research intelligence."
+                    "Earlier research systems, Phase 21/23 evolution, and preserved historical strategy evidence."
+            },
+            strategy: {
+                title: "Strategy HQ",
+                description:
+                    "Live Phase 24 Foundry runtime, real research-cycle activity, qualification progress, Strategy Store, and manual Foundry Champion review."
             },
             champion: {
                 title: "Champion & Validation",
@@ -7528,7 +7954,29 @@ setInterval(() => updatePhase23Evolution().catch(console.error), 15000);
             }
         }
 
+        function isolateFoundryHQ(shell) {
+            const panel = document.getElementById("foundryStrategyHQPanel");
+            if (!panel || !shell || panel.parentElement === shell) return;
+            let wrapper = document.getElementById("foundryLivePage");
+            if (!wrapper) {
+                wrapper = document.createElement("section");
+                wrapper.id = "foundryLivePage";
+                wrapper.className = "foundry-live-page";
+                const legacy = document.getElementById("productionAdvancedSurfaces");
+                shell.insertBefore(wrapper, legacy || panel.parentElement);
+            }
+            wrapper.appendChild(panel);
+        }
+
         function dashboardPageForElement(node) {
+            if (node.matches(".control-strip")) {
+                return "trading";
+            }
+
+            if (node.id === "productionAdvancedSurfaces") {
+                return "history";
+            }
+
             if (
                 node.matches(".hero") ||
                 node.matches(".metrics") ||
@@ -7547,10 +7995,16 @@ setInterval(() => updatePhase23Evolution().catch(console.error), 15000);
             }
 
             if (
+                dashboardContainsId(node, "foundryStrategyHQPanel")
+            ) {
+                return "strategy";
+            }
+
+            if (
                 dashboardContainsId(node, "phase23EvolutionPanel") ||
                 dashboardContainsId(node, "phase21ResearchPanel")
             ) {
-                return "strategy";
+                return "legacy";
             }
 
             if (
@@ -7576,7 +8030,7 @@ setInterval(() => updatePhase23Evolution().catch(console.error), 15000);
                 text.includes("strategy research") ||
                 text.includes("overnight strategy research")
             ) {
-                return "strategy";
+                return "legacy";
             }
 
             if (
@@ -7667,7 +8121,7 @@ setInterval(() => updatePhase23Evolution().catch(console.error), 15000);
 
             if (heading) {
                 heading.style.display =
-                    page === "overview"
+                    (page === "overview" || page === "strategy")
                         ? "none"
                         : "flex";
             }
@@ -7725,13 +8179,13 @@ setInterval(() => updatePhase23Evolution().catch(console.error), 15000);
 
             if (!shell) return;
 
+            isolateFoundryHQ(shell);
             splitValidationAndScannerPanels(shell);
 
             Array.from(shell.children).forEach(node => {
                 if (
                     node.id === "dashboardPageNav" ||
                     node.id === "dashboardPageHeading" ||
-                    node.matches(".control-strip") ||
                     node.matches(".footer")
                 ) {
                     return;

@@ -1,0 +1,40 @@
+name: Phase 24 pre-deployment acceptance
+on:
+  push:
+    branches: [phase24-strategy-hq-finish]
+  workflow_dispatch:
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      FOUNDRY_DATA_DIR: ${{ runner.temp }}/foundry-data
+      DATA_DIR: ${{ runner.temp }}/bot-data
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+      - name: Syntax compile
+        run: python -m compileall -q run_bot.py dashboard.py python tests
+      - name: Scanner timeout regression
+        run: pytest -q tests/test_trade_quality_learning.py tests/test_paper_trading.py
+      - name: Phase 24 Foundry acceptance
+        run: pytest -q tests/test_foundry*.py
+      - name: Dashboard and control acceptance
+        run: pytest -q tests -k "dashboard or champion_control or runtime_orchestrator or startup_nonblocking"
+      - name: Full regression suite
+        run: pytest -q
+
+# Pre-deployment acceptance only; does not deploy production.
+# Railway isolated test runner trigger.
+# Test runner command refresh.
+# Acceptance command v2.
+# Acceptance command v3.
+# Acceptance command v4: fixture-independent regression.
+# Acceptance command v5: final matrix.
+# Acceptance command v6: neutralize Railway production env in tests.
