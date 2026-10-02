@@ -8,7 +8,6 @@ from python.production_state_quarantine import (
     ProductionStateQuarantineError,
     find_stale_artifacts,
     quarantine_snapshot,
-    quarantine_and_relocate_stale_artifact,
     validate_or_quarantine_json,
 )
 
@@ -81,22 +80,10 @@ def run_production_preflight(*, data_dir: Path, environ: Mapping[str, str] | Non
         _fail("Active paper account starting balance is not $1000")
     stale = find_stale_artifacts(base)
     if stale:
-        if not quarantine_on_error:
-            _fail("Stale production temp artifacts detected")
-
-        for path in stale:
-            try:
-                quarantine_and_relocate_stale_artifact(
-                    path,
-                    reason="stale production temp artifact",
-                    quarantine_root=base / "backups" / "production_state_quarantine",
-                )
-            except ProductionStateQuarantineError as exc:
-                _fail(str(exc))
-
-        # Fail closed if any stale root-level artifact remains.
-        if find_stale_artifacts(base):
-            _fail("Stale production temp artifacts remain after quarantine")
+        if quarantine_on_error:
+            for path in stale:
+                quarantine_snapshot(path, reason="stale production temp artifact", quarantine_root=base / "backups" / "production_state_quarantine")
+        _fail("Stale production temp artifacts detected")
     return {
         "version": PREFLIGHT_VERSION,
         "status": "PASSED",

@@ -826,14 +826,10 @@ def temporal_features(
     }
 
 
-def repeated_snapshot_features(
-    address: str,
-    *,
-    path: str | Path = MARKET_STATE_PATH,
+def _repeated_snapshot_features_from_history(
+    history: list[dict[str, Any]],
 ) -> dict[str, float | None]:
-    state = load_market_state(path)
-    history = state["tokens"].get(address) or []
-    if not isinstance(history, list) or not history:
+    if not history:
         return {}
 
     latest = history[-1]
@@ -873,6 +869,18 @@ def repeated_snapshot_features(
     return features
 
 
+def repeated_snapshot_features(
+    address: str,
+    *,
+    path: str | Path = MARKET_STATE_PATH,
+) -> dict[str, float | None]:
+    state = load_market_state(path)
+    history = state["tokens"].get(address) or []
+    if not isinstance(history, list):
+        return {}
+    return _repeated_snapshot_features_from_history(history)
+
+
 def attach_features_to_tokens(
     tokens: Iterable[dict[str, Any]],
     *,
@@ -888,13 +896,15 @@ def attach_features_to_tokens(
         history = state["tokens"].get(address) or []
         if not history:
             continue
-        snapshot = history[-1]
-        features = temporal_features(snapshot)
-        repeated = repeated_snapshot_features(
-            address,
-            path=market_path,
+        # Reuse the market state loaded once above.  The old
+        # implementation called repeated_snapshot_features() here,
+        # which re-read and parsed the entire market JSON once per
+        # token.  Production market state can be tens of MB, turning
+        # a small token batch into hundreds of MB of redundant JSON
+        # parsing every scan.
+        features = _repeated_snapshot_features_from_history(
+            history
         )
-        features.update(repeated)
         token["phase22_features"] = features
         attached += 1
 
