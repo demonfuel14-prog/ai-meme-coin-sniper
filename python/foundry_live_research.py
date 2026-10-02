@@ -84,14 +84,22 @@ SNAPSHOT_FIELDS = (
     "breakout",
     "pullback",
     "buy_pressure",
+    "confirmation_quality",
     "momentum_acceleration",
+    "buy_pressure_5m",
+    "price_change_5m_pct",
+    "price_change_1m_pct",
     "liquidity_usd",
     "liquidity_stable",
     "liquidity_deteriorating",
+    "liquidity_quality_score",
     "risk_grade",
+    "risk_score",
     "regime",
     "setup_quality",
+    "same_regime_open_positions",
     "expected_slippage_pct",
+    "expected_round_trip_cost_pct",
     "expected_latency_ms",
     "expected_after_cost_edge_pct",
 )
@@ -307,8 +315,25 @@ def _snapshot_from_context(context: Any):
             "buy_pressure",
             "buy_pressure_24h",
         ),
+        "confirmation_quality": (
+            "confirmation_quality",
+            "confirmation_score",
+            "entry_confirmation_score",
+        ),
         "momentum_acceleration": (
             "momentum_acceleration",
+        ),
+        "buy_pressure_5m": (
+            "buy_pressure_5m",
+            "m5_buy_pressure",
+        ),
+        "price_change_5m_pct": (
+            "price_change_5m_pct",
+            "price_change_m5_pct",
+        ),
+        "price_change_1m_pct": (
+            "price_change_1m_pct",
+            "price_change_m1_pct",
         ),
         "liquidity_usd": (
             "liquidity_usd",
@@ -320,9 +345,18 @@ def _snapshot_from_context(context: Any):
         "liquidity_deteriorating": (
             "liquidity_deteriorating",
         ),
+        "liquidity_quality_score": (
+            "liquidity_quality_score",
+            "liquidity_score",
+            "quality_score",
+        ),
         "risk_grade": (
             "risk_grade",
             "risk_classification",
+        ),
+        "risk_score": (
+            "risk_score",
+            "token_risk_score",
         ),
         "regime": (
             "regime",
@@ -331,8 +365,16 @@ def _snapshot_from_context(context: Any):
         "setup_quality": (
             "setup_quality",
         ),
+        "same_regime_open_positions": (
+            "same_regime_open_positions",
+            "open_positions_same_regime",
+        ),
         "expected_slippage_pct": (
             "expected_slippage_pct",
+        ),
+        "expected_round_trip_cost_pct": (
+            "expected_round_trip_cost_pct",
+            "round_trip_cost_pct",
         ),
         "expected_latency_ms": (
             "expected_latency_ms",
