@@ -1,7 +1,5 @@
 name: Phase 24 pre-deployment acceptance
 on:
-  push:
-    branches: [phase24-strategy-hq-finish]
   workflow_dispatch:
 jobs:
   acceptance:
@@ -31,6 +29,9 @@ jobs:
         run: pytest -q
 
 # Pre-deployment acceptance only; does not deploy production.
+# Manual-only by design: prevents branch/push churn from generating duplicate
+# no-job GitHub Actions runs and failure-notification spam. Railway remains the
+# automatic isolated predeploy gate for code changes.
 # Railway isolated test runner trigger.
 # Test runner command refresh.
 # Acceptance command v2.
