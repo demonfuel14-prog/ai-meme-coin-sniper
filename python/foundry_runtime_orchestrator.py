@@ -263,6 +263,7 @@ def _worker_loop(interval_seconds: int) -> None:
                     f"candidates={cycle_state.get('candidate_population')} "
                     f"evaluations={cycle_state.get('candidate_evaluations_this_cycle')} "
                     f"outcomes={cycle_state.get('counterfactual_outcomes_this_cycle')} "
+                    f"closed_trades={cycle_state.get('closed_counterfactual_trades_this_cycle')} "
                     f"actions={cycle_state.get('candidate_actions_this_cycle')} "
                     f"missing={cycle_state.get('missing_features_this_cycle')} "
                     f"reasons={cycle_state.get('rejection_reasons_this_cycle')}"
