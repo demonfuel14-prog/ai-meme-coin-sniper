@@ -102,6 +102,9 @@ SNAPSHOT_FIELDS = (
     "expected_round_trip_cost_pct",
     "expected_latency_ms",
     "expected_after_cost_edge_pct",
+    "volume_velocity_ratio_m5_vs_h1",
+    "token_age_minutes",
+    "transactions_24h",
 )
 
 
@@ -381,6 +384,15 @@ def _snapshot_from_context(context: Any):
         ),
         "expected_after_cost_edge_pct": (
             "expected_after_cost_edge_pct",
+        ),
+        "volume_velocity_ratio_m5_vs_h1": (
+            "volume_velocity_ratio_m5_vs_h1",
+        ),
+        "token_age_minutes": (
+            "token_age_minutes",
+        ),
+        "transactions_24h": (
+            "transactions_24h",
         ),
     }
 
