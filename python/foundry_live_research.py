@@ -1582,6 +1582,45 @@ def run_live_research_cycle(
         :max_work
     ]
 
+    # Keep chronological backlog progress, but do not let a long run of
+    # obviously non-enterable historical observations starve the Foundry of
+    # executable research forever. Search a bounded decision-time-only
+    # lookahead for one opportunity where at least one candidate can ENTER.
+    # No future price/outcome information is consulted for this scheduling.
+    entry_probe_lookahead = max(
+        max_work,
+        int(os.environ.get("FOUNDRY_ENTRY_PROBE_LOOKAHEAD", "200")),
+    )
+    if work_ids:
+        selected_set = set(selected_work)
+        has_enterable_selected = False
+        for probe_id in selected_work:
+            probe_context = context_by_id.get(probe_id)
+            if probe_context is None:
+                continue
+            probe_batch = evaluate_swarm_on_opportunity(
+                plan,
+                _snapshot_from_context(probe_context),
+            )
+            if any(item.action == "ENTER" for item in probe_batch.candidate_evaluations):
+                has_enterable_selected = True
+                break
+
+        if not has_enterable_selected:
+            for probe_id in work_ids[max_work:entry_probe_lookahead]:
+                if probe_id in selected_set:
+                    continue
+                probe_context = context_by_id.get(probe_id)
+                if probe_context is None:
+                    continue
+                probe_batch = evaluate_swarm_on_opportunity(
+                    plan,
+                    _snapshot_from_context(probe_context),
+                )
+                if any(item.action == "ENTER" for item in probe_batch.candidate_evaluations):
+                    selected_work.append(probe_id)
+                    break
+
     candidate_by_id = {
         candidate.candidate_id:
             candidate
