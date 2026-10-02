@@ -55,6 +55,7 @@ class ExitPlan:
     stop_loss_pct: float = 0.10
     take_profit_pct: float = 0.20
     trailing_activation_pct: float = 0.08
+    trailing_stop_activation_pct: float = 0.0
     trailing_distance_pct: float = 0.04
     break_even_activation_pct: float = 0.06
     partial_take_profit_pct: float = 0.10
@@ -70,7 +71,7 @@ class ExitPlan:
             raise ValueError(f"unsupported exit architecture: {self.architecture}")
         for name in (
             "stop_loss_pct", "take_profit_pct", "trailing_activation_pct",
-            "trailing_distance_pct", "break_even_activation_pct",
+            "trailing_stop_activation_pct", "trailing_distance_pct", "break_even_activation_pct",
             "partial_take_profit_pct", "dynamic_tighten_after_pct",
             "dynamic_stop_pct",
         ):
@@ -271,7 +272,7 @@ def _exit_signal(
             return "trailing_profit", 1.0
 
     elif plan.architecture == "trailing_stop":
-        if bar_index > 0 and current_price <= trailing_price:
+        if high_ret >= plan.trailing_stop_activation_pct and current_price <= trailing_price:
             return "trailing_stop", 1.0
 
     elif plan.architecture == "hybrid":
