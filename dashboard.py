@@ -7751,7 +7751,7 @@ function renderFoundryActivity(runtime, hq) {
 }
 
 function renderFoundryCandidates(hq) {
-    const rows = Array.isArray(hq.top_candidates) ? hq.top_candidates : [];\n    const qualifiedRows = Array.isArray(hq.top_discoveries) ? hq.top_discoveries : [];
+    const rows = Array.isArray(hq.top_candidates) ? hq.top_candidates : [];\n    const qualifiedRows = (Array.isArray(hq.top_discoveries) ? hq.top_discoveries : []).filter(row => String(row.status || "").toUpperCase() === "QUALIFIED");
     const body = document.getElementById("foundryHQCandidateRows");
     const select = document.getElementById("foundryPromotionSelect");
     const review = document.getElementById("foundryReviewButton");
