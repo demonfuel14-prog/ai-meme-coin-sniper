@@ -862,9 +862,9 @@ def test_38_exit_search_dimensions_complete():
         <= paths
     )
 
-def test_39_phase24_profitability_genome_has_exactly_56_dimensions():
+def test_39_phase24_profitability_genome_has_exactly_60_dimensions():
     registry = build_search_space_registry()
-    assert len(registry.dimensions) == 56
+    assert len(registry.dimensions) == 60
 
 
 def test_40_nine_profitability_dimensions_registered():
@@ -880,6 +880,10 @@ def test_40_nine_profitability_dimensions_registered():
         "portfolio.max_same_regime_positions",
         "execution.max_expected_round_trip_cost_pct",
         "execution.min_edge_to_cost_ratio",
+        "entry.min_volume_velocity_ratio",
+        "entry.min_transactions_24h",
+        "entry.min_token_age_minutes",
+        "entry.max_token_age_minutes",
     } <= paths
 
 
@@ -904,3 +908,21 @@ def test_42_edge_to_cost_ratio_must_be_nonnegative():
         execution=replace(baseline.execution, min_edge_to_cost_ratio=-0.1),
     )
     assert "execution.min_edge_to_cost_ratio_negative" in validate_genome(invalid)
+
+
+def test_43_activity_and_age_bounds_are_enforced():
+    baseline = build_default_genome()
+    invalid = replace(
+        baseline,
+        entry=replace(
+            baseline.entry,
+            min_volume_velocity_ratio=-0.1,
+            min_transactions_24h=-1,
+            min_token_age_minutes=60.0,
+            max_token_age_minutes=30.0,
+        ),
+    )
+    errors = validate_genome(invalid)
+    assert "entry.min_volume_velocity_ratio_negative" in errors
+    assert "entry.min_transactions_24h_negative" in errors
+    assert "entry.token_age_bounds_invalid" in errors
