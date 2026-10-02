@@ -794,6 +794,34 @@ def evaluate_candidate(
                 "buy_pressure_below_threshold",
             )
 
+    minimum_volume_velocity = float(_field(entry, "min_volume_velocity_ratio", 0.0))
+    if minimum_volume_velocity > 0.0:
+        if snapshot.volume_velocity_ratio_m5_vs_h1 is None:
+            _append_missing(missing, "volume_velocity_ratio_m5_vs_h1")
+        elif snapshot.volume_velocity_ratio_m5_vs_h1 < minimum_volume_velocity:
+            rejected = True
+            _append_reason(reasons, "volume_velocity_below_threshold")
+
+    minimum_transactions = int(_field(entry, "min_transactions_24h", 0))
+    if minimum_transactions > 0:
+        if snapshot.transactions_24h is None:
+            _append_missing(missing, "transactions_24h")
+        elif snapshot.transactions_24h < minimum_transactions:
+            rejected = True
+            _append_reason(reasons, "transactions_24h_below_threshold")
+
+    minimum_token_age = float(_field(entry, "min_token_age_minutes", 0.0))
+    maximum_token_age = float(_field(entry, "max_token_age_minutes", 1000000000.0))
+    if minimum_token_age > 0.0 or maximum_token_age < 1000000000.0:
+        if snapshot.token_age_minutes is None:
+            _append_missing(missing, "token_age_minutes")
+        elif snapshot.token_age_minutes < minimum_token_age:
+            rejected = True
+            _append_reason(reasons, "token_too_new")
+        elif snapshot.token_age_minutes > maximum_token_age:
+            rejected = True
+            _append_reason(reasons, "token_too_old")
+
     minimum_confirmation_quality = float(_field(entry, "min_confirmation_quality", 0.0))
     if minimum_confirmation_quality > 0.0:
         if snapshot.confirmation_quality is None:
