@@ -1531,6 +1531,9 @@ def run_live_research_cycle(
     evaluated_opportunities = 0
     candidate_evaluations = 0
     counterfactual_outcomes = 0
+    cycle_action_counts = {"ENTER": 0, "WAIT": 0, "REJECT": 0}
+    cycle_missing_features: dict[str, int] = {}
+    cycle_rejection_reasons: dict[str, int] = {}
 
     for opportunity_id in selected_work:
         opportunity = opportunity_by_id.get(
@@ -1667,6 +1670,18 @@ def run_live_research_cycle(
                 )
                 + 1
             )
+            cycle_action_counts[evaluation.action] = (
+                cycle_action_counts.get(evaluation.action, 0) + 1
+            )
+            for feature_name in evaluation.missing_required_features:
+                cycle_missing_features[feature_name] = (
+                    cycle_missing_features.get(feature_name, 0) + 1
+                )
+            for reason in evaluation.reasons:
+                if reason != "all_candidate_entry_gates_passed":
+                    cycle_rejection_reasons[reason] = (
+                        cycle_rejection_reasons.get(reason, 0) + 1
+                    )
 
             candidate_state.setdefault(
                 "opportunity_fingerprints",
@@ -2253,6 +2268,12 @@ def run_live_research_cycle(
             candidate_evaluations,
         "counterfactual_outcomes_this_cycle":
             counterfactual_outcomes,
+        "candidate_actions_this_cycle":
+            cycle_action_counts,
+        "missing_features_this_cycle":
+            dict(sorted(cycle_missing_features.items())),
+        "rejection_reasons_this_cycle":
+            dict(sorted(cycle_rejection_reasons.items())),
         "market_paths_available":
             len(paths),
         "validation_candidates":

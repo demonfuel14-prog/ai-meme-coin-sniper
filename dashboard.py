@@ -1,4 +1,4 @@
-from flask import Flask, jsonify, render_template_string, request
+from flask import Flask, jsonify, make_response, render_template_string, request
 from python.phase23_evolution_engine import (
     status as phase23_status,
     promote_top5_strategy as phase23_promote_top5,
@@ -1148,7 +1148,11 @@ def profitability_first_evolution_dashboard_data():
 
 @app.route("/")
 def dashboard():
-    return render_template_string(DASHBOARD_HTML)
+    response = make_response(render_template_string(DASHBOARD_HTML))
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
+    return response
 
 @app.route("/api/emergency-stop/status")
 def emergency_stop_status():
