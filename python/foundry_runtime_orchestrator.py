@@ -245,7 +245,15 @@ def _worker_loop(interval_seconds: int) -> None:
     while not _stop.is_set():
         try:
             with _lock:
-                run_foundry_cycle()
+                cycle_state = run_foundry_cycle()
+                print(
+                    "Phase 24 Foundry cycle: "
+                    f"{cycle_state.get('status')} "
+                    f"generation={cycle_state.get('generation')} "
+                    f"cycle={cycle_state.get('cycle_count')} "
+                    f"candidates={cycle_state.get('candidate_population')} "
+                    f"evaluations={cycle_state.get('candidate_evaluations_this_cycle')}"
+                )
         except Exception as exc:
             path = _data_path("foundry_orchestrator_state.json")
             current = _read_state(path)
@@ -262,6 +270,10 @@ def _worker_loop(interval_seconds: int) -> None:
                 "wallet_authority": False,
             })
             _atomic_write(path, current)
+            print(
+                "Phase 24 Foundry cycle error: "
+                + current["last_error"]
+            )
         if _stop.wait(interval_seconds):
             return
 
