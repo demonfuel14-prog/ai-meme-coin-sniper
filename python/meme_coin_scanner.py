@@ -1,6 +1,7 @@
 import argparse
 import json
 import os
+import time
 from pathlib import Path
 from typing import Any
 from python.storage_paths import data_path
@@ -71,6 +72,21 @@ except ModuleNotFoundError:
     from paper_trading import PaperTrader, PaperTradingError
     from strategy import calculate_score
 
+
+
+# Diagnostic-only monotonic stage timing. This does not alter trading decisions.
+_DIAG_STARTED = time.monotonic()
+_DIAG_LAST = _DIAG_STARTED
+
+def _diag_stage(name: str) -> None:
+    global _DIAG_LAST
+    now = time.monotonic()
+    print(
+        f"[SCANNER TIMING] {name}: "
+        f"stage={now - _DIAG_LAST:.3f}s total={now - _DIAG_STARTED:.3f}s",
+        flush=True,
+    )
+    _DIAG_LAST = now
 
 # ---------------- SETTINGS ----------------
 
@@ -450,6 +466,8 @@ dashboard_tokens = []
 scan_errors = []
 
 
+_diag_stage("startup_and_state_load_complete")
+
 # ---------------- GET TOKEN PROFILES ----------------
 
 try:
@@ -467,6 +485,8 @@ except Exception as error:
     print(error)
     raise SystemExit(1)
 
+
+_diag_stage("token_profile_request_complete")
 
 # ---------------- SOLANA TOKENS ----------------
 
@@ -523,6 +543,8 @@ for active_trader in (
 
         if address and address not in solana_tokens:
             solana_tokens.append(address)
+
+_diag_stage("candidate_address_collection_complete")
 
 # ---------------- ANALYZE ----------------
 
@@ -820,6 +842,8 @@ for token_address in solana_tokens:
         print()
 
 
+_diag_stage("serial_token_pair_requests_complete")
+
 # ---------------- SAVE SCANNER STATE ----------------
 
 new_dashboard_tokens = [
@@ -841,6 +865,8 @@ print()
 print("======================")
 print("✅ Scan complete.")
 print("======================")
+
+_diag_stage("scanner_state_save_complete")
 
 # --------------- CHAMPION VS CHALLENGER SHADOW TRADING ---------------
 
@@ -952,6 +978,8 @@ for token in analyzed_tokens:
         )
 
 
+_diag_stage("champion_challenger_shadow_complete")
+
 # ---------------- PHASE 22 MARKET INTELLIGENCE ----------------
 
 try:
@@ -969,6 +997,8 @@ except Exception as error:
         "error": str(error),
     }
 
+_diag_stage("phase22_market_snapshot_complete")
+
 # Observe existing rejected candidates BEFORE the Step 1
 # scanner updater so expired samples are censored first.
 try:
@@ -980,6 +1010,8 @@ except Exception as error:
         "simulation_only": True,
         "error": str(error),
     }
+
+_diag_stage("phase22_pending_observer_complete")
 
 # ---------------- PHASE 22 COUNTERFACTUAL RESEARCH ----------------
 
@@ -1000,6 +1032,8 @@ except Exception as error:
         "error": str(error),
     }
 
+
+_diag_stage("phase22_counterfactual_record_complete")
 
 # ---------------- PHASE 22 RESEARCH CYCLE ----------------
 
@@ -1024,6 +1058,8 @@ except Exception as error:
         "error": str(error),
     }
 
+
+_diag_stage("phase22_research_cycle_complete")
 
 # ---------------- PAPER TRADING ----------------
 
@@ -1439,3 +1475,7 @@ if paper_trader is not None:
             "❌ Paper trading update failed:"
         )
         print(error)
+
+
+_diag_stage("true_process_end")
+print("[SCANNER TIMING] TRUE SCAN PROCESS COMPLETE", flush=True)
