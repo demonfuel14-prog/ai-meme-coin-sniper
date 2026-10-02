@@ -1121,6 +1121,31 @@ def evaluate_candidate(
             rejected = True
             _append_reason(reasons, "expected_round_trip_cost_too_high")
 
+    minimum_edge_to_cost_ratio = float(
+        _field(
+            execution,
+            "min_edge_to_cost_ratio",
+            0.0,
+        )
+    )
+
+    if minimum_edge_to_cost_ratio > 0.0:
+        if snapshot.expected_round_trip_cost_pct is None:
+            _append_missing(missing, "expected_round_trip_cost_pct")
+        elif snapshot.expected_after_cost_edge_pct is None:
+            _append_missing(missing, "expected_after_cost_edge_pct")
+        elif snapshot.expected_round_trip_cost_pct <= 0.0:
+            if snapshot.expected_after_cost_edge_pct < 0.0:
+                rejected = True
+                _append_reason(reasons, "edge_to_cost_ratio_below_threshold")
+        elif (
+            snapshot.expected_after_cost_edge_pct
+            / snapshot.expected_round_trip_cost_pct
+            < minimum_edge_to_cost_ratio
+        ):
+            rejected = True
+            _append_reason(reasons, "edge_to_cost_ratio_below_threshold")
+
     minimum_after_cost_edge = float(
         _field(
             execution,
