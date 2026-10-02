@@ -1542,6 +1542,12 @@ def run_live_research_cycle(
                 opportunity_id
             )
 
+    # Live Foundry is intentionally bounded to a small number of
+    # opportunities per cycle. Prioritize the newest unprocessed opportunity
+    # so the active swarm actually evaluates current forward evidence instead
+    # of spending weeks draining the oldest historical backlog first.
+    # This ordering uses observation time only; it does not inspect outcomes,
+    # scores, or future prices.
     work_ids.sort(
         key=lambda opportunity_id: (
             str(
@@ -1550,7 +1556,8 @@ def run_live_research_cycle(
                 ].observed_at
             ),
             opportunity_id,
-        )
+        ),
+        reverse=True,
     )
 
     max_work = int(
