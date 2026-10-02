@@ -4121,8 +4121,8 @@ DASHBOARD_HTML = """
       <div class="foundry-box-head"><h3>↗ Top 5 Strategy Candidates</h3><span id="foundryHQCandidateCount">0 tracked</span></div>
       <div class="foundry-table-wrap">
         <table class="foundry-table">
-          <thead><tr><th>Strategy</th><th>Stage</th><th>Score</th><th>Evidence</th><th>Action</th></tr></thead>
-          <tbody id="foundryHQCandidateRows"><tr><td colspan="5">Waiting for Strategy Store…</td></tr></tbody>
+          <thead><tr><th>Strategy</th><th>Stage</th><th>Win Rate</th><th>Fees Paid</th><th>Realized P&amp;L</th><th>PF</th></tr></thead>
+          <tbody id="foundryHQCandidateRows"><tr><td colspan="6">Waiting for Strategy Store…</td></tr></tbody>
         </table>
       </div>
     </article>
@@ -7759,10 +7759,18 @@ function renderFoundryCandidates(hq) {
     foundrySetText("foundryHQCandidateCount", rows.length + " tracked");
     if (body) {
         body.innerHTML = rows.length ? rows.map(row => {
-            const q = row.qualification || {};
-            const evidence = row.evidence_fingerprint || "—";
-            return `<tr><td><strong>${foundryEscape(row.strategy_id)}</strong></td><td><span class="foundry-stage">${foundryEscape(row.status || "PROMISING")}</span></td><td>${foundryEscape(Number(q.score || 0).toFixed(2))}</td><td title="${foundryEscape(evidence)}">VERIFIED</td><td><button type="button" onclick="viewFoundryStrategy('${foundryEscape(row.strategy_id)}')">VIEW</button></td></tr>`;
-        }).join("") : `<tr><td colspan="5"><div class="foundry-empty"><strong>No active strategy candidates yet.</strong><br>The live Top 5 will appear here as Foundry gathers evidence.</div></td></tr>`;
+            const p = row.performance || {};
+            const trades = Number(p.executed_trades || 0);
+            const winRate = trades > 0 && Number.isFinite(Number(p.win_rate_pct)) ? Number(p.win_rate_pct).toFixed(1) + "%" : "—";
+            const fees = trades > 0 && Number.isFinite(Number(p.total_fees_usd)) ? foundryMoney(p.total_fees_usd) : "—";
+            const pnl = trades > 0 && Number.isFinite(Number(p.total_net_pnl_usd)) ? foundryMoney(p.total_net_pnl_usd) : "—";
+            let pf = "—";
+            if (trades > 0 && p.profit_factor !== null && p.profit_factor !== undefined) {
+                const pfNumber = Number(p.profit_factor);
+                pf = Number.isFinite(pfNumber) ? pfNumber.toFixed(2) : "∞";
+            }
+            return `<tr><td><strong>${foundryEscape(row.strategy_id)}</strong></td><td><span class="foundry-stage">${foundryEscape(row.status || "PROMISING")}</span></td><td>${foundryEscape(winRate)}</td><td>${foundryEscape(fees)}</td><td>${foundryEscape(pnl)}</td><td>${foundryEscape(pf)}</td></tr>`;
+        }).join("") : `<tr><td colspan="6"><div class="foundry-empty"><strong>No active strategy candidates yet.</strong><br>The live Top 5 will appear here as Foundry gathers evidence.</div></td></tr>`;
     }
     if (select) {
         select.innerHTML = rows.length ? `<option value="">Select a QUALIFIED strategy…</option>` + rows.map(row => `<option value="${foundryEscape(row.strategy_id)}">${foundryEscape(row.strategy_id)} · score ${Number((row.qualification || {}).score || 0).toFixed(2)}</option>`).join("") : `<option value="">No qualified strategies yet</option>`;
