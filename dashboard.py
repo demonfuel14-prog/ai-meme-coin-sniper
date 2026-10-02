@@ -3216,6 +3216,7 @@ DASHBOARD_HTML = """
                 class="dashboard-tab"
                 type="button"
                 data-page-target="strategy"
+                data-legacy-label="Strategy Lab"
             >Strategy HQ</button>
 
             <button
@@ -4022,6 +4023,25 @@ DASHBOARD_HTML = """
         </div>
     </div>
 
+<div class="card" id="foundryStrategyHQPanel" style="margin-bottom:18px;">
+  <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;">
+    <div><h3 style="margin-bottom:4px;">Phase 24 Autonomous Strategy Foundry — Strategy HQ</h3><div class="muted">Research-only command center · manual Champion activation only · Phase 23 evidence preserved underneath</div></div>
+    <span id="foundryHQStatus" class="status-pill">LOADING</span>
+  </div>
+  <div class="grid" style="margin-top:14px;">
+    <div><strong>Strategies</strong><br><span id="foundryHQStrategies">0</span></div>
+    <div><strong>Promising</strong><br><span id="foundryHQPromising">0</span></div>
+    <div><strong>Validation</strong><br><span id="foundryHQValidation">0</span></div>
+    <div><strong>Sealed Testing</strong><br><span id="foundryHQSealed">0</span></div>
+    <div><strong>Qualified</strong><br><span id="foundryHQQualified">0</span></div>
+    <div><strong>Auto Switch</strong><br><span>DISABLED</span></div>
+  </div>
+  <div style="margin-top:14px;"><strong>Foundry Command Center · Research Labs · Top Discoveries · Champion vs Candidates · Exit Intelligence Lab · Market & Coin Intelligence · Strategy Store · Research Evidence · System Health</strong></div>
+  <div id="foundryHQDiscoveries" class="muted" style="margin-top:10px;">No qualified discoveries yet.</div>
+  <div style="margin-top:12px;"><button id="foundryHQRollbackButton" type="button" onclick="rollbackFoundryChampion()">ROLL BACK FOUNDRY CHAMPION</button></div>
+</div>
+
+
 <section id="experimentDatabasePanel">
     <h2>🧠 Experiment Database — Historical Memory</h2>
 
@@ -4120,23 +4140,6 @@ DASHBOARD_HTML = """
 
 
     
-<div class="card" id="foundryStrategyHQPanel" style="margin-bottom:18px;">
-  <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;">
-    <div><h3 style="margin-bottom:4px;">Phase 24 Autonomous Strategy Foundry — Strategy HQ</h3><div class="muted">Research-only command center · manual Champion activation only · Phase 23 evidence preserved underneath</div></div>
-    <span id="foundryHQStatus" class="status-pill">LOADING</span>
-  </div>
-  <div class="grid" style="margin-top:14px;">
-    <div><strong>Strategies</strong><br><span id="foundryHQStrategies">0</span></div>
-    <div><strong>Promising</strong><br><span id="foundryHQPromising">0</span></div>
-    <div><strong>Validation</strong><br><span id="foundryHQValidation">0</span></div>
-    <div><strong>Sealed Testing</strong><br><span id="foundryHQSealed">0</span></div>
-    <div><strong>Qualified</strong><br><span id="foundryHQQualified">0</span></div>
-    <div><strong>Auto Switch</strong><br><span>DISABLED</span></div>
-  </div>
-  <div style="margin-top:14px;"><strong>Foundry Command Center · Research Labs · Top Discoveries · Champion vs Candidates · Exit Intelligence Lab · Market & Coin Intelligence · Strategy Store · Research Evidence · System Health</strong></div>
-  <div id="foundryHQDiscoveries" class="muted" style="margin-top:10px;">No qualified discoveries yet.</div>
-  <div style="margin-top:12px;"><button id="foundryHQRollbackButton" type="button" onclick="rollbackFoundryChampion()">ROLL BACK FOUNDRY CHAMPION</button></div>
-</div>
 
 
 <div class="card" id="phase23EvolutionPanel" hidden style="display:none;margin-bottom:18px;">
