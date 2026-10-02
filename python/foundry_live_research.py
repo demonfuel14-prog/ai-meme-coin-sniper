@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict, is_dataclass
+from collections import deque
 from datetime import datetime, timedelta, timezone
 import hashlib
 import inspect
@@ -1198,11 +1199,17 @@ def _load_stable_evidence(
                 )
             )
 
-            return tuple(
-                iter_deduplicated_evidence(
-                    deduplicated_sources
-                )
-            )
+            max_market = int(os.environ.get("FOUNDRY_MAX_MARKET_EVIDENCE_RECORDS", "2000"))
+            if max_market < 100:
+                raise ValueError("FOUNDRY_MAX_MARKET_EVIDENCE_RECORDS must be >= 100")
+            market = deque(maxlen=max_market)
+            correlated = []
+            for record in iter_deduplicated_evidence(deduplicated_sources):
+                if record.source_kind == "market_observation":
+                    market.append(record)
+                else:
+                    correlated.append(record)
+            return tuple(market) + tuple(correlated)
 
         except RuntimeError as exc:
             if (

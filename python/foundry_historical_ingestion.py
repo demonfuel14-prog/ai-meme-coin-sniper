@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import ijson
 import sqlite3
 
 from dataclasses import asdict, dataclass
@@ -1270,6 +1271,28 @@ def _iter_sqlite_records(
         connection.close()
 
 
+def _iter_market_json_stream(path: Path) -> Iterator[tuple[str, dict[str, Any], str | None, str, dict[str, Any]]]:
+    """Stream phase22 market observations without materializing the full JSON document."""
+    with path.open("rb") as handle:
+        for token_key, bucket in ijson.kvitems(handle, "tokens"):
+            token_text = str(token_key)
+            if isinstance(bucket, list):
+                for index, item in enumerate(bucket):
+                    yield (f"tokens/{token_text}/{index}", _mapping(item), token_text, "market_observation", {})
+                continue
+            if isinstance(bucket, Mapping):
+                nested_key = None
+                for candidate in ("observations", "snapshots", "history", "records"):
+                    if isinstance(bucket.get(candidate), list):
+                        nested_key = candidate
+                        break
+                if nested_key is not None:
+                    for index, item in enumerate(bucket[nested_key]):
+                        yield (f"tokens/{token_text}/{nested_key}/{index}", _mapping(item), token_text, "market_observation", {})
+                    continue
+            yield (f"tokens/{token_text}", _mapping(bucket), token_text, "market_observation", {})
+
+
 def iter_normalized_source(
     descriptor: SourceDescriptor,
 ) -> Iterator[
@@ -1362,13 +1385,15 @@ def iter_normalized_source(
                 )
 
     else:
-        with path.open(
-            "r",
-            encoding="utf-8",
-        ) as handle:
-            document = json.load(
-                handle
-            )
+        if descriptor.source_kind == "market_observation" and descriptor.basename == "phase22_market_observations.json":
+            records = _iter_market_json_stream(path)
+        else:
+            with path.open(
+                "r",
+                encoding="utf-8",
+            ) as handle:
+                document = json.load(handle)
+            records = _iter_json_records(document, descriptor)
 
         for (
             locator,
@@ -1376,10 +1401,7 @@ def iter_normalized_source(
             token_key,
             record_kind,
             context,
-        ) in _iter_json_records(
-            document,
-            descriptor,
-        ):
+        ) in records:
             yield _normalize_record(
                 descriptor=descriptor,
                 locator=locator,

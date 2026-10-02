@@ -3,3 +3,4 @@ Flask
 python-dotenv
 tzdata
 waitress
+ijson==3.4.0.post0
