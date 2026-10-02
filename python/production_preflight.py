@@ -80,10 +80,20 @@ def run_production_preflight(*, data_dir: Path, environ: Mapping[str, str] | Non
         _fail("Active paper account starting balance is not $1000")
     stale = find_stale_artifacts(base)
     if stale:
-        if quarantine_on_error:
-            for path in stale:
-                quarantine_snapshot(path, reason="stale production temp artifact", quarantine_root=base / "backups" / "production_state_quarantine")
-        _fail("Stale production temp artifacts detected")
+        if not quarantine_on_error:
+            _fail("Stale production temp artifacts detected")
+        recovered: list[str] = []
+        for path in stale:
+            quarantine_snapshot(path, reason="stale production temp artifact", quarantine_root=base / "backups" / "production_state_quarantine")
+            # quarantine_snapshot verifies a byte-for-byte copy before returning.
+            # A stale atomic-write scratch file is not authoritative state; once
+            # preserved in quarantine, remove it from the active production root
+            # so the same artifact cannot permanently brick every restart.
+            path.unlink()
+            recovered.append(path.name)
+        remaining = find_stale_artifacts(base)
+        if remaining:
+            _fail("Stale production temp artifacts remain after quarantine")
     return {
         "version": PREFLIGHT_VERSION,
         "status": "PASSED",
@@ -92,4 +102,5 @@ def run_production_preflight(*, data_dir: Path, environ: Mapping[str, str] | Non
         "epoch_id": lineage["epoch_id"],
         "validation_run_id": lineage.get("validation_run_id"),
         "automatic_champion_promotion_allowed": False,
+        "recovered_stale_artifacts": recovered if "recovered" in locals() else [],
     }
