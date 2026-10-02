@@ -185,7 +185,7 @@ class ExitGenome:
 @dataclass(frozen=True)
 class PortfolioGenome:
     max_concurrent_positions: int = 5
-    max_same_regime_positions: int = 5
+    max_same_regime_positions: int = 0
 
     cooldown_minutes: int = 0
 
@@ -634,8 +634,8 @@ def validate_genome(
             "portfolio.max_concurrent_positions_nonpositive"
         )
 
-    if genome.portfolio.max_same_regime_positions <= 0:
-        errors.append("portfolio.max_same_regime_positions_nonpositive")
+    if genome.portfolio.max_same_regime_positions < 0:
+        errors.append("portfolio.max_same_regime_positions_negative")
 
     if (
         genome.portfolio.cooldown_minutes
