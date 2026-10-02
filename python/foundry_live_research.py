@@ -2057,6 +2057,18 @@ def run_live_research_cycle(
             qualification_payload
         )
 
+        # Persist real research performance for Strategy HQ. These values
+        # come only from completed counterfactual training outcomes.
+        total_fees_usd = sum(
+            float(_number(row.get("total_fees_usd")) or 0.0)
+            for row in training_rows
+            if row.get("status") == "closed"
+        )
+        record["performance"] = _safe_value({
+            **performance,
+            "total_fees_usd": total_fees_usd,
+        })
+
         record[
             "evidence_fingerprint"
         ] = _stable_hash(
