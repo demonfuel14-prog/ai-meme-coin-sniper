@@ -16,6 +16,9 @@ from python.foundry_candidate_evaluation import (
     build_feature_snapshot,
     evaluate_swarm_on_opportunity,
 )
+from python.strategy import calculate_score
+from python.token_risk_engine import TokenRiskEngine
+
 from python.foundry_counterfactual_execution import (
     ExecutionAssumptions,
     ExitPlan,
@@ -412,6 +415,51 @@ def _snapshot_from_context(context: Any):
     # these fields, so leaving them None made every candidate with execution
     # gates WAIT forever. Use the declared research execution assumptions
     # rather than inventing market data.
+    # Reconstruct canonical decision-time scanner score from the raw
+    # market fields used by the production scanner. A generic historical
+    # "score" field can be absent or belong to a different research layer.
+    liquidity_for_score = _number(_pick(features, "liquidity_usd", "liquidity"))
+    volume_for_score = _number(_pick(features, "volume_24h_usd", "volume_24h", "volume_usd"))
+    buys_for_score = _number(_pick(features, "buys_24h", "buys", "buy_count_24h"))
+    sells_for_score = _number(_pick(features, "sells_24h", "sells", "sell_count_24h"))
+    if all(value is not None for value in (liquidity_for_score, volume_for_score, buys_for_score, sells_for_score)):
+        values["base_score"] = calculate_score(
+            liquidity_for_score,
+            volume_for_score,
+            buys_for_score,
+            sells_for_score,
+        )
+
+    # Token-risk intelligence is computed only from fields available at the
+    # decision timestamp. The engine explicitly marks unavailable on-chain
+    # checks rather than fabricating them.
+    if values.get("risk_grade") is None or values.get("risk_score") is None:
+        price_for_risk = _number(_pick(features, "price", "price_usd", "current_price", "market_price"))
+        if all(value is not None for value in (price_for_risk, liquidity_for_score, volume_for_score, buys_for_score, sells_for_score)):
+            try:
+                risk = TokenRiskEngine().assess({
+                    "timestamp": context.decision_at,
+                    "address": str(getattr(context, "token_address", None) or context.opportunity_id),
+                    "name": str(_pick(features, "name", "token_name") or "UNKNOWN"),
+                    "symbol": str(_pick(features, "symbol", "token_symbol") or "UNKNOWN"),
+                    "price": price_for_risk,
+                    "liquidity_usd": liquidity_for_score,
+                    "volume_24h_usd": volume_for_score,
+                    "buys_24h": int(buys_for_score),
+                    "sells_24h": int(sells_for_score),
+                })
+                values["risk_grade"] = risk.classification
+                values["risk_score"] = risk.risk_score
+            except Exception:
+                pass
+
+    # UNKNOWN is an explicit allowed regime in the Foundry genome. Treat
+    # unavailable regime evidence as UNKNOWN instead of a missing feature;
+    # this preserves the genome's intended fallback without inventing a
+    # directional market regime.
+    if values.get("regime") is None:
+        values["regime"] = "UNKNOWN"
+
     # Derive transaction-based features only from decision-time fields.
     # This is deterministic and uses no future/outcome information.
     buys = _number(_pick(features, "buys_24h", "buys", "buy_count_24h"))
