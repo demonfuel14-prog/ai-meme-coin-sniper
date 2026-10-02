@@ -113,6 +113,9 @@ class CandidateFeatureSnapshot:
     expected_round_trip_cost_pct: float | None
     expected_latency_ms: int | None
     expected_after_cost_edge_pct: float | None
+    volume_velocity_ratio_m5_vs_h1: float | None
+    token_age_minutes: float | None
+    transactions_24h: int | None
 
 
 @dataclass(
@@ -393,6 +396,9 @@ def build_feature_snapshot(
     expected_round_trip_cost_pct: float | None = None,
     expected_latency_ms: int | None = None,
     expected_after_cost_edge_pct: float | None = None,
+    volume_velocity_ratio_m5_vs_h1: float | None = None,
+    token_age_minutes: float | None = None,
+    transactions_24h: int | None = None,
 ) -> CandidateFeatureSnapshot:
     if not opportunity_id:
         raise ValueError(
@@ -535,6 +541,9 @@ def build_feature_snapshot(
                 expected_after_cost_edge_pct
             )
         ),
+        volume_velocity_ratio_m5_vs_h1=_optional_float(volume_velocity_ratio_m5_vs_h1),
+        token_age_minutes=_optional_float(token_age_minutes),
+        transactions_24h=_optional_int(transactions_24h),
     )
 
 
@@ -576,6 +585,9 @@ def build_feature_snapshot_from_mapping(
         "expected_round_trip_cost_pct",
         "expected_latency_ms",
         "expected_after_cost_edge_pct",
+        "volume_velocity_ratio_m5_vs_h1",
+        "token_age_minutes",
+        "transactions_24h",
     }
 
     unknown = (
