@@ -739,7 +739,18 @@ def _position_size(candidate: Any, snapshot: Any | None = None) -> float:
         liquidity = _number(getattr(snapshot, "liquidity_usd", None))
         cap = _number(source.get("max_liquidity_utilization_pct"))
         if liquidity is not None and cap is not None and cap > 0:
-            size = min(size, liquidity * cap)
+            # Reserve execution-capacity headroom for the eventual exit.
+            # Entering at the simulator's full 2% liquidity capacity can make
+            # an otherwise valid winning path impossible to fully liquidate
+            # after even a modest price increase, leaving every trade
+            # partially_open. Use at most half of the simulator capacity.
+            simulator_entry_cap = (
+                ExecutionAssumptions().max_liquidity_utilization * 0.5
+            )
+            size = min(
+                size,
+                liquidity * min(cap, simulator_entry_cap),
+            )
     return max(minimum, min(size, maximum))
 
 
