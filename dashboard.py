@@ -78,6 +78,7 @@ from python.experiment_database_dashboard import (
 from python.historical_data_status import build_historical_data_status
 
 from python.phase21_overnight_research import status as phase21_research_status
+from python.foundry_strategy_hq import build_strategy_hq_snapshot
 
 app = Flask(__name__)
 
@@ -906,6 +907,11 @@ def phase21_research_dashboard_data():
 @app.route("/phase23/evolution")
 def phase23_evolution_status():
     return jsonify(phase23_status())
+
+
+@app.route("/api/foundry/strategy-hq")
+def foundry_strategy_hq_status():
+    return jsonify(build_strategy_hq_snapshot())
 
 
 @app.route("/phase23/evolution/promote", methods=["POST"])
@@ -3152,7 +3158,7 @@ DASHBOARD_HTML = """
                 class="dashboard-tab"
                 type="button"
                 data-page-target="strategy"
-            >Strategy Lab</button>
+            >Strategy HQ</button>
 
             <button
                 class="dashboard-tab"
@@ -4055,7 +4061,26 @@ DASHBOARD_HTML = """
     </details>
 
 
-    <div class="card" id="phase23EvolutionPanel" style="margin-bottom:18px;">
+    
+<div class="card" id="foundryStrategyHQPanel" style="margin-bottom:18px;">
+  <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;">
+    <div><h3 style="margin-bottom:4px;">Phase 24 Autonomous Strategy Foundry — Strategy HQ</h3><div class="muted">Research-only command center · manual Champion activation only · Phase 23 evidence preserved underneath</div></div>
+    <span id="foundryHQStatus" class="status-pill">LOADING</span>
+  </div>
+  <div class="grid" style="margin-top:14px;">
+    <div><strong>Strategies</strong><br><span id="foundryHQStrategies">0</span></div>
+    <div><strong>Promising</strong><br><span id="foundryHQPromising">0</span></div>
+    <div><strong>Validation</strong><br><span id="foundryHQValidation">0</span></div>
+    <div><strong>Sealed Testing</strong><br><span id="foundryHQSealed">0</span></div>
+    <div><strong>Qualified</strong><br><span id="foundryHQQualified">0</span></div>
+    <div><strong>Auto Switch</strong><br><span>DISABLED</span></div>
+  </div>
+  <div style="margin-top:14px;"><strong>Foundry Command Center · Research Labs · Top Discoveries · Champion vs Candidates · Exit Intelligence Lab · Market & Coin Intelligence · Strategy Store · Research Evidence · System Health</strong></div>
+  <div id="foundryHQDiscoveries" class="muted" style="margin-top:10px;">No qualified discoveries yet.</div>
+</div>
+
+
+<div class="card" id="phase23EvolutionPanel" hidden style="display:none;margin-bottom:18px;">
         <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;">
             <div>
                 <h3 style="margin-bottom:4px;">Phase 23 Continuous Strategy Evolution</h3>
@@ -7424,6 +7449,23 @@ updatePhase23Evolution().catch(console.error);
 setInterval(() => updatePhase23Evolution().catch(console.error), 15000);
 
 
+async function updateFoundryStrategyHQ() {
+    const response = await fetch("/api/foundry/strategy-hq", {cache:"no-store"});
+    if (!response.ok) throw new Error("Strategy HQ HTTP " + response.status);
+    const data = await response.json();
+    const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
+    const counts=data.lifecycle_counts||{};
+    set("foundryHQStatus",data.status||"READY"); set("foundryHQStrategies",data.strategy_count||0);
+    set("foundryHQPromising",counts.PROMISING||0); set("foundryHQValidation",counts.VALIDATION||0);
+    set("foundryHQSealed",counts.SEALED_TESTING||0); set("foundryHQQualified",counts.QUALIFIED||0);
+    const discoveries=document.getElementById("foundryHQDiscoveries");
+    if(discoveries){const rows=Array.isArray(data.top_discoveries)?data.top_discoveries:[]; discoveries.textContent=rows.length?rows.map(x=>x.strategy_id+" [QUALIFIED]").join(" · "):"No qualified discoveries yet.";}
+}
+updateFoundryStrategyHQ().catch(console.error);
+setInterval(()=>updateFoundryStrategyHQ().catch(console.error),15000);
+
+
+
         const DASHBOARD_PAGE_INFO = {
             overview: {
                 title: "Overview",
@@ -7436,9 +7478,9 @@ setInterval(() => updatePhase23Evolution().catch(console.error), 15000);
                     "Scanner activity, current paper positions, closed outcomes, and scanner health."
             },
             strategy: {
-                title: "Strategy Lab",
+                title: "Strategy HQ",
                 description:
-                    "Continuous strategy evolution, research leaderboards, and research intelligence."
+                    "Autonomous Foundry research, qualification, discoveries, Strategy Store, and manual Champion controls."
             },
             champion: {
                 title: "Champion & Validation",
@@ -7547,6 +7589,7 @@ setInterval(() => updatePhase23Evolution().catch(console.error), 15000);
             }
 
             if (
+                dashboardContainsId(node, "foundryStrategyHQPanel") ||
                 dashboardContainsId(node, "phase23EvolutionPanel") ||
                 dashboardContainsId(node, "phase21ResearchPanel")
             ) {
