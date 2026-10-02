@@ -412,6 +412,17 @@ def _snapshot_from_context(context: Any):
     # these fields, so leaving them None made every candidate with execution
     # gates WAIT forever. Use the declared research execution assumptions
     # rather than inventing market data.
+    # Derive transaction-based features only from decision-time fields.
+    # This is deterministic and uses no future/outcome information.
+    buys = _number(_pick(features, "buys_24h", "buys", "buy_count_24h"))
+    sells = _number(_pick(features, "sells_24h", "sells", "sell_count_24h"))
+    if buys is not None and sells is not None:
+        total_transactions = max(0.0, buys) + max(0.0, sells)
+        if values.get("transactions_24h") is None:
+            values["transactions_24h"] = int(total_transactions)
+        if values.get("buy_pressure") is None and total_transactions > 0:
+            values["buy_pressure"] = max(0.0, buys) / total_transactions
+
     assumptions = ExecutionAssumptions()
     if values.get("expected_slippage_pct") is None:
         values["expected_slippage_pct"] = assumptions.base_slippage_pct
