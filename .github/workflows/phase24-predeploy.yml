@@ -29,3 +29,5 @@ jobs:
         run: pytest -q tests -k "dashboard or champion_control or runtime_orchestrator or startup_nonblocking"
       - name: Full regression suite
         run: pytest -q
+
+# Pre-deployment acceptance only; does not deploy production.
