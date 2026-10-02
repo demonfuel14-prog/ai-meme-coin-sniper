@@ -62,6 +62,10 @@ class EntryGenome:
     allow_pullback: bool = True
 
     min_buy_pressure: float = 0.50
+    min_volume_velocity_ratio: float = 0.0
+    min_transactions_24h: int = 0
+    min_token_age_minutes: float = 0.0
+    max_token_age_minutes: float = 1000000000.0
 
     wait_on_missing_confirmation: bool = True
 
@@ -409,6 +413,15 @@ def validate_genome(
         errors.append(
             "entry.min_buy_pressure_out_of_range"
         )
+
+    if genome.entry.min_volume_velocity_ratio < 0:
+        errors.append("entry.min_volume_velocity_ratio_negative")
+    if genome.entry.min_transactions_24h < 0:
+        errors.append("entry.min_transactions_24h_negative")
+    if genome.entry.min_token_age_minutes < 0:
+        errors.append("entry.min_token_age_minutes_negative")
+    if genome.entry.max_token_age_minutes <= genome.entry.min_token_age_minutes:
+        errors.append("entry.token_age_bounds_invalid")
 
     bounded_0_100 = (
         ("entry.min_confirmation_quality", genome.entry.min_confirmation_quality),
@@ -797,6 +810,30 @@ def build_search_space_registry(
             minimum=0.45,
             maximum=0.80,
             step=0.05,
+        ),
+
+        ParameterSpec(
+            "entry.min_volume_velocity_ratio",
+            "float",
+            values=(0.0, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0),
+        ),
+
+        ParameterSpec(
+            "entry.min_transactions_24h",
+            "integer",
+            values=(0, 25, 50, 100, 200, 500, 1000),
+        ),
+
+        ParameterSpec(
+            "entry.min_token_age_minutes",
+            "float",
+            values=(0.0, 5.0, 15.0, 30.0, 60.0, 180.0, 720.0),
+        ),
+
+        ParameterSpec(
+            "entry.max_token_age_minutes",
+            "float",
+            values=(60.0, 180.0, 720.0, 1440.0, 4320.0, 10080.0, 1000000000.0),
         ),
 
         ParameterSpec(
