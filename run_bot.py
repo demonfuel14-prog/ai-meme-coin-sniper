@@ -18,6 +18,8 @@ from python.runtime_monitor import (
     mark_scan_started,
     mark_scan_success,
     mark_scan_failure,
+    claim_startup_alert,
+    release_startup_alert_claim,
 )
 
 from python.production_runtime_hardening import (
@@ -283,11 +285,19 @@ if __name__ == "__main__":
     # the correct fresh validation namespace.
     from dashboard import app
 
-    send_discord_alert(
-        "BOT STARTED\n"
-        "AI Meme Coin Sniper simulation is now running.\n"
-        f"Scanner interval: {SCAN_INTERVAL_SECONDS} seconds"
-    )
+    if claim_startup_alert():
+        startup_alert_sent = send_discord_alert(
+            "BOT STARTED\n"
+            "AI Meme Coin Sniper simulation is now running.\n"
+            f"Scanner interval: {SCAN_INTERVAL_SECONDS} seconds"
+        )
+        if not startup_alert_sent:
+            release_startup_alert_claim()
+    else:
+        print(
+            "Discord BOT STARTED alert suppressed: "
+            "already sent for this deployment."
+        )
 
     print("AI MEME COIN SNIPER")
     print("===================")
