@@ -46,13 +46,23 @@ def maybe_run_foundry_fair_start_reset() -> dict:
     if not token:
         return {"status": "disabled"}
 
+    token_fingerprint = hashlib.sha256(token.encode("utf-8")).hexdigest()
     if RESET_MARKER.exists():
         try:
             marker = json.loads(RESET_MARKER.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             marker = {}
-        if marker.get("token") == token and marker.get("status") == "complete":
-            return {"status": "already_complete", "token": token}
+        legacy_match = marker.get("token") == token
+        fingerprint_match = marker.get("token_fingerprint") == token_fingerprint
+        if marker.get("status") == "complete" and (legacy_match or fingerprint_match):
+            if legacy_match:
+                marker.pop("token", None)
+                marker["token_fingerprint"] = token_fingerprint
+                RESET_MARKER.write_text(
+                    json.dumps(marker, indent=2, sort_keys=True),
+                    encoding="utf-8",
+                )
+            return {"status": "already_complete", "token_fingerprint": token_fingerprint}
 
     before = {name: _digest(data_path(name)) for name in PROTECTED_FILES}
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -73,7 +83,7 @@ def maybe_run_foundry_fair_start_reset() -> dict:
 
     marker = {
         "status": "complete",
-        "token": token,
+        "token_fingerprint": token_fingerprint,
         "completed_at": datetime.now(timezone.utc).isoformat(),
         "backup_dir": str(backup_dir),
         "reset_files": reset,
