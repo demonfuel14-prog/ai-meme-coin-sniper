@@ -1613,7 +1613,16 @@ def run_live_research_cycle(
                 plan,
                 _snapshot_from_context(probe_context),
             )
-            if any(item.action == "ENTER" for item in probe_batch.candidate_evaluations):
+            probe_path = paths.get(probe_id, ())
+            entry_liquidity = (
+                float(getattr(probe_path[0], "liquidity_usd", 0.0))
+                if probe_path else 0.0
+            )
+            if (
+                len(probe_path) >= 2
+                and entry_liquidity >= ExecutionAssumptions().minimum_liquidity_usd
+                and any(item.action == "ENTER" for item in probe_batch.candidate_evaluations)
+            ):
                 has_enterable_selected = True
                 break
 
@@ -1628,7 +1637,16 @@ def run_live_research_cycle(
                     plan,
                     _snapshot_from_context(probe_context),
                 )
-                if any(item.action == "ENTER" for item in probe_batch.candidate_evaluations):
+                probe_path = paths.get(probe_id, ())
+                entry_liquidity = (
+                    float(getattr(probe_path[0], "liquidity_usd", 0.0))
+                    if probe_path else 0.0
+                )
+                if (
+                    len(probe_path) >= 2
+                    and entry_liquidity >= ExecutionAssumptions().minimum_liquidity_usd
+                    and any(item.action == "ENTER" for item in probe_batch.candidate_evaluations)
+                ):
                     selected_work.append(probe_id)
                     break
 
