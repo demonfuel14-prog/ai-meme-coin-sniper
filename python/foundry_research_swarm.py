@@ -578,8 +578,11 @@ def _base_changes(
                 % 2
             ),
 
+        # Baseline/generalist candidates must not require a feature that
+        # raw market observations do not always provide. The dedicated
+        # liquidity specialist enables this gate explicitly below.
         "liquidity.reject_deteriorating":
-            True,
+            False,
 
         "sizing.base_position_usd":
             position_size,

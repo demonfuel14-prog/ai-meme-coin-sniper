@@ -407,6 +407,38 @@ def _snapshot_from_context(context: Any):
             *names,
         )
 
+    # Execution latency/slippage are properties of the same simulation model
+    # used by counterfactual replay. Raw market observations do not carry
+    # these fields, so leaving them None made every candidate with execution
+    # gates WAIT forever. Use the declared research execution assumptions
+    # rather than inventing market data.
+    # Derive transaction-based features only from decision-time fields.
+    # This is deterministic and uses no future/outcome information.
+    buys = _number(_pick(features, "buys_24h", "buys", "buy_count_24h"))
+    sells = _number(_pick(features, "sells_24h", "sells", "sell_count_24h"))
+    if buys is not None and sells is not None:
+        total_transactions = max(0.0, buys) + max(0.0, sells)
+        if values.get("transactions_24h") is None:
+            values["transactions_24h"] = int(total_transactions)
+        if values.get("buy_pressure") is None and total_transactions > 0:
+            values["buy_pressure"] = max(0.0, buys) / total_transactions
+
+    assumptions = ExecutionAssumptions()
+    if values.get("expected_slippage_pct") is None:
+        values["expected_slippage_pct"] = assumptions.base_slippage_pct
+    if values.get("expected_latency_ms") is None:
+        values["expected_latency_ms"] = assumptions.latency_ms
+    if values.get("expected_round_trip_cost_pct") is None:
+        network_cost_pct = (
+            (2.0 * assumptions.network_fee_usd)
+            / DEFAULT_RESEARCH_POSITION_USD
+        )
+        values["expected_round_trip_cost_pct"] = (
+            (2.0 * assumptions.trading_fee_rate)
+            + (2.0 * assumptions.base_slippage_pct)
+            + network_cost_pct
+        )
+
     return build_feature_snapshot(
         opportunity_id=context.opportunity_id,
         correlation_group_id=context.correlation_group_id,
