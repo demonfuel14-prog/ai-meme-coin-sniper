@@ -17,6 +17,8 @@ RESET_FILES = (
     "phase21_candidate_leaderboard.json",
     "foundry_orchestrator_state.json",
     "foundry_strategy_store.json",
+    "foundry_live_research_state.json",
+    "foundry_research_pipeline_checkpoint.json",
 )
 
 PROTECTED_FILES = (
