@@ -7777,8 +7777,8 @@ function renderFoundryCandidates(hq) {
         }).join("") : `<tr><td colspan="6"><div class="foundry-empty"><strong>No active strategy candidates yet.</strong><br>The live Top 5 will appear here as Foundry gathers evidence.</div></td></tr>`;
     }
     if (select) {
-        select.innerHTML = rows.length ? `<option value="">Select a QUALIFIED strategy…</option>` + rows.map(row => `<option value="${foundryEscape(row.strategy_id)}">${foundryEscape(row.strategy_id)} · score ${Number((row.qualification || {}).score || 0).toFixed(2)}</option>`).join("") : `<option value="">No qualified strategies yet</option>`;
-        select.disabled = !rows.length;
+        select.innerHTML = qualifiedRows.length ? `<option value="">Select a QUALIFIED strategy…</option>` + qualifiedRows.map(row => `<option value="${foundryEscape(row.strategy_id)}">${foundryEscape(row.strategy_id)} · score ${Number((row.qualification || {}).score || 0).toFixed(2)}</option>`).join("") : `<option value="">No qualified strategies yet</option>`;
+        select.disabled = !qualifiedRows.length;
         select.onchange = () => {
             const enabled = Boolean(select.value);
             if (review) review.disabled = !enabled;
