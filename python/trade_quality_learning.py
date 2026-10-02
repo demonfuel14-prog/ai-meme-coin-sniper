@@ -499,6 +499,8 @@ def record_entry_evidence_for_history(
     history_path: Path | str,
     position: dict[str, Any],
     token: dict[str, Any],
+    provider_payloads:
+        dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     # Never allow normal pytest runs to create
     # production-style runtime evidence.
@@ -522,6 +524,7 @@ def record_entry_evidence_for_history(
     return record_entry_evidence(
         position,
         token,
+        provider_payloads=provider_payloads,
     )
 
 
