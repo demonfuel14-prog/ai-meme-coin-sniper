@@ -2275,15 +2275,27 @@ def run_live_research_cycle(
             qualification_payload
         )
 
-        # Persist real research performance for Strategy HQ. These values
-        # come only from completed counterfactual training outcomes.
+        # Persist live research performance for Strategy HQ across both
+        # training and forward evidence. Qualification continues to use the
+        # training-only 'performance' computed above, so showing forward
+        # closed trades cannot weaken or bypass any lifecycle gate.
+        #
+        # This distinction matters for a continuously running Foundry:
+        # observations arriving after candidate creation are correctly marked
+        # forward evidence. Those trades still belong to the candidate and
+        # must be visible on its dashboard row even though they are not
+        # allowed to train/qualify it.
+        display_performance = _performance(
+            outcomes,
+            candidate.candidate_id,
+        ) or {}
         total_fees_usd = sum(
             float(_number(row.get("total_fees_usd")) or 0.0)
-            for row in training_rows
+            for row in outcomes
             if row.get("status") == "closed"
         )
         record["performance"] = _safe_value({
-            **performance,
+            **display_performance,
             "total_fees_usd": total_fees_usd,
         })
 

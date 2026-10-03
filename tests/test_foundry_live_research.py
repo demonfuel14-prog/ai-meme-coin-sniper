@@ -1,6 +1,8 @@
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from python.foundry_live_research import (
     _snapshot_from_context,
     run_live_research_cycle,
@@ -126,3 +128,38 @@ def test_empty_cycle_does_not_fabricate_strategy_qualification(tmp_path):
     # The live research layer does not fabricate seed records.
     # The orchestrator remains responsible for seeding the Store.
     assert strategies == {}
+
+def test_dashboard_performance_counts_forward_closed_trade_without_training_it():
+    import python.foundry_live_research as live
+
+    training = {
+        "opportunity_id": "train-1",
+        "outcome_id": "train-out-1",
+        "strategy_id": "candidate-1",
+        "decision": "REJECT",
+        "status": "not_entered",
+        "realized_pnl_usd": 0.0,
+        "total_fees_usd": 0.0,
+        "scope": "training",
+    }
+    forward = {
+        "opportunity_id": "forward-1",
+        "outcome_id": "forward-out-1",
+        "strategy_id": "candidate-1",
+        "decision": "ENTER",
+        "status": "closed",
+        "realized_pnl_usd": 4.25,
+        "total_fees_usd": 0.31,
+        "scope": "forward",
+    }
+
+    training_perf = live._performance([training], "candidate-1")
+    display_perf = live._performance([training, forward], "candidate-1")
+
+    assert training_perf["executed_trades"] == 0
+    assert training_perf["total_net_pnl_usd"] == 0.0
+    assert display_perf["executed_trades"] == 1
+    assert display_perf["wins"] == 1
+    assert display_perf["win_rate_pct"] == 100.0
+    assert display_perf["total_net_pnl_usd"] == pytest.approx(4.25)
+    assert display_perf["profit_factor"] == float("inf")
