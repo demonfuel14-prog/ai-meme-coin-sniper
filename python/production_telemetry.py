@@ -12,7 +12,15 @@ _PROCESS_STARTED_MONOTONIC = time.monotonic()
 
 def collect_runtime_telemetry(data_dir: Path) -> dict[str, Any]:
     base = Path(data_dir)
-    usage = shutil.disk_usage(base)
+    # Resolve the actual persistent filesystem before measuring capacity.
+    # On overlay/container runtimes, disk_usage(/data) can occasionally report
+    # the host/overlay filesystem rather than the mounted persistent volume,
+    # causing Phase 16 free-space alerts to flap even when application data is
+    # stable. Resolve the mount point that owns DATA_DIR first.
+    probe = base.resolve()
+    while probe.parent != probe and not os.path.ismount(probe):
+        probe = probe.parent
+    usage = shutil.disk_usage(probe)
     rss_bytes = None
     try:
         import resource
