@@ -478,7 +478,10 @@ def replay_counterfactual(
         )
         if fill.rejected or fill.filled_usd <= 0:
             continue
-        executable_qty = min(sell_qty, fill.filled_usd / bar.price)
+        # filled_usd is quote notional executed at execution_price. Convert it
+        # back to token quantity at that same price; using market price leaves
+        # a phantom residual whenever adverse sell slippage is applied.
+        executable_qty = min(sell_qty, fill.filled_usd / fill.execution_price)
         proceeds = executable_qty * fill.execution_price
         remaining_qty -= executable_qty
         gross_proceeds += proceeds
@@ -504,7 +507,11 @@ def replay_counterfactual(
             assumptions=assumptions,
         )
         if not fill.rejected and fill.filled_usd > 0:
-            executable_qty = min(remaining_qty, fill.filled_usd / final.price)
+            # Same quote-notional conversion for the forced end-of-path close.
+            executable_qty = min(
+                remaining_qty,
+                fill.filled_usd / fill.execution_price,
+            )
             proceeds = executable_qty * fill.execution_price
             remaining_qty -= executable_qty
             gross_proceeds += proceeds
