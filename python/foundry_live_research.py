@@ -75,8 +75,8 @@ STATE_VERSION = "phase24_foundry_live_research_state_v1"
 DEFAULT_MAX_OPPORTUNITIES_PER_CYCLE = 10
 DEFAULT_PATH_HORIZON_SECONDS = 3600
 DEFAULT_RESEARCH_POSITION_USD = 100.0
-DEFAULT_MAX_CORRELATED_EVIDENCE_PER_KIND = 500
-DEFAULT_MAX_RUNTIME_OPPORTUNITIES = 5000
+DEFAULT_MAX_CORRELATED_EVIDENCE_PER_KIND = 250
+DEFAULT_MAX_RUNTIME_OPPORTUNITIES = 2500
 
 AUTOMATIC_PRODUCTION_PROMOTION = False
 PRODUCTION_RUNTIME_CONNECTED = False
@@ -1626,7 +1626,7 @@ def run_live_research_cycle(
     # No future price/outcome information is consulted for this scheduling.
     entry_probe_lookahead = max(
         max_work,
-        int(os.environ.get("FOUNDRY_ENTRY_PROBE_LOOKAHEAD", "200")),
+        int(os.environ.get("FOUNDRY_ENTRY_PROBE_LOOKAHEAD", "80")),
     )
     if work_ids:
         selected_set = set(selected_work)
