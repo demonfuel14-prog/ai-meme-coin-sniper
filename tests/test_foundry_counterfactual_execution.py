@@ -353,3 +353,25 @@ def test_comparison_does_not_declare_an_exit_winner_by_construction():
     )
     assert "winner" not in result
     assert "best_exit" not in result
+
+
+def test_full_sell_with_adverse_slippage_does_not_leave_phantom_position():
+    path = bars([1.0, 1.06], liquidities=[100000, 100000])
+    out = replay_counterfactual(
+        opportunity_id="opp_full_close",
+        correlation_group_id="corr_full_close",
+        evaluation_id="eval_full_close",
+        strategy_id="strategy_full_close",
+        ruleset_fingerprint="rules_full_close",
+        decision="ENTER",
+        position_size_usd=100,
+        path=path,
+        exit_plan=ExitPlan(
+            architecture="fixed_tp_sl",
+            take_profit_pct=0.05,
+        ),
+    )
+    assert out.entry_fill["slippage_pct"] > 0
+    assert out.exit_fills
+    assert out.status == "closed"
+    assert out.exit_reason == "take_profit"
