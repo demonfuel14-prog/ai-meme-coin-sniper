@@ -73,7 +73,11 @@ def _repair_archive_manifest_hash(root):
         if not archive.is_absolute(): archive=root/archive
         manifest_path=archive/"manifest.json"
         hash_path=archive/"manifest.sha256"
-        if hash_path.is_file() or not manifest_path.is_file(): return None
+        if hash_path.is_file(): return None
+        if not manifest_path.is_file():
+            listing=sorted(p.name for p in archive.iterdir()) if archive.is_dir() else []
+            print(f"[storage-recovery] archive manifest missing; archive={archive} dir_exists={archive.is_dir()} files={listing}",flush=True)
+            return None
         manifest=json.loads(manifest_path.read_text(encoding="utf-8"))
         expected_names=(
             "paper_trade_history.json","simulated_execution_history.jsonl",
