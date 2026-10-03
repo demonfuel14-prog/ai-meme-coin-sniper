@@ -88,6 +88,7 @@ def test_empty_evidence_cycle_is_safe_and_non_authoritative(tmp_path):
     assert telemetry["evidence_record_count"] == 0
     assert telemetry["independent_opportunities"] == 0
     assert telemetry["qualified_candidates"] == 0
+    assert telemetry["closed_counterfactual_trades_this_cycle"] == 0
     assert telemetry["automatic_production_promotion"] is False
     assert telemetry["production_runtime_connected"] is False
     assert telemetry["wallet_authority"] is False
