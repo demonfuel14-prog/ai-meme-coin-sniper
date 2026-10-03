@@ -2389,13 +2389,18 @@ def run_live_research_cycle(
         )
     )
 
+    # Generation advancement must scale with the active population.
+    # The previous hard minimum of 30 rejected candidates made advancement
+    # mathematically impossible when production intentionally runs a bounded
+    # 20-candidate swarm. Require a majority of the current generation instead.
+    rejection_quorum = max(
+        1,
+        (len(plan.candidates) + 1) // 2,
+    )
+
     generation_advance_ready = (
         all_current_have_mature_evidence
-        and rejected_count
-        >= max(
-            30,
-            len(plan.candidates) // 2,
-        )
+        and rejected_count >= rejection_quorum
     )
 
     lifecycle_counts: dict[str, int] = {}
