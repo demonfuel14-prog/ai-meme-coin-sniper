@@ -473,12 +473,22 @@ def _base_changes(
         1,
     )
 
-    confirmations = _mixed_radix_value(
-        ordinal,
-        CONFIRMATION_COUNTS,
-        len(
-            SCORE_THRESHOLDS
-        ),
+    # Keep a deterministic evidence-compatible exploration cohort. With
+    # small live populations, assigning every early candidate a different
+    # optional/missing-data gate can collapse the swarm to one executable
+    # ruleset. Every third candidate remains able to trade from the core
+    # features that are actually present, while the rest continue testing
+    # confirmation-heavy specialist hypotheses.
+    evidence_compatible = (ordinal % 3 == 0)
+
+    confirmations = (
+        0
+        if evidence_compatible
+        else _mixed_radix_value(
+            ordinal,
+            CONFIRMATION_COUNTS,
+            len(SCORE_THRESHOLDS),
+        )
     )
 
     buy_pressure = _mixed_radix_value(
@@ -546,10 +556,7 @@ def _base_changes(
             confirmations,
 
         "entry.require_breakout":
-            bool(
-                ordinal
-                % 2
-            ),
+            False if evidence_compatible else bool(ordinal % 2),
 
         "entry.allow_pullback":
             True,
@@ -561,22 +568,10 @@ def _base_changes(
             True,
 
         "momentum.require_acceleration":
-            bool(
-                (
-                    ordinal
-                    // 2
-                )
-                % 2
-            ),
+            False if evidence_compatible else bool((ordinal // 2) % 2),
 
         "liquidity.require_stability":
-            bool(
-                (
-                    ordinal
-                    // 3
-                )
-                % 2
-            ),
+            False if evidence_compatible else bool((ordinal // 3) % 2),
 
         # Baseline/generalist candidates must not require a feature that
         # raw market observations do not always provide. The dedicated
