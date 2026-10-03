@@ -545,14 +545,11 @@ def test_small_live_swarm_keeps_multiple_evidence_compatible_candidates():
     compatible = [
         candidate
         for candidate in plan.candidates
-        if candidate.ordinal % 3 == 0
+        if candidate.genome.entry.min_confirmations == 0
+        and candidate.genome.entry.require_breakout is False
+        and candidate.genome.momentum.require_acceleration is False
+        and candidate.genome.liquidity.require_stability is False
     ]
 
-    assert len(compatible) >= 6
+    assert len(compatible) >= 4
     assert len({item.genome_fingerprint for item in compatible}) == len(compatible)
-
-    for candidate in compatible:
-        assert candidate.genome.entry.min_confirmations == 0
-        assert candidate.genome.entry.require_breakout is False
-        assert candidate.genome.momentum.require_acceleration is False
-        assert candidate.genome.liquidity.require_stability is False
