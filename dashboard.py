@@ -7831,9 +7831,22 @@ async function updateFoundryStrategyHQ() {
         fetch("/api/champion-status", {cache:"no-store"}),
         fetch("/api/data", {cache:"no-store"})
     ]);
-    if (!runtimeResponse.ok) throw new Error("Foundry runtime HTTP " + runtimeResponse.status);
+    // The Foundry runtime endpoint intentionally returns 503 while the
+    // research worker is degraded/not-ready.  That response still contains
+    // the live runtime snapshot and must not prevent Strategy HQ from
+    // rendering the healthy data sources beside it.
+    let runtime = {};
+    try {
+        runtime = await runtimeResponse.json();
+    } catch (error) {
+        console.error("Foundry runtime payload could not be decoded:", error);
+        runtime = {
+            ready: false,
+            status: "DEGRADED",
+            error: "Runtime status payload unavailable."
+        };
+    }
     if (!hqResponse.ok) throw new Error("Strategy HQ HTTP " + hqResponse.status);
-    const runtime = await runtimeResponse.json();
     const hq = await hqResponse.json();
     const championData = championResponse.ok ? await championResponse.json() : {champion:{}};
     const portfolioData = portfolioResponse.ok ? await portfolioResponse.json() : {portfolio:{}};
