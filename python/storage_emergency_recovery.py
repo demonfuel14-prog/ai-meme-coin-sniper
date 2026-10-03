@@ -107,14 +107,24 @@ def _repair_archive_manifest_hash(root):
         print(f"[storage-recovery] archive hash repair skipped: {exc}",flush=True)
         return None
 
+def _ensure_optional_history(root):
+    p=root/"champion_challenger_history.json"
+    if p.is_file(): return False
+    tmp=root/".champion_challenger_history.recovery.tmp"
+    tmp.write_text("[]\n",encoding="utf-8")
+    os.replace(tmp,p)
+    print("[storage-recovery] initialized missing optional champion/challenger history as an empty list",flush=True)
+    return True
+
 def recover_storage(data_dir):
     root=Path(data_dir); root.mkdir(parents=True,exist_ok=True); before=_free(root)
     scratch=_scratch(root); backups=0; compact=0
     if _free(root)<MIN_FREE_BYTES: backups=_backups(root)
     if _free(root)<MIN_FREE_BYTES: compact=_compact(root)
     corrupt=_preserve_corrupt_optional_history(root)
+    optional_history_initialized=_ensure_optional_history(root)
     archive_hash_repaired=_repair_archive_manifest_hash(root)
-    return {"free_before":before,"free_after":_free(root),"scratch_bytes_removed":scratch,"backup_bytes_removed":backups,"counterfactual_bytes_removed":compact,"corrupt_history_preserved_as":corrupt,"archive_manifest_hash_repaired":archive_hash_repaired}
+    return {"free_before":before,"free_after":_free(root),"scratch_bytes_removed":scratch,"backup_bytes_removed":backups,"counterfactual_bytes_removed":compact,"corrupt_history_preserved_as":corrupt,"optional_history_initialized":optional_history_initialized,"archive_manifest_hash_repaired":archive_hash_repaired}
 
 
 def _preserve_corrupt_optional_history(root):
