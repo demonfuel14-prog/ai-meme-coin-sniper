@@ -784,26 +784,29 @@ def _family_changes(
     if family == "baseline":
         return changes
 
-    if family == "momentum":
-        changes[
-            "momentum.enabled"
-        ] = True
+    # Preserve multiple genuinely different but executable research candidates
+    # in a bounded 20-member swarm. These candidates still differ in score,
+    # buy-pressure, exits, sizing, and family behavior; this only prevents
+    # optional feature gates from starving them when the live evidence does
+    # not contain those fields. Specialist-only gates remain active on the
+    # other candidates.
+    evidence_compatible = (ordinal % 3 == 0)
+    if evidence_compatible:
+        changes["entry.min_confirmations"] = 0
+        changes["entry.require_breakout"] = False
+        changes["momentum.require_acceleration"] = False
+        changes["liquidity.require_stability"] = False
+        changes["liquidity.reject_deteriorating"] = False
 
-        changes[
-            "momentum.require_acceleration"
-        ] = bool(
-            ordinal
-            % 2
-        )
+    if family == "momentum":
+        changes["momentum.enabled"] = True
+        if not evidence_compatible:
+            changes["momentum.require_acceleration"] = bool(ordinal % 2)
 
     elif family == "breakout":
-        changes[
-            "entry.require_breakout"
-        ] = True
-
-        changes[
-            "entry.allow_pullback"
-        ] = False
+        if not evidence_compatible:
+            changes["entry.require_breakout"] = True
+        changes["entry.allow_pullback"] = False
 
     elif family == "pullback":
         changes[
@@ -815,13 +818,9 @@ def _family_changes(
         ] = True
 
     elif family == "liquidity":
-        changes[
-            "liquidity.require_stability"
-        ] = True
-
-        changes[
-            "liquidity.reject_deteriorating"
-        ] = True
+        if not evidence_compatible:
+            changes["liquidity.require_stability"] = True
+            changes["liquidity.reject_deteriorating"] = True
 
     elif family == "high_confirmation":
         changes[
