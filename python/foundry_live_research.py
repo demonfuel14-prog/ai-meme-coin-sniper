@@ -183,14 +183,16 @@ def _decision_fingerprint(opportunity: Any) -> str:
     Including that later evidence in the candidate-consumption fingerprint
     caused the same market opportunity to be re-evaluated every cycle.
     """
+    # opportunity_id is the canonical independent-sample identity.  The
+    # bounded live evidence window can legitimately rotate which raw record is
+    # the anchor for an existing time bucket; anchor/features must therefore
+    # not make an already-consumed opportunity look new again.  Candidate
+    # genome changes already produce new candidate IDs/state.
     return _stable_hash({
         "opportunity_id": str(opportunity.opportunity_id),
         "correlation_group_id": str(opportunity.correlation_group_id),
         "token_address": str(opportunity.token_address),
         "observed_at": str(opportunity.observed_at),
-        "anchor_evidence_id": str(opportunity.anchor_evidence_id),
-        "features": dict(opportunity.features),
-        "feature_available_at": dict(opportunity.feature_available_at),
     })
 
 
