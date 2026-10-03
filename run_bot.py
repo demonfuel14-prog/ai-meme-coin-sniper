@@ -1,9 +1,15 @@
-import subprocess
+﻿import subprocess
 import sys
 import threading
 import time
 import os
 from pathlib import Path
+
+# Emergency production-volume recovery runs before project state imports.
+from python.storage_emergency_recovery import recover_storage
+
+_STORAGE_RECOVERY = recover_storage(os.environ.get("DATA_DIR", "python"))
+print(f"Storage recovery: {_STORAGE_RECOVERY}", flush=True)
 
 import requests
 from waitress import serve
