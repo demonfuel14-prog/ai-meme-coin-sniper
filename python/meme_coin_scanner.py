@@ -103,6 +103,12 @@ SCANNER_STATE_PATH = data_path(
     "scanner_state.json"
 )
 
+FOUNDRY_RESEARCH_WATCHLIST_PATH = data_path(
+    "foundry_research_watchlist.json"
+)
+FOUNDRY_RESEARCH_WATCHLIST_MAX_ADDRESSES = 12
+FOUNDRY_RESEARCH_WATCHLIST_MAX_AGE_SECONDS = 3600
+
 PROFILE_URL = "https://api.dexscreener.com/token-profiles/latest/v1"
 
 
@@ -245,6 +251,53 @@ def save_scanner_state(tokens, tokens_scanned, errors):
     except OSError as error:
         print("⚠️ Could not save scanner state:")
         print(error)
+
+
+def _load_foundry_research_watchlist():
+    try:
+        payload = json.loads(
+            FOUNDRY_RESEARCH_WATCHLIST_PATH.read_text(encoding="utf-8")
+        )
+        rows = payload.get("addresses", {}) if isinstance(payload, dict) else {}
+        return rows if isinstance(rows, dict) else {}
+    except Exception:
+        return {}
+
+
+def _save_foundry_research_watchlist(rows):
+    now = datetime.now(timezone.utc)
+    retained = []
+    for address, seen_at in rows.items():
+        try:
+            parsed = datetime.fromisoformat(str(seen_at).replace("Z", "+00:00"))
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=timezone.utc)
+            age = (now - parsed.astimezone(timezone.utc)).total_seconds()
+        except Exception:
+            continue
+        if 0 <= age <= FOUNDRY_RESEARCH_WATCHLIST_MAX_AGE_SECONDS:
+            retained.append((parsed, str(address), parsed.isoformat()))
+    retained.sort(reverse=True)
+    payload = {
+        "version": "phase24_foundry_research_watchlist_v1",
+        "updated_at": now.isoformat(),
+        "addresses": {
+            address: seen_at
+            for _, address, seen_at in retained[:60]
+        },
+    }
+    temporary = FOUNDRY_RESEARCH_WATCHLIST_PATH.with_name(
+        "." + FOUNDRY_RESEARCH_WATCHLIST_PATH.name + ".write"
+    )
+    try:
+        temporary.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        os.replace(temporary, FOUNDRY_RESEARCH_WATCHLIST_PATH)
+    finally:
+        if temporary.exists():
+            try:
+                temporary.unlink()
+            except OSError:
+                pass
 
 
 settings = get_settings()
@@ -524,6 +577,44 @@ for active_trader in (
 
         if address and address not in solana_tokens:
             solana_tokens.append(address)
+
+# Keep a small research-only watchlist of recently discovered tokens so
+# Foundry receives multiple forward market observations for the SAME token.
+# The latest-profile feed churns too quickly to build a two-bar path otherwise.
+# These retained addresses are explicitly excluded from production paper,
+# challenger, and shadow-trading decisions below.
+paper_scan_addresses = set(solana_tokens)
+research_watch = _load_foundry_research_watchlist()
+research_now = datetime.now(timezone.utc)
+for address in candidate_scan_addresses:
+    research_watch[str(address)] = research_now.isoformat()
+
+research_candidates = []
+for address, seen_at in research_watch.items():
+    if address in paper_scan_addresses:
+        continue
+    try:
+        parsed = datetime.fromisoformat(str(seen_at).replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        age = (research_now - parsed.astimezone(timezone.utc)).total_seconds()
+    except Exception:
+        continue
+    if 0 <= age <= FOUNDRY_RESEARCH_WATCHLIST_MAX_AGE_SECONDS:
+        research_candidates.append((parsed, str(address)))
+
+research_candidates.sort(reverse=True)
+research_only_addresses = {
+    address
+    for _, address in research_candidates[
+        :FOUNDRY_RESEARCH_WATCHLIST_MAX_ADDRESSES
+    ]
+}
+for address in sorted(research_only_addresses):
+    if address not in solana_tokens:
+        solana_tokens.append(address)
+
+_save_foundry_research_watchlist(research_watch)
 
 # ---------------- ANALYZE ----------------
 
@@ -843,6 +934,14 @@ print("======================")
 print("✅ Scan complete.")
 print("======================")
 
+# Research-watchlist observations feed Phase 22 market snapshots / Foundry
+# only. They must never expand the production-paper decision universe.
+production_analyzed_tokens = [
+    token
+    for token in analyzed_tokens
+    if token.get("address") not in research_only_addresses
+]
+
 # --------------- CHAMPION VS CHALLENGER SHADOW TRADING ---------------
 
 _post_stage_started = time.monotonic()
@@ -852,7 +951,7 @@ shadow_history = load_shadow_history()
 
 token_prices = {
     token.get("address"): token.get("price")
-    for token in analyzed_tokens
+    for token in production_analyzed_tokens
 }
 
 shadow_history_changed = False
@@ -901,7 +1000,7 @@ open_shadow_keys = {
     for result in open_shadow_positions
 }
 
-for token in analyzed_tokens:
+for token in production_analyzed_tokens:
     token_address = token.get("address")
     symbol = token.get("symbol")
     price = token.get("price")
@@ -1002,7 +1101,7 @@ print("[POSTSCAN TIMING] phase22_counterfactual start", flush=True)
 try:
     phase22_counterfactual_result = (
         record_phase22_counterfactual_scan(
-            analyzed_tokens,
+            production_analyzed_tokens,
             score_threshold=runtime_score_threshold,
             stop_loss_pct=runtime_stop_loss_pct,
             take_profit_pct=runtime_take_profit_pct,
@@ -1059,7 +1158,7 @@ if paper_trader is not None:
         print("[PAPER TIMING] primary_process_scan start", flush=True)  # deploy-trigger
         trade_activity = (
             paper_trader.process_scan(
-                analyzed_tokens,
+                production_analyzed_tokens,
                 score_threshold=runtime_score_threshold,
             )
         )
@@ -1142,7 +1241,7 @@ if paper_trader is not None:
             if current_test_status == TEST_STATUS_TESTING:
                 challenger_observation_result = (
                     record_challenger_observations(
-                        analyzed_tokens
+                        production_analyzed_tokens
                     )
                 )
 
@@ -1168,7 +1267,7 @@ if paper_trader is not None:
 
             test_champion_activity = (
                 test_champion_trader.process_scan(
-                    analyzed_tokens,
+                    production_analyzed_tokens,
                     score_threshold=(
                         expected_champion_threshold
                     ),
@@ -1187,7 +1286,7 @@ if paper_trader is not None:
 
             challenger_activity = (
                 challenger_trader.process_scan(
-                    analyzed_tokens,
+                    production_analyzed_tokens,
                     score_threshold=(
                         challenger_threshold
                     ),
