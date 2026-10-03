@@ -1676,6 +1676,7 @@ def run_live_research_cycle(
     evaluated_opportunities = 0
     candidate_evaluations = 0
     counterfactual_outcomes = 0
+    closed_counterfactual_trades = 0
     cycle_action_counts = {"ENTER": 0, "WAIT": 0, "REJECT": 0}
     cycle_missing_features: dict[str, int] = {}
     cycle_rejection_reasons: dict[str, int] = {}
@@ -1906,6 +1907,8 @@ def run_live_research_cycle(
             )
 
             counterfactual_outcomes += 1
+            if getattr(outcome, "status", None) == "closed":
+                closed_counterfactual_trades += 1
 
         state.setdefault(
             "opportunities",
@@ -2413,6 +2416,8 @@ def run_live_research_cycle(
             candidate_evaluations,
         "counterfactual_outcomes_this_cycle":
             counterfactual_outcomes,
+        "closed_counterfactual_trades_this_cycle":
+            closed_counterfactual_trades,
         "candidate_actions_this_cycle":
             cycle_action_counts,
         "missing_features_this_cycle":
