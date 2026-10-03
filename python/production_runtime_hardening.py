@@ -11,6 +11,7 @@ from python.production_readiness import build_production_readiness
 from python.production_shutdown import install_termination_handlers, shutdown_requested, wait_for_shutdown, write_shutdown_checkpoint
 from python.production_singleton import ProductionSingletonGuard
 from python.production_storage_integrity import verify_production_storage
+from python.production_paper_archive import verify_epoch_archive
 from python.runtime_monitor import load_runtime_state
 from python.storage_paths import DATA_DIR
 
@@ -39,7 +40,28 @@ def initialize_production_runtime() -> dict[str, Any]:
         _initialized = True
         return {"version": RUNTIME_HARDENING_VERSION, "initialized": True, "production": False}
     preflight = run_production_preflight(data_dir=DATA_DIR)
-    storage = verify_production_storage(DATA_DIR, verify_archive=True)
+    try:
+        storage = verify_production_storage(DATA_DIR, verify_archive=True)
+    except (FileNotFoundError, ValueError) as exc:
+        # A damaged legacy archive must not prevent the active simulation-only
+        # paper runtime from starting. Active state was already validated by
+        # production preflight above; preserve the archive for later repair.
+        rollover_path = Path(DATA_DIR) / "production_paper_rollover_state.json"
+        archive_path = None
+        try:
+            import json
+            rollover = json.loads(rollover_path.read_text(encoding="utf-8-sig"))
+            archive_path = rollover.get("archive_dir")
+        except Exception:
+            archive_path = None
+        print(
+            f"Archive integrity warning: {exc}; archive_path={archive_path!r}; "
+            "continuing with active production-paper state validation.",
+            flush=True,
+        )
+        storage = verify_production_storage(DATA_DIR, verify_archive=False)
+        storage["archive_verified"] = False
+        storage["archive_warning"] = str(exc)
     identity = build_deployment_identity(DATA_DIR)
     _guard = ProductionSingletonGuard(Path(DATA_DIR) / ".production_runtime.lock", metadata={"git_commit": identity.get("git_commit"), "epoch_id": identity.get("epoch_id")}).acquire()
     install_termination_handlers(_checkpoint)
