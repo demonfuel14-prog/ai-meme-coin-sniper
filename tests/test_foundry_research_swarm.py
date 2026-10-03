@@ -538,3 +538,21 @@ def test_corrupt_production_authority_detected():
             corrupt
         )
     )
+
+
+def test_small_live_swarm_keeps_multiple_evidence_compatible_candidates():
+    plan = build_research_swarm(generation=0, target_active_population=20)
+    compatible = [
+        candidate
+        for candidate in plan.candidates
+        if candidate.ordinal % 3 == 0
+    ]
+
+    assert len(compatible) >= 6
+    assert len({item.genome_fingerprint for item in compatible}) == len(compatible)
+
+    for candidate in compatible:
+        assert candidate.genome.entry.min_confirmations == 0
+        assert candidate.genome.entry.require_breakout is False
+        assert candidate.genome.momentum.require_acceleration is False
+        assert candidate.genome.liquidity.require_stability is False
