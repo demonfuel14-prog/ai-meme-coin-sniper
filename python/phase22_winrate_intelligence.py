@@ -25,11 +25,11 @@ PAPER_HISTORY_PATH = data_path("paper_trade_history.json")
 
 MAX_OBSERVATIONS_PER_TOKEN = max(
     30,
-    int(os.getenv("PHASE22_MAX_OBSERVATIONS_PER_TOKEN", "360")),
+    int(os.getenv("PHASE22_MAX_OBSERVATIONS_PER_TOKEN", "120")),
 )
 MAX_TRACKED_TOKENS = max(
     100,
-    int(os.getenv("PHASE22_MAX_TRACKED_TOKENS", "5000")),
+    int(os.getenv("PHASE22_MAX_TRACKED_TOKENS", "1000")),
 )
 OBSERVER_MAX_ADDRESSES = max(
     1,

@@ -16,7 +16,7 @@ DEFAULT_STATE_PATH = data_path(
     "phase22_counterfactual_state.json"
 )
 
-MAX_RECORDS = 25_000
+MAX_RECORDS = 5_000
 
 
 def _now() -> str:
