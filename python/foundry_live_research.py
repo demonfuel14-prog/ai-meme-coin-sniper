@@ -1850,6 +1850,29 @@ def run_live_research_cycle(
             candidate_evaluations += 1
 
             if len(path) < 2:
+                # Do not consume an ENTER evaluation until a forward market
+                # path exists.  The decision is valid, but without at least
+                # two observed bars there is nothing the counterfactual
+                # execution engine can close or score.  Leaving the
+                # fingerprint unconsumed lets a later cycle replay the same
+                # decision once post-decision evidence arrives.
+                if evaluation.action == "ENTER":
+                    candidate_state.setdefault(
+                        "opportunity_fingerprints",
+                        {},
+                    ).pop(opportunity_id, None)
+                    ids.discard(opportunity_id)
+                    candidate_state[scope_key] = sorted(ids)
+                    action_counts[evaluation.action] = max(
+                        0,
+                        int(action_counts.get(evaluation.action, 0)) - 1,
+                    )
+                    cycle_action_counts[evaluation.action] = max(
+                        0,
+                        int(cycle_action_counts.get(evaluation.action, 0)) - 1,
+                    )
+                    evaluation_map.pop(evaluation.candidate_id, None)
+                    candidate_evaluations = max(0, candidate_evaluations - 1)
                 continue
 
             exit_plan = _exit_plan(
