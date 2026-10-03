@@ -2476,6 +2476,13 @@ def run_live_research_cycle(
             ),
         "opportunities_processed_this_cycle":
             evaluated_opportunities,
+        "selected_opportunity_ids_this_cycle":
+            list(selected_work),
+        "selected_opportunity_times_this_cycle": [
+            str(opportunity_by_id[item].observed_at)
+            for item in selected_work
+            if item in opportunity_by_id
+        ],
         "candidate_evaluations_this_cycle":
             candidate_evaluations,
         "counterfactual_outcomes_this_cycle":
