@@ -49,6 +49,22 @@ def build_strategy_hq_snapshot(store_path: Path | str | None = None) -> dict[str
     ]
     active.sort(key=_candidate_rank, reverse=True)
 
+    # The command-center watch list should show strategies that are actually
+    # producing executable research evidence, not four zero-trade placeholders
+    # beside one active candidate. Prefer candidates with completed simulated
+    # trades; fill any remaining slots from the ordinary lifecycle ranking.
+    trading = [
+        x for x in active
+        if int((x.get("performance") or {}).get("executed_trades") or 0) > 0
+    ]
+    non_trading = [
+        x for x in active
+        if int((x.get("performance") or {}).get("executed_trades") or 0) <= 0
+    ]
+    trading.sort(key=_candidate_rank, reverse=True)
+    non_trading.sort(key=_candidate_rank, reverse=True)
+    top_candidates = (trading + non_trading)[:5]
+
     qualified = [
         x for x in strategies
         if x.get("status") == "QUALIFIED"
@@ -65,7 +81,7 @@ def build_strategy_hq_snapshot(store_path: Path | str | None = None) -> dict[str
         "lifecycle_counts": dict(counts),
         # Live watch list: strongest candidates remain visible while advancing
         # PROMISING -> VALIDATION -> SEALED_TESTING -> QUALIFIED.
-        "top_candidates": active[:5],
+        "top_candidates": top_candidates,
         # Keep the promotion surface qualified-only.
         "top_discoveries": qualified[:10],
         "sections": [
