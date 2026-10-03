@@ -7,7 +7,7 @@ from typing import Any
 from python.foundry_strategy_store import load_store
 from python.foundry_strategy_genome import build_search_space_registry
 
-VERSION = "phase24_foundry_strategy_hq_v2"
+VERSION = "phase24_foundry_strategy_hq_v3"
 
 _STAGE_RANK = {
     "QUALIFIED": 4,
@@ -62,8 +62,8 @@ def build_strategy_hq_snapshot(store_path: Path | str | None = None) -> dict[str
         if int((x.get("performance") or {}).get("executed_trades") or 0) <= 0
     ]
     trading.sort(key=_candidate_rank, reverse=True)
-    non_trading.sort(key=_candidate_rank, reverse=True)
-    top_candidates = (trading + non_trading)[:5]
+    # Zero-trade placeholders are not measured Top-5 performers.
+    top_candidates = trading[:5]
 
     qualified = [
         x for x in strategies
