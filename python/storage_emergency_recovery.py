@@ -59,4 +59,19 @@ def recover_storage(data_dir):
     scratch=_scratch(root); backups=0; compact=0
     if _free(root)<MIN_FREE_BYTES: backups=_backups(root)
     if _free(root)<MIN_FREE_BYTES: compact=_compact(root)
-    return {"free_before":before,"free_after":_free(root),"scratch_bytes_removed":scratch,"backup_bytes_removed":backups,"counterfactual_bytes_removed":compact}
+    corrupt=_preserve_corrupt_optional_history(root)
+    return {"free_before":before,"free_after":_free(root),"scratch_bytes_removed":scratch,"backup_bytes_removed":backups,"counterfactual_bytes_removed":compact,"corrupt_history_preserved_as":corrupt}
+
+
+def _preserve_corrupt_optional_history(root):
+    p=root/"champion_challenger_history.json"
+    if not p.is_file(): return None
+    try:
+        value=json.loads(p.read_text(encoding="utf-8"))
+        if not isinstance(value,list): raise ValueError("expected list")
+        return None
+    except Exception as exc:
+        target=root/f"champion_challenger_history.corrupt-{int(__import__('time').time())}.json"
+        os.replace(p,target)
+        print(f"[storage-recovery] preserved invalid optional history as {target.name}: {exc}",flush=True)
+        return target.name
