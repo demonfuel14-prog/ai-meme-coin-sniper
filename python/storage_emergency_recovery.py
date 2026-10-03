@@ -3,6 +3,7 @@ import hashlib, json, os, shutil, tempfile
 from pathlib import Path
 MIN_FREE_BYTES=64*1024*1024
 MAX_COUNTERFACTUAL_RECORDS=5000
+MAX_CORRUPT_HISTORY_FILES=2
 def _free(p): return shutil.disk_usage(p).free
 def _scratch(root):
     n=0
@@ -107,6 +108,22 @@ def _repair_archive_manifest_hash(root):
         print(f"[storage-recovery] archive hash repair skipped: {exc}",flush=True)
         return None
 
+def _prune_old_corrupt_history(root):
+    """Bound preserved corrupt-history snapshots so recovery cannot regrow the volume."""
+    files=sorted(
+        (p for p in root.glob("champion_challenger_history.corrupt-*.json") if p.is_file()),
+        key=lambda p:p.stat().st_mtime,
+        reverse=True,
+    )
+    removed=0
+    for p in files[MAX_CORRUPT_HISTORY_FILES:]:
+        try:
+            removed+=p.stat().st_size
+            p.unlink()
+        except OSError:
+            pass
+    return removed
+
 def _ensure_optional_history(root):
     p=root/"champion_challenger_history.json"
     if p.is_file(): return False
@@ -122,9 +139,10 @@ def recover_storage(data_dir):
     if _free(root)<MIN_FREE_BYTES: backups=_backups(root)
     if _free(root)<MIN_FREE_BYTES: compact=_compact(root)
     corrupt=_preserve_corrupt_optional_history(root)
+    corrupt_history_bytes_removed=_prune_old_corrupt_history(root)
     optional_history_initialized=_ensure_optional_history(root)
     archive_hash_repaired=_repair_archive_manifest_hash(root)
-    return {"free_before":before,"free_after":_free(root),"scratch_bytes_removed":scratch,"backup_bytes_removed":backups,"counterfactual_bytes_removed":compact,"corrupt_history_preserved_as":corrupt,"optional_history_initialized":optional_history_initialized,"archive_manifest_hash_repaired":archive_hash_repaired}
+    return {"free_before":before,"free_after":_free(root),"scratch_bytes_removed":scratch,"backup_bytes_removed":backups,"counterfactual_bytes_removed":compact,"corrupt_history_preserved_as":corrupt,"corrupt_history_bytes_removed":corrupt_history_bytes_removed,"optional_history_initialized":optional_history_initialized,"archive_manifest_hash_repaired":archive_hash_repaired}
 
 
 def _preserve_corrupt_optional_history(root):
