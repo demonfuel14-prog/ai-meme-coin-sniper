@@ -12,7 +12,7 @@ class FakeTransport:
         return {"configured": True, "ok": True, "signal": signal}
 
 
-def test_notification_router_uses_fail_for_critical_and_log_for_recovery():
+def test_notification_router_logs_internal_incidents_without_marking_liveness_down():
     transport = FakeTransport()
     discord = []
     router = NotificationRouter(transport, discord.append)
@@ -26,6 +26,6 @@ def test_notification_router_uses_fail_for_critical_and_log_for_recovery():
     recovered = router.recovered(incident, {"event": "recovered"})
     assert opened["discord_sent"]
     assert recovered["discord_sent"]
-    assert transport.signals == ["fail", "log"]
+    assert transport.signals == ["log", "log"]
     assert "storage_integrity" in discord[0]
     assert "RECOVERED" in discord[1]
