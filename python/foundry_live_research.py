@@ -176,6 +176,24 @@ def _stable_hash(value: Any) -> str:
     ).hexdigest()
 
 
+def _decision_fingerprint(opportunity: Any) -> str:
+    """Fingerprint only information available at the strategy decision time.
+
+    Correlated/outcome evidence can arrive after an opportunity is created.
+    Including that later evidence in the candidate-consumption fingerprint
+    caused the same market opportunity to be re-evaluated every cycle.
+    """
+    return _stable_hash({
+        "opportunity_id": str(opportunity.opportunity_id),
+        "correlation_group_id": str(opportunity.correlation_group_id),
+        "token_address": str(opportunity.token_address),
+        "observed_at": str(opportunity.observed_at),
+        "anchor_evidence_id": str(opportunity.anchor_evidence_id),
+        "features": dict(opportunity.features),
+        "feature_available_at": dict(opportunity.feature_available_at),
+    })
+
+
 def _safe_value(value: Any) -> Any:
     if isinstance(value, float):
         if math.isnan(value):
@@ -1500,9 +1518,14 @@ def run_live_research_cycle(
         evidence_ids=tuple(record.evidence_id for record in evidence),
     )
 
-    all_fingerprints = dict(
-        batch.all_opportunity_fingerprints
-    )
+    # Candidate decisions must be consumed by immutable decision-time
+    # opportunity identity. The research-pipeline fingerprint also includes
+    # linked bundle evidence, which legitimately changes as later outcomes
+    # arrive; using it here made Foundry replay the same opportunities forever.
+    all_fingerprints = {
+        opportunity.opportunity_id: _decision_fingerprint(opportunity)
+        for opportunity in reconstruction.opportunities
+    }
 
     paths = _market_paths(
         evidence,
