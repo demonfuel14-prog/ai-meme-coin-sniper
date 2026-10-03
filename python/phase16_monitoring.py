@@ -616,7 +616,9 @@ class NotificationRouter:
             "Simulation-only monitoring alert."
         )
         discord_ok = self._discord(message)
-        # Healthchecks represents runtime liveness. Internal readiness, storage,\n        # or resource incidents must not mark a live scanner DOWN. They remain\n        # visible through Discord and Healthchecks log events. scan_failure()\n        # still sends /fail explicitly for real scanner execution failures.\n        external = self.transport.signal("log", payload)
+        # Healthchecks represents runtime liveness. Internal readiness/storage
+        # incidents are log events; real scanner failures use /fail separately.
+        external = self.transport.signal("log", payload)
         return {"discord_sent": discord_ok, "external": external}
 
     def recovered(
