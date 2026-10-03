@@ -85,7 +85,32 @@ def find_stale_artifacts(data_dir: Path, *, older_than_seconds: float = 900.0, n
     for path in base.iterdir():
         if not path.is_file() or not path.name.endswith(STALE_SUFFIXES):
             continue
-        age = current - path.stat().st_mtime
-        if age >= older_than_seconds:
+
+        # Atomic writers intentionally create dot-prefixed scratch files
+        # (for example .phase16_monitoring_state.json.<random>.tmp). A live
+        # writer can keep one of these around while fsync/replace is in
+        # progress. Read-only readiness checks must never classify an active
+        # scratch file as stale merely because a long-running write began
+        # before the age threshold.
+        #
+        # Only treat a scratch artifact as stale when its mtime is old enough
+        # AND its size/mtime remain stable across a second stat. This keeps
+        # readiness non-destructive and avoids false CRITICAL incidents while
+        # preserving detection of genuinely abandoned artifacts.
+        try:
+            first = path.stat()
+        except FileNotFoundError:
+            continue
+        age = current - first.st_mtime
+        if age < older_than_seconds:
+            continue
+        try:
+            second = path.stat()
+        except FileNotFoundError:
+            continue
+        if (
+            first.st_mtime_ns == second.st_mtime_ns
+            and first.st_size == second.st_size
+        ):
             stale.append(path)
     return sorted(stale, key=lambda item: item.name)
