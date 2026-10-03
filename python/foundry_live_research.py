@@ -1319,10 +1319,11 @@ def _load_stable_evidence(
             return tuple(market) + correlated
 
         except RuntimeError as exc:
-            if (
-                "Source changed after descriptor creation."
-                not in str(exc)
-            ):
+            transient_source_races = (
+                "Source changed after descriptor creation.",
+                "Historical ingestion mutated its source.",
+            )
+            if not any(marker in str(exc) for marker in transient_source_races):
                 raise
 
             last_error = exc

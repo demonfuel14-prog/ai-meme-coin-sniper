@@ -163,3 +163,23 @@ def test_dashboard_performance_counts_forward_closed_trade_without_training_it()
     assert display_perf["win_rate_pct"] == 100.0
     assert display_perf["total_net_pnl_usd"] == pytest.approx(4.25)
     assert display_perf["profit_factor"] == float("inf")
+
+
+def test_stable_evidence_retries_when_source_changes_during_read(monkeypatch, tmp_path):
+    import python.foundry_live_research as live
+
+    attempts = {"count": 0}
+
+    monkeypatch.setattr(live, "discover_sources", lambda root: ())
+    monkeypatch.setattr(live, "deduplicate_sources", lambda sources: ())
+
+    def racing_reader(_sources):
+        attempts["count"] += 1
+        if attempts["count"] == 1:
+            raise RuntimeError("Historical ingestion mutated its source.")
+        return iter(())
+
+    monkeypatch.setattr(live, "iter_deduplicated_evidence", racing_reader)
+
+    assert live._load_stable_evidence(tmp_path, max_attempts=2) == ()
+    assert attempts["count"] == 2
