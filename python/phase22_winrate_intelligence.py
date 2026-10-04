@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gc
 import hashlib
 import json
 import math
@@ -25,11 +26,11 @@ PAPER_HISTORY_PATH = data_path("paper_trade_history.json")
 
 MAX_OBSERVATIONS_PER_TOKEN = max(
     30,
-    int(os.getenv("PHASE22_MAX_OBSERVATIONS_PER_TOKEN", "120")),
+    int(os.getenv("PHASE22_MAX_OBSERVATIONS_PER_TOKEN", "36")),
 )
 MAX_TRACKED_TOKENS = max(
     100,
-    int(os.getenv("PHASE22_MAX_TRACKED_TOKENS", "1000")),
+    int(os.getenv("PHASE22_MAX_TRACKED_TOKENS", "240")),
 )
 OBSERVER_MAX_ADDRESSES = max(
     1,
@@ -127,7 +128,7 @@ def _atomic_write(path: str | Path, payload: dict[str, Any]) -> None:
     )
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(payload, handle, indent=2, sort_keys=True)
+            json.dump(payload, handle, separators=(",", ":"), sort_keys=True)
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(temporary, path)
@@ -144,9 +145,47 @@ def _load_json(path: str | Path, default: Any) -> Any:
     if not path.exists():
         return default
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        with path.open("r", encoding="utf-8") as handle:
+            return json.load(handle)
     except (OSError, json.JSONDecodeError):
         return default
+
+
+def _prune_market_state_in_place(state: dict[str, Any]) -> None:
+    """Bound persisted Phase 22 market evidence before any rewrite.
+
+    This is intentionally applied immediately after loading so stale history
+    cannot remain resident while the scanner builds the next snapshot batch.
+    """
+    token_map = state.get("tokens")
+    if not isinstance(token_map, dict):
+        state["tokens"] = {}
+        return
+
+    for address in list(token_map):
+        bucket = token_map.get(address)
+        if not isinstance(bucket, list):
+            del token_map[address]
+            continue
+        if len(bucket) > MAX_OBSERVATIONS_PER_TOKEN:
+            token_map[address] = bucket[-MAX_OBSERVATIONS_PER_TOKEN:]
+
+    if len(token_map) > MAX_TRACKED_TOKENS:
+        ordered = sorted(
+            token_map.items(),
+            key=lambda item: (
+                item[1][-1].get("observed_at", "")
+                if item[1]
+                else ""
+            ),
+            reverse=True,
+        )
+        state["tokens"] = dict(ordered[:MAX_TRACKED_TOKENS])
+
+    # Release discarded buckets before the write/next scanner stage. This
+    # matters on the 1 GB production container where the old state could
+    # otherwise overlap with JSON serialization and trigger an OOM kill.
+    gc.collect()
 
 
 def _default_market_state() -> dict[str, Any]:
@@ -168,6 +207,7 @@ def load_market_state(
     payload.setdefault("simulation_only", True)
     if not isinstance(payload.get("tokens"), dict):
         payload["tokens"] = {}
+    _prune_market_state_in_place(payload)
     return payload
 
 
