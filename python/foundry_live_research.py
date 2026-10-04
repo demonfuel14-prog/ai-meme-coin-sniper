@@ -1719,6 +1719,23 @@ def run_live_research_cycle(
 
     if work_ids:
         selected_set = set(selected_work)
+
+        # A carried leader must continue accumulating genuinely new forward
+        # evidence even when it has no ENTER setup in the bounded lookahead.
+        # Reserve at most one unseen opportunity per carried candidate. This
+        # advances REJECT/WAIT evidence honestly; it does not fabricate trades.
+        for carried_candidate in elite_candidates[:5]:
+            carried_state = _candidate_state(state, carried_candidate)
+            fingerprints = carried_state.get("opportunity_fingerprints", {})
+            for opportunity_id in work_ids:
+                if opportunity_id in selected_set:
+                    continue
+                if fingerprints.get(opportunity_id) == all_fingerprints.get(opportunity_id):
+                    continue
+                selected_work.append(opportunity_id)
+                selected_set.add(opportunity_id)
+                break
+
         candidate_lookup = {
             candidate.candidate_id: candidate
             for candidate in plan.candidates
