@@ -22,7 +22,9 @@ def upsert_strategy(path:Path, strategy_id:str, *, genome:Mapping[str,Any], evid
     # Preserve measured evidence across candidate refresh/upsert cycles. The
     # evaluator owns this field; re-seeding the same ruleset must never erase
     # already observed trades and turn Strategy HQ metrics back into zeros.
-    if old and isinstance(old.get('performance'), Mapping): rec['performance']=deepcopy(dict(old['performance'])) data['strategies'][strategy_id]=rec; _write(path,data); return rec
+    if old and isinstance(old.get('performance'), Mapping):
+        rec['performance']=deepcopy(dict(old['performance']))
+    data['strategies'][strategy_id]=rec; _write(path,data); return rec
 def transition_strategy(path:Path,strategy_id:str,new_status:str)->dict[str,Any]:
     data=load_store(path); rec=data['strategies'].get(strategy_id)
     if not rec: raise KeyError(strategy_id)
