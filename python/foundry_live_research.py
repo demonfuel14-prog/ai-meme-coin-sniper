@@ -2514,7 +2514,11 @@ def run_live_research_cycle(
         "pipeline_active": True,
         "generation": generation,
         "candidate_population":
-            len(plan.candidates),
+            len(current_candidates),
+        "carry_forward_candidate_count":
+            len(elite_candidates[:5]),
+        "carry_forward_candidate_ids":
+            [candidate.candidate_id for candidate in elite_candidates[:5]],
         "source_count":
             len({
                     record.source_hash
