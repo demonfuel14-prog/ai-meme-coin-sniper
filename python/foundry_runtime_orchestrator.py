@@ -285,7 +285,8 @@ def _worker_loop(interval_seconds: int) -> None:
                     f"actions={cycle_state.get('candidate_actions_this_cycle')} "
                     f"missing={cycle_state.get('missing_features_this_cycle')} "
                     f"reasons={cycle_state.get('rejection_reasons_this_cycle')} "
-                    f"leaderboard_top1={cycle_state.get('leaderboard_top_strategy')}"
+                    f"leaderboard_top1={cycle_state.get('leaderboard_top_strategy')} "
+                    f"leaderboard_top5={cycle_state.get('leaderboard_top_candidates')}"
                 )
         except Exception as exc:
             path = _data_path("foundry_orchestrator_state.json")
