@@ -875,7 +875,7 @@ def _walk_forward_pass_rate(
     for fold in folds:
         try:
             perf = calculate_strategy_performance(
-                fold.validation,
+                fold.validate,
                 strategy_id=candidate_id,
             )
 
