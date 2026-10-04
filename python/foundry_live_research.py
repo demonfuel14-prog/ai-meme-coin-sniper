@@ -2163,12 +2163,12 @@ def run_live_research_cycle(
                 if neighbor.candidate_id in robustness_performance:
                     continue
                 stored = store_snapshot.get(neighbor.candidate_id) or {}
-                evidence = stored.get("qualification") or {}
-                if evidence:
+                neighbor_evidence = stored.get("qualification") or {}
+                if neighbor_evidence:
                     robustness_performance[neighbor.candidate_id] = {
-                        "expectancy_usd": evidence.get("expectancy_usd"),
-                        "profit_factor": evidence.get("profit_factor"),
-                        "max_drawdown_pct": evidence.get("max_drawdown_pct"),
+                        "expectancy_usd": neighbor_evidence.get("expectancy_usd"),
+                        "profit_factor": neighbor_evidence.get("profit_factor"),
+                        "max_drawdown_pct": neighbor_evidence.get("max_drawdown_pct"),
                     }
         except (IndexError, ValueError):
             pass
