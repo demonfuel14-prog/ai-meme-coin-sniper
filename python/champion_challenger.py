@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import tempfile
 from python.storage_paths import data_path
 from datetime import datetime, timezone
 
@@ -106,16 +107,50 @@ def calculate_challenger_score(
         sells_24h,
     )
 
+def _load_json_list(path):
+    """Return a JSON list without crashing readers on empty/torn state."""
+    path = Path(path)
+    if not path.exists():
+        return []
+
+    try:
+        with path.open("r", encoding="utf-8") as file:
+            value = json.load(file)
+    except (OSError, json.JSONDecodeError):
+        return []
+
+    return value if isinstance(value, list) else []
+
+
+def _atomic_write_json(path, value):
+    """Replace JSON atomically so concurrent dashboard reads never see partial data."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=path.name + ".",
+        suffix=".tmp",
+        dir=str(path.parent),
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as file:
+            json.dump(value, file, separators=(",", ":"))
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(tmp_name, path)
+    finally:
+        if os.path.exists(tmp_name):
+            os.unlink(tmp_name)
+
+
 def load_comparison_history():
-    with open(HISTORY_PATH, "r") as file:
-        return json.load(file)
+    return _load_json_list(HISTORY_PATH)
+
 
 def save_comparison_observation(observation):
     history = load_comparison_history()
     history.append(observation)
-
-    with open(HISTORY_PATH, "w") as file:
-        json.dump(history, file, indent=2)
+    _atomic_write_json(HISTORY_PATH, history)
 
 def summarize_comparison_history():
     history = load_comparison_history()
@@ -204,19 +239,17 @@ def create_shadow_result(
     }
 
 def load_shadow_history():
-    with open(SHADOW_HISTORY_PATH, "r") as file:
-        return json.load(file)
+    return _load_json_list(SHADOW_HISTORY_PATH)
+
 
 def save_shadow_result(result):
     history = load_shadow_history()
     history.append(result)
+    _atomic_write_json(SHADOW_HISTORY_PATH, history)
 
-    with open(SHADOW_HISTORY_PATH, "w") as file:
-        json.dump(history, file, indent=2)
 
 def save_shadow_history(history):
-    with open(SHADOW_HISTORY_PATH, "w") as file:
-        json.dump(history, file, indent=2)
+    _atomic_write_json(SHADOW_HISTORY_PATH, history)
 
 def calculate_shadow_exit_prices(result):
     entry_price = float(result["entry_price"])
