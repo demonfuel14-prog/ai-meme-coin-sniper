@@ -43,6 +43,7 @@ from python.foundry_research_pipeline import (
     prepare_batch_from_reconstruction,
 )
 from python.foundry_research_swarm import (
+    build_research_candidate,
     build_research_swarm,
     validate_research_swarm,
 )
@@ -2165,24 +2166,43 @@ def run_live_research_cycle(
         robustness_plan = plan
         robustness_performance = dict(performance_by_id)
         try:
-            marker = candidate.candidate_id.split("_", 2)[1]
-            candidate_generation = int(marker[1:])
-            robustness_plan = build_research_swarm(
-                generation=candidate_generation,
-                target_active_population=target_active_population,
-            )
-            for neighbor in robustness_plan.candidates:
-                if neighbor.candidate_id in robustness_performance:
-                    continue
-                stored = store_snapshot.get(neighbor.candidate_id) or {}
-                neighbor_evidence = stored.get("qualification") or {}
-                if neighbor_evidence:
+            # The 20-member live swarm is spread across 15 specialist islands,
+            # so one generation cannot supply the >=3 same-family neighbors
+            # required for robustness. Reconstruct a bounded window of nearby
+            # generations and use only persisted measured performance from
+            # those real candidates. No synthetic outcomes and no extra live
+            # trading are introduced.
+            from types import SimpleNamespace
+            local_candidates = [candidate]
+            seen_neighbor_ids = {candidate.candidate_id}
+            for neighbor_generation in range(
+                max(0, int(candidate.generation) - 4),
+                int(candidate.generation) + 5,
+            ):
+                historical_plan = build_research_swarm(
+                    generation=neighbor_generation,
+                    target_active_population=target_active_population,
+                )
+                for neighbor in historical_plan.candidates:
+                    if neighbor.family != candidate.family:
+                        continue
+                    if neighbor.candidate_id in seen_neighbor_ids:
+                        continue
+                    stored = store_snapshot.get(neighbor.candidate_id) or {}
+                    evidence_payload = stored.get("qualification") or {}
+                    if not evidence_payload:
+                        continue
+                    local_candidates.append(neighbor)
+                    seen_neighbor_ids.add(neighbor.candidate_id)
                     robustness_performance[neighbor.candidate_id] = {
-                        "expectancy_usd": neighbor_evidence.get("expectancy_usd"),
-                        "profit_factor": neighbor_evidence.get("profit_factor"),
-                        "max_drawdown_pct": neighbor_evidence.get("max_drawdown_pct"),
+                        "expectancy_usd": evidence_payload.get("expectancy_usd"),
+                        "profit_factor": evidence_payload.get("profit_factor"),
+                        "max_drawdown_pct": evidence_payload.get("max_drawdown_pct"),
                     }
-        except (IndexError, ValueError):
+            robustness_plan = SimpleNamespace(
+                candidates=tuple(local_candidates)
+            )
+        except (IndexError, ValueError, TypeError):
             pass
 
         candidate_state[
