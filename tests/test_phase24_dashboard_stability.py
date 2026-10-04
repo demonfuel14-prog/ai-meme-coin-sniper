@@ -425,3 +425,20 @@ def test_cache_layer_has_no_production_authority():
 
     for marker in forbidden:
         assert marker not in cache_source
+
+
+def test_strategy_hq_browser_polling_is_single_flight_and_visibility_aware():
+    markers = (
+        "foundryStrategyHQRefreshPromise",
+        "async function updateFoundryStrategyHQOnce()",
+        "if (foundryStrategyHQRefreshPromise)",
+        'document.visibilityState === "visible"',
+        "}, 30000);",
+    )
+    for marker in markers:
+        assert marker in DASHBOARD_SOURCE
+
+    assert (
+        "setInterval(() => updateFoundryStrategyHQ().catch(console.error), 15000);"
+        not in DASHBOARD_SOURCE
+    )
