@@ -267,7 +267,10 @@ def calculate_strategy_performance(
     else:
         profit_factor = None
 
-    win_rate = wins / len(pnls) * 100.0 if pnls else 0.0
+    decided_trades = wins + losses
+    # Breakeven outcomes are neutral and do not belong in the win-rate
+    # denominator. Win rate measures wins among decided (win/loss) trades.
+    win_rate = wins / decided_trades * 100.0 if decided_trades else 0.0
     mean_return = sum(returns) / len(returns) if returns else None
     volatility = pstdev(returns) if len(returns) > 1 else (0.0 if returns else None)
     max_dd_usd, max_dd_pct = _max_drawdown(pnls)
