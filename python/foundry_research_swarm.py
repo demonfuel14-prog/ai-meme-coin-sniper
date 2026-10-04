@@ -31,6 +31,12 @@ DEFAULT_ACTIVE_POPULATION = 240
 
 MAX_ACTIVE_POPULATION = 512
 
+# Advance generations through the search lattice without jumping every
+# dimension by a full 512-slot population.  The old 512 stride made small
+# 20-member live swarms land on the same restrictive buy-pressure band,
+# starving entire generations of executable candidates.
+GENERATION_SEARCH_STRIDE = 37
+
 ACTIVE_COMPUTE_BOUNDED = True
 
 LIFETIME_RESEARCH_BOUNDED = False
@@ -1062,7 +1068,7 @@ def build_research_candidate(
         ordinal
         + (
             generation
-            * MAX_ACTIVE_POPULATION
+            * GENERATION_SEARCH_STRIDE
         )
     )
 
