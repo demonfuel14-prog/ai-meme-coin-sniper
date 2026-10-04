@@ -827,18 +827,32 @@ def _walk_forward_pass_rate(
     rows: list[Mapping[str, Any]],
     candidate_id: str,
 ) -> float:
-    unique_ids = {
-        str(row.get("opportunity_id") or "")
-        for row in rows
-        if row.get("opportunity_id")
-    }
+    # Walk-forward windows are defined over independent opportunities, not
+    # raw correlated/repeated outcome rows. Keep one deterministic outcome
+    # per canonical opportunity before constructing temporal folds.
+    ordered = sorted(
+        rows,
+        key=lambda row: (
+            str(row.get("timestamp") or row.get("decision_time") or ""),
+            str(row.get("opportunity_id") or ""),
+            str(row.get("outcome_id") or ""),
+        ),
+    )
+    unique_rows = []
+    seen_ids = set()
+    for row in ordered:
+        opportunity_id = str(row.get("opportunity_id") or "")
+        if not opportunity_id or opportunity_id in seen_ids:
+            continue
+        seen_ids.add(opportunity_id)
+        unique_rows.append(row)
 
-    if len(unique_ids) < 30:
+    if len(unique_rows) < 30:
         return 0.0
 
     try:
         folds = build_walk_forward_folds(
-            rows,
+            unique_rows,
             min_train=20,
             validation_size=10,
         )
@@ -1237,11 +1251,9 @@ def _parameter_robustness(
             ) or 0.0) > 0
             and pf is not None
             and pf >= 1.0
-            and (
-                _number(
-                    perf.get("max_drawdown_pct")
-                )
-                or 100.0
+            and _number(
+                perf.get("max_drawdown_pct"),
+                100.0,
             ) <= 35.0
         ):
             passing += 1
