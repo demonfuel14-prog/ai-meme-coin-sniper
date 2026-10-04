@@ -84,6 +84,13 @@ PRODUCTION_RUNTIME_CONNECTED = False
 WALLET_AUTHORITY = False
 REAL_MONEY_EXECUTION_AUTHORITY = False
 
+ACTIVE_LIFECYCLE_STATUSES = frozenset({
+    "PROMISING",
+    "VALIDATION",
+    "SEALED_TESTING",
+    "QUALIFIED",
+})
+
 
 SNAPSHOT_FIELDS = (
     "base_score",
@@ -870,7 +877,6 @@ def _walk_forward_pass_rate(
         return 0.0
 
     passed = 0
-    diagnostics = []
 
     for fold in folds:
         try:
@@ -879,8 +885,7 @@ def _walk_forward_pass_rate(
                 strategy_id=candidate_id,
             )
 
-        except Exception as exc:
-            diagnostics.append((fold.fold, "error", type(exc).__name__))
+        except Exception:
             continue
 
         pf = perf.profit_factor
@@ -890,26 +895,8 @@ def _walk_forward_pass_rate(
             and pf >= 1.0
             and perf.max_drawdown_pct <= 30.0
         )
-        diagnostics.append((
-            fold.fold,
-            perf.executed_trades,
-            round(perf.expectancy_usd, 6),
-            None if pf is None else round(float(pf), 6),
-            round(perf.max_drawdown_pct, 6),
-            fold_passed,
-        ))
-
         if fold_passed:
             passed += 1
-
-    if candidate_id == "candidate_g000004_fixed_vs_trailing_0000_157e4f21111a":
-        print(
-            "Foundry walk-forward diagnostics: "
-            f"candidate={candidate_id} "
-            f"folds={len(folds)} passed={passed} "
-            f"details={diagnostics}",
-            flush=True,
-        )
 
     return passed / len(folds)
 
@@ -1505,6 +1492,8 @@ def run_live_research_cycle(
     for record in store_snapshot.values():
         if not isinstance(record, dict):
             continue
+        if str(record.get("status") or "") not in ACTIVE_LIFECYCLE_STATUSES:
+            continue
         performance = record.get("performance") or {}
         executed = int(performance.get("executed_trades") or 0)
         if executed <= 0:
@@ -1708,78 +1697,109 @@ def run_live_research_cycle(
         :max_work
     ]
 
-    # Keep chronological backlog progress, but do not let a long run of
-    # obviously non-enterable historical observations starve the Foundry of
-    # executable research forever. Search a bounded decision-time-only
-    # lookahead for one opportunity where at least one candidate can ENTER.
-    # No future price/outcome information is consulted for this scheduling.
+    # Keep backlog progress while reserving bounded opportunity capacity for
+    # carried Top-5 leaders. The old global probe stopped as soon as *any*
+    # candidate had an enterable closed replay; new-generation candidates
+    # could therefore satisfy the probe forever while an older Top-5 leader
+    # received only REJECT/WAIT opportunities and appeared frozen.
+    #
+    # This scheduler never forces an ENTER. It only searches decision-time
+    # evidence for a real opportunity the candidate itself chooses to ENTER,
+    # and requires a closable counterfactual path before reserving it.
     entry_probe_lookahead = max(
         max_work,
         int(os.environ.get("FOUNDRY_ENTRY_PROBE_LOOKAHEAD", "80")),
     )
+    carried_ids = {
+        candidate.candidate_id
+        for candidate in elite_candidates[:5]
+    }
+    unresolved_carried = set(carried_ids)
+    generic_entry_reserved = False
+
     if work_ids:
         selected_set = set(selected_work)
+        candidate_lookup = {
+            candidate.candidate_id: candidate
+            for candidate in plan.candidates
+        }
         for probe_id in work_ids[max_work:entry_probe_lookahead]:
-                if probe_id in selected_set:
+            if generic_entry_reserved and not unresolved_carried:
+                break
+            if probe_id in selected_set:
+                continue
+
+            probe_context = context_by_id.get(probe_id)
+            probe_opportunity = opportunity_by_id.get(probe_id)
+            probe_path = paths.get(probe_id, ())
+            if probe_context is None or probe_opportunity is None:
+                continue
+            if len(probe_path) < 2:
+                continue
+
+            entry_liquidity = float(
+                getattr(probe_path[0], "liquidity_usd", 0.0)
+            )
+            if entry_liquidity < ExecutionAssumptions().minimum_liquidity_usd:
+                continue
+
+            probe_snapshot = _snapshot_from_context(probe_context)
+            probe_batch = evaluate_swarm_on_opportunity(
+                plan,
+                probe_snapshot,
+            )
+            reserve_probe = False
+
+            for probe_eval in probe_batch.candidate_evaluations:
+                if probe_eval.action != "ENTER":
                     continue
-                probe_context = context_by_id.get(probe_id)
-                if probe_context is None:
-                    continue
-                probe_batch = evaluate_swarm_on_opportunity(
-                    plan,
-                    _snapshot_from_context(probe_context),
-                )
-                probe_path = paths.get(probe_id, ())
-                entry_liquidity = (
-                    float(getattr(probe_path[0], "liquidity_usd", 0.0))
-                    if probe_path else 0.0
-                )
+                candidate_id = probe_eval.candidate_id
                 if (
-                    len(probe_path) >= 2
-                    and entry_liquidity >= ExecutionAssumptions().minimum_liquidity_usd
+                    generic_entry_reserved
+                    and candidate_id not in unresolved_carried
                 ):
-                    probe_opportunity = opportunity_by_id.get(probe_id)
-                    closed_replay_available = False
-                    if probe_opportunity is not None:
-                        for probe_eval in probe_batch.candidate_evaluations:
-                            if probe_eval.action != "ENTER":
-                                continue
-                            probe_candidate = next(
-                                (
-                                    item for item in plan.candidates
-                                    if item.candidate_id == probe_eval.candidate_id
-                                ),
-                                None,
-                            )
-                            if probe_candidate is None:
-                                continue
-                            probe_exit = _exit_plan(probe_candidate)
-                            if probe_exit is None:
-                                continue
-                            try:
-                                probe_outcome = replay_counterfactual(
-                                    opportunity_id=probe_opportunity.opportunity_id,
-                                    correlation_group_id=probe_opportunity.correlation_group_id,
-                                    evaluation_id=probe_eval.evaluation_id,
-                                    strategy_id=probe_candidate.candidate_id,
-                                    ruleset_fingerprint=probe_eval.ruleset_fingerprint,
-                                    decision=probe_eval.action,
-                                    position_size_usd=_position_size(
-                                        probe_candidate,
-                                        _snapshot_from_context(probe_context),
-                                    ),
-                                    path=probe_path,
-                                    exit_plan=probe_exit,
-                                    assumptions=ExecutionAssumptions(),
-                                )
-                            except Exception:
-                                continue
-                            if getattr(probe_outcome, "status", None) == "closed":
-                                closed_replay_available = True
-                                break
-                    if closed_replay_available:
-                        selected_work.append(probe_id)
-                        break
+                    continue
+
+                probe_candidate = candidate_lookup.get(candidate_id)
+                if probe_candidate is None:
+                    continue
+                probe_exit = _exit_plan(probe_candidate)
+                if probe_exit is None:
+                    continue
+
+                try:
+                    probe_outcome = replay_counterfactual(
+                        opportunity_id=probe_opportunity.opportunity_id,
+                        correlation_group_id=probe_opportunity.correlation_group_id,
+                        evaluation_id=probe_eval.evaluation_id,
+                        strategy_id=candidate_id,
+                        ruleset_fingerprint=probe_eval.ruleset_fingerprint,
+                        decision=probe_eval.action,
+                        position_size_usd=_position_size(
+                            probe_candidate,
+                            probe_snapshot,
+                        ),
+                        path=probe_path,
+                        exit_plan=probe_exit,
+                        assumptions=ExecutionAssumptions(),
+                    )
+                except Exception:
+                    continue
+
+                if getattr(probe_outcome, "status", None) != "closed":
+                    continue
+
+                if not generic_entry_reserved:
+                    generic_entry_reserved = True
+                    reserve_probe = True
+                if candidate_id in unresolved_carried:
+                    unresolved_carried.discard(candidate_id)
+                    reserve_probe = True
+
+            if reserve_probe:
+                selected_work.append(probe_id)
+                selected_set.add(probe_id)
+
 
     candidate_by_id = {
         candidate.candidate_id:
@@ -1793,6 +1813,17 @@ def run_live_research_cycle(
     counterfactual_outcomes = 0
     closed_counterfactual_trades = 0
     cycle_action_counts = {"ENTER": 0, "WAIT": 0, "REJECT": 0}
+    candidate_cycle_stats = {
+        candidate.candidate_id: {
+            "evaluations": 0,
+            "ENTER": 0,
+            "WAIT": 0,
+            "REJECT": 0,
+            "outcomes": 0,
+            "closed_trades": 0,
+        }
+        for candidate in plan.candidates
+    }
     cycle_missing_features: dict[str, int] = {}
     cycle_rejection_reasons: dict[str, int] = {}
 
@@ -1934,6 +1965,9 @@ def run_live_research_cycle(
             cycle_action_counts[evaluation.action] = (
                 cycle_action_counts.get(evaluation.action, 0) + 1
             )
+            per_candidate = candidate_cycle_stats[evaluation.candidate_id]
+            per_candidate["evaluations"] += 1
+            per_candidate[evaluation.action] += 1
             for feature_name in evaluation.missing_required_features:
                 cycle_missing_features[feature_name] = (
                     cycle_missing_features.get(feature_name, 0) + 1
@@ -1985,6 +2019,12 @@ def run_live_research_cycle(
                     cycle_action_counts[evaluation.action] = max(
                         0,
                         int(cycle_action_counts.get(evaluation.action, 0)) - 1,
+                    )
+                    per_candidate = candidate_cycle_stats[evaluation.candidate_id]
+                    per_candidate["evaluations"] = max(0, per_candidate["evaluations"] - 1)
+                    per_candidate[evaluation.action] = max(
+                        0,
+                        per_candidate[evaluation.action] - 1,
                     )
                     evaluation_map.pop(evaluation.candidate_id, None)
                     candidate_evaluations = max(0, candidate_evaluations - 1)
@@ -2045,8 +2085,11 @@ def run_live_research_cycle(
             )
 
             counterfactual_outcomes += 1
+            per_candidate = candidate_cycle_stats[evaluation.candidate_id]
+            per_candidate["outcomes"] += 1
             if getattr(outcome, "status", None) == "closed":
                 closed_counterfactual_trades += 1
+                per_candidate["closed_trades"] += 1
 
         state.setdefault(
             "opportunities",
@@ -2670,6 +2713,8 @@ def run_live_research_cycle(
             closed_counterfactual_trades,
         "candidate_actions_this_cycle":
             cycle_action_counts,
+        "candidate_cycle_stats":
+            candidate_cycle_stats,
         "missing_features_this_cycle":
             dict(sorted(cycle_missing_features.items())),
         "rejection_reasons_this_cycle":

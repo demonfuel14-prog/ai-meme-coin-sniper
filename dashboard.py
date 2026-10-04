@@ -4125,8 +4125,8 @@ DASHBOARD_HTML = """
       <div class="foundry-box-head"><h3>↗ Top 5 Strategy Candidates</h3><span id="foundryHQCandidateCount">0 tracked</span></div>
       <div class="foundry-table-wrap">
         <table class="foundry-table">
-          <thead><tr><th>Strategy</th><th>Stage</th><th>Win Rate</th><th>Fees Paid</th><th>Realized P&amp;L</th><th>PF</th></tr></thead>
-          <tbody id="foundryHQCandidateRows"><tr><td colspan="6">Waiting for Strategy Store…</td></tr></tbody>
+          <thead><tr><th>Strategy</th><th>Stage</th><th>Trades</th><th>Win Rate</th><th>Fees Paid</th><th>Realized P&amp;L</th><th>PF</th></tr></thead>
+          <tbody id="foundryHQCandidateRows"><tr><td colspan="7">Waiting for Strategy Store…</td></tr></tbody>
         </table>
       </div>
     </article>
@@ -7778,8 +7778,8 @@ function renderFoundryCandidates(hq) {
                 const pfNumber = Number(pfValue);
                 pf = Number.isFinite(pfNumber) ? pfNumber.toFixed(2) : "∞";
             }
-            return `<tr><td><strong>${foundryEscape(row.strategy_id)}</strong></td><td><span class="foundry-stage">${foundryEscape(row.status || "PROMISING")}</span></td><td>${foundryEscape(winRate)}</td><td>${foundryEscape(fees)}</td><td>${foundryEscape(pnl)}</td><td>${foundryEscape(pf)}</td></tr>`;
-        }).join("") : `<tr><td colspan="6"><div class="foundry-empty"><strong>No active strategy candidates yet.</strong><br>The live Top 5 will appear here as Foundry gathers evidence.</div></td></tr>`;
+            return `<tr><td><strong>${foundryEscape(row.strategy_id)}</strong></td><td><span class="foundry-stage">${foundryEscape(row.status || "PROMISING")}</span></td><td>${foundryEscape(trades)}</td><td>${foundryEscape(winRate)}</td><td>${foundryEscape(fees)}</td><td>${foundryEscape(pnl)}</td><td>${foundryEscape(pf)}</td></tr>`;
+        }).join("") : `<tr><td colspan="7"><div class="foundry-empty"><strong>No active strategy candidates yet.</strong><br>The live Top 5 will appear here as Foundry gathers evidence.</div></td></tr>`;
     }
     if (select) {
         select.innerHTML = qualifiedRows.length ? `<option value="">Select a QUALIFIED strategy…</option>` + qualifiedRows.map(row => `<option value="${foundryEscape(row.strategy_id)}">${foundryEscape(row.strategy_id)} · score ${Number((row.qualification || {}).score || 0).toFixed(2)}</option>`).join("") : `<option value="">No qualified strategies yet</option>`;

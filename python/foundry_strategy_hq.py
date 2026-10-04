@@ -84,7 +84,11 @@ def build_strategy_hq_snapshot(store_path: Path | str | None = None) -> dict[str
             )
         )
 
-    measured = [x for x in strategies if _has_financial_evidence(x)]
+    measured = [
+        x for x in strategies
+        if str(x.get("status") or "") in _STAGE_RANK
+        and _has_financial_evidence(x)
+    ]
     measured.sort(key=_candidate_rank, reverse=True)
     top_candidates = measured[:5]
 

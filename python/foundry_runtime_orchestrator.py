@@ -201,6 +201,9 @@ def run_foundry_cycle(
         "candidate_actions_this_cycle": dict(
             research.get("candidate_actions_this_cycle", {})
         ),
+        "candidate_cycle_stats": dict(
+            research.get("candidate_cycle_stats", {})
+        ),
         "missing_features_this_cycle": dict(
             research.get("missing_features_this_cycle", {})
         ),
@@ -283,6 +286,7 @@ def _worker_loop(interval_seconds: int) -> None:
                     f"selected={cycle_state.get('research', {}).get('selected_opportunity_ids_this_cycle')} "
                     f"selected_times={cycle_state.get('research', {}).get('selected_opportunity_times_this_cycle')} "
                     f"actions={cycle_state.get('candidate_actions_this_cycle')} "
+                    f"top5_activity={[(row.get('strategy_id'), (cycle_state.get('candidate_cycle_stats') or {}).get(row.get('strategy_id'), {})) for row in (cycle_state.get('leaderboard_top_candidates') or [])[:5]]} "
                     f"missing={cycle_state.get('missing_features_this_cycle')} "
                     f"reasons={cycle_state.get('rejection_reasons_this_cycle')} "
                     f"leaderboard_top5_summary={[(row.get('strategy_id'), (row.get('genome') or {}).get('family'), row.get('status'), row.get('leaderboard_metrics') or {}, row.get('qualification_metrics') or {}) for row in (cycle_state.get('leaderboard_top_candidates') or [])[:5]]}"

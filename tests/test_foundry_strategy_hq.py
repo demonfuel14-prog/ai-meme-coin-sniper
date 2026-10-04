@@ -49,3 +49,38 @@ def test_strategy_hq_prioritizes_candidates_with_completed_trades(tmp_path):
         int((row.get("performance") or {}).get("executed_trades") or 0) > 0
         for row in shown[:2]
     )
+
+
+def test_strategy_hq_excludes_terminal_measured_strategies_from_top5(tmp_path):
+    import json
+
+    p = tmp_path / "s.json"
+    for sid, status in (
+        ("active", "VALIDATION"),
+        ("rejected", "REJECTED"),
+        ("archived", "ARCHIVED"),
+    ):
+        upsert_strategy(
+            p,
+            sid,
+            genome={"a": sid},
+            evidence_fingerprint="e-" + sid,
+            status=status,
+        )
+
+    data = json.loads(p.read_text(encoding="utf-8"))
+    for sid, pnl in (("active", 10.0), ("rejected", 999.0), ("archived", 888.0)):
+        data["strategies"][sid]["performance"] = {
+            "executed_trades": 5,
+            "wins": 5,
+            "losses": 0,
+            "breakeven": 0,
+            "total_fees_usd": 1.0,
+            "total_net_pnl_usd": pnl,
+            "expectancy_usd": pnl / 5,
+            "profit_factor": 999999.0,
+        }
+    p.write_text(json.dumps(data), encoding="utf-8")
+
+    shown = build_strategy_hq_snapshot(p)["top_candidates"]
+    assert [row["strategy_id"] for row in shown] == ["active"]
