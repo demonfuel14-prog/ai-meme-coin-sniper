@@ -7764,13 +7764,18 @@ function renderFoundryCandidates(hq) {
     if (body) {
         body.innerHTML = rows.length ? rows.map(row => {
             const p = row.performance || {};
-            const trades = Number(p.executed_trades || 0);
-            const winRate = trades > 0 && Number.isFinite(Number(p.win_rate_pct)) ? Number(p.win_rate_pct).toFixed(1) + "%" : "—";
-            const fees = trades > 0 && Number.isFinite(Number(p.total_fees_usd)) ? foundryMoney(p.total_fees_usd) : "—";
-            const pnl = trades > 0 && Number.isFinite(Number(p.total_net_pnl_usd)) ? foundryMoney(p.total_net_pnl_usd) : "—";
+            const m = row.leaderboard_metrics || {};
+            const trades = Number(m.executed_trades ?? p.executed_trades ?? 0);
+            const winRateValue = Number(m.win_rate_pct ?? p.win_rate_pct);
+            const feeValue = Number(m.fees_paid_usd ?? p.total_fees_usd);
+            const pnlValue = Number(m.realized_pnl_usd ?? p.total_net_pnl_usd);
+            const pfValue = m.profit_factor ?? p.profit_factor;
+            const winRate = trades > 0 && Number.isFinite(winRateValue) ? winRateValue.toFixed(1) + "%" : "—";
+            const fees = trades > 0 && Number.isFinite(feeValue) ? foundryMoney(feeValue) : "—";
+            const pnl = trades > 0 && Number.isFinite(pnlValue) ? foundryMoney(pnlValue) : "—";
             let pf = "—";
-            if (trades > 0 && p.profit_factor !== null && p.profit_factor !== undefined) {
-                const pfNumber = Number(p.profit_factor);
+            if (trades > 0 && pfValue !== null && pfValue !== undefined) {
+                const pfNumber = Number(pfValue);
                 pf = Number.isFinite(pfNumber) ? pfNumber.toFixed(2) : "∞";
             }
             return `<tr><td><strong>${foundryEscape(row.strategy_id)}</strong></td><td><span class="foundry-stage">${foundryEscape(row.status || "PROMISING")}</span></td><td>${foundryEscape(winRate)}</td><td>${foundryEscape(fees)}</td><td>${foundryEscape(pnl)}</td><td>${foundryEscape(pf)}</td></tr>`;
