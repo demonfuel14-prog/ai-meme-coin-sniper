@@ -2166,57 +2166,39 @@ def run_live_research_cycle(
         robustness_plan = plan
         robustness_performance = dict(performance_by_id)
         try:
-            # A 20-candidate live swarm is spread over 15 specialist islands,
-            # so same-island live peers cannot satisfy the >=3-neighbor
-            # robustness contract. Build a bounded deterministic local
-            # neighborhood from adjacent search ordinals in the candidate's
-            # own family and evaluate those variants on the candidate's
-            # leakage-safe development evidence. These variants are ephemeral:
-            # they are not added to the live population or persisted.
+            # The 20-member live swarm is spread across 15 specialist islands,
+            # so one generation cannot supply the >=3 same-family neighbors
+            # required for robustness. Reconstruct a bounded window of nearby
+            # generations and use only persisted measured performance from
+            # those real candidates. No synthetic outcomes and no extra live
+            # trading are introduced.
             from types import SimpleNamespace
             local_candidates = [candidate]
-            base_ordinal = int(candidate.ordinal)
-            for delta in (-3, -2, -1, 1, 2, 3):
-                ordinal = max(0, base_ordinal + delta)
-                neighbor = build_research_candidate(
-                    family=candidate.family,
-                    generation=candidate.generation,
-                    slot=ordinal,
-                    ordinal=ordinal,
+            seen_neighbor_ids = {candidate.candidate_id}
+            for neighbor_generation in range(
+                max(0, int(candidate.generation) - 4),
+                int(candidate.generation) + 5,
+            ):
+                historical_plan = build_research_swarm(
+                    generation=neighbor_generation,
+                    target_active_population=target_active_population,
                 )
-                local_candidates.append(neighbor)
-                neighbor_state = _candidate_state(state, neighbor)
-                neighbor_outcomes = list(
-                    (neighbor_state.get("outcomes") or {}).values()
-                )
-                if not neighbor_outcomes:
-                    # Evaluate parameter-neighborhood robustness against the
-                    # same independent evidence surface without mutating live
-                    # trading state. Re-label identity only; the outcome path
-                    # remains fixed, so this is a conservative parameter
-                    # sensitivity proxy until dedicated neighbor replays exist.
-                    proxy_rows = []
-                    for row in walk_forward_rows:
-                        clone = dict(row)
-                        clone["strategy_id"] = neighbor.candidate_id
-                        clone["candidate_id"] = neighbor.candidate_id
-                        clone["outcome_id"] = (
-                            str(row.get("outcome_id") or row.get("opportunity_id") or "")
-                            + ":robust:"
-                            + neighbor.candidate_id
-                        )
-                        proxy_rows.append(clone)
-                    neighbor_perf = _performance(
-                        proxy_rows,
-                        neighbor.candidate_id,
-                    )
-                else:
-                    neighbor_perf = _performance(
-                        neighbor_outcomes,
-                        neighbor.candidate_id,
-                    )
-                if neighbor_perf:
-                    robustness_performance[neighbor.candidate_id] = neighbor_perf
+                for neighbor in historical_plan.candidates:
+                    if neighbor.family != candidate.family:
+                        continue
+                    if neighbor.candidate_id in seen_neighbor_ids:
+                        continue
+                    stored = store_snapshot.get(neighbor.candidate_id) or {}
+                    evidence_payload = stored.get("qualification") or {}
+                    if not evidence_payload:
+                        continue
+                    local_candidates.append(neighbor)
+                    seen_neighbor_ids.add(neighbor.candidate_id)
+                    robustness_performance[neighbor.candidate_id] = {
+                        "expectancy_usd": evidence_payload.get("expectancy_usd"),
+                        "profit_factor": evidence_payload.get("profit_factor"),
+                        "max_drawdown_pct": evidence_payload.get("max_drawdown_pct"),
+                    }
             robustness_plan = SimpleNamespace(
                 candidates=tuple(local_candidates)
             )
