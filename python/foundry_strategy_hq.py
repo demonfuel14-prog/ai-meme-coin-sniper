@@ -56,10 +56,29 @@ def build_strategy_hq_snapshot(store_path: Path | str | None = None) -> dict[str
     # measured strategies from the persistent Strategy Store visible while
     # the new generation gathers evidence. Status remains visible on each row,
     # and the promotion surface below remains QUALIFIED-only.
-    measured = [
-        x for x in strategies
-        if int((x.get("performance") or {}).get("executed_trades") or 0) > 0
-    ]
+    def _has_financial_evidence(strategy: dict[str, Any]) -> bool:
+        performance = strategy.get("performance") or {}
+        executed = int(performance.get("executed_trades") or 0)
+        wins = int(performance.get("wins") or 0)
+        losses = int(performance.get("losses") or 0)
+        fees = float(performance.get("total_fees_usd") or 0.0)
+        pnl = float(performance.get("total_net_pnl_usd") or 0.0)
+        profit_factor = performance.get("profit_factor")
+        # Legacy/null-normalized outcomes can claim many executed trades while
+        # carrying no financial result at all. Those are not measured trading
+        # evidence and must not occupy a Top-5 slot.
+        return (
+            executed > 0
+            and (
+                wins > 0
+                or losses > 0
+                or fees > 0.0
+                or abs(pnl) > 1e-12
+                or profit_factor is not None
+            )
+        )
+
+    measured = [x for x in strategies if _has_financial_evidence(x)]
     measured.sort(key=_candidate_rank, reverse=True)
     top_candidates = measured[:5]
 
