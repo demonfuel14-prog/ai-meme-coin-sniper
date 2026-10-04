@@ -7,7 +7,7 @@ from typing import Any
 from python.foundry_strategy_store import load_store
 from python.foundry_strategy_genome import build_search_space_registry
 
-VERSION = "phase24_foundry_strategy_hq_v3"
+VERSION = "phase24_foundry_strategy_hq_v4"
 
 _STAGE_RANK = {
     "QUALIFIED": 4,
@@ -49,21 +49,19 @@ def build_strategy_hq_snapshot(store_path: Path | str | None = None) -> dict[str
     ]
     active.sort(key=_candidate_rank, reverse=True)
 
-    # The command-center watch list should show strategies that are actually
-    # producing executable research evidence, not four zero-trade placeholders
-    # beside one active candidate. Prefer candidates with completed simulated
-    # trades; fill any remaining slots from the ordinary lifecycle ranking.
-    trading = [
-        x for x in active
+    # Strategy HQ is a measured-performance leaderboard, not merely a view
+    # of the newest generation. Generation rollover can make every current
+    # PROMISING candidate temporarily zero-trade; replacing proven rows with
+    # zero placeholders made the Top 5 appear broken. Keep the strongest
+    # measured strategies from the persistent Strategy Store visible while
+    # the new generation gathers evidence. Status remains visible on each row,
+    # and the promotion surface below remains QUALIFIED-only.
+    measured = [
+        x for x in strategies
         if int((x.get("performance") or {}).get("executed_trades") or 0) > 0
     ]
-    non_trading = [
-        x for x in active
-        if int((x.get("performance") or {}).get("executed_trades") or 0) <= 0
-    ]
-    trading.sort(key=_candidate_rank, reverse=True)
-    # Zero-trade placeholders are not measured Top-5 performers.
-    top_candidates = trading[:5]
+    measured.sort(key=_candidate_rank, reverse=True)
+    top_candidates = measured[:5]
 
     qualified = [
         x for x in strategies
