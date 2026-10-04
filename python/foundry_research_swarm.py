@@ -803,7 +803,7 @@ def _family_changes(
         changes["momentum.require_acceleration"] = False
         changes["liquidity.require_stability"] = False
         changes["liquidity.reject_deteriorating"] = False
-
+        # Live evidence does not always contain a decision-time estimate of\n        # after-cost edge. The evidence-compatible cohort must not WAIT on\n        # that optional feature; fees/slippage/latency and all observed market\n        # quality/risk gates remain enforced by the evaluator.\n        changes["execution.min_after_cost_edge_pct"] = 0.0\n        changes["execution.min_edge_to_cost_ratio"] = 0.0\n
     if family == "momentum":
         changes["momentum.enabled"] = True
         if not evidence_compatible:
