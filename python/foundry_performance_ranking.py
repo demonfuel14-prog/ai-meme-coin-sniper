@@ -139,18 +139,32 @@ def normalize_outcome(outcome: Any, *, strategy_id: str | None = None) -> Perfor
         _get(outcome, "outcome_id", "counterfactual_outcome_id", "evaluation_id"),
         f"{sid}:{opportunity_id}",
     )
-    decision = _text(_get(outcome, "decision", "action"), "ENTER").upper()
+    raw_decision = _get(outcome, "decision", "action")
+    if raw_decision is None:
+        status = _text(_get(outcome, "status"), "").lower()
+        exit_reason = _text(_get(outcome, "exit_reason"), "").upper()
+        if status == "not_entered" and exit_reason in {"WAIT", "REJECT"}:
+            decision = exit_reason
+        else:
+            decision = "ENTER"
+    else:
+        decision = _text(raw_decision, "ENTER").upper()
+
     raw_executed = _get(outcome, "executed", "trade_executed", "filled")
     if raw_executed is None:
-        executed = decision == "ENTER" and _get(
-            outcome,
-            "realized_pnl_usd",
-            "net_pnl_usd",
-            "pnl_usd",
-            "after_fee_pnl_usd",
-        ) is not None
+        executed = (
+            decision == "ENTER"
+            and _text(_get(outcome, "status"), "").lower() != "not_entered"
+            and _get(
+                outcome,
+                "realized_pnl_usd",
+                "net_pnl_usd",
+                "pnl_usd",
+                "after_fee_pnl_usd",
+            ) is not None
+        )
     else:
-        executed = bool(raw_executed)
+        executed = bool(raw_executed) and decision == "ENTER"
 
     pnl = _float(
         _get(
