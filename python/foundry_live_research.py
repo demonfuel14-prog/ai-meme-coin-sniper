@@ -1252,9 +1252,10 @@ def _parameter_robustness(
             ) or 0.0) > 0
             and pf is not None
             and pf >= 1.0
-            and _number(
-                perf.get("max_drawdown_pct"),
-                100.0,
+            and (
+                _number(perf.get("max_drawdown_pct"))
+                if _number(perf.get("max_drawdown_pct")) is not None
+                else 100.0
             ) <= 35.0
         ):
             passing += 1
