@@ -9,8 +9,16 @@ VERSION='phase24_foundry_strategy_store_v1'
 LIFECYCLE=('PROMISING','VALIDATION','SEALED_TESTING','QUALIFIED','REJECTED','ARCHIVED')
 ALLOWED={'PROMISING':{'VALIDATION','REJECTED','ARCHIVED'},'VALIDATION':{'SEALED_TESTING','REJECTED','ARCHIVED'},'SEALED_TESTING':{'QUALIFIED','REJECTED','ARCHIVED'},'QUALIFIED':{'ARCHIVED'},'REJECTED':{'ARCHIVED'},'ARCHIVED':set()}
 def load_store(path:Path)->dict[str,Any]:
-    if not Path(path).exists(): return {'version':VERSION,'strategies':{}}
-    data=json.loads(Path(path).read_text(encoding='utf-8')); return data if isinstance(data,dict) else {'version':VERSION,'strategies':{}}
+    path=Path(path)
+    if not path.exists(): return {'version':VERSION,'strategies':{}}
+    try:
+        data=json.loads(path.read_text(encoding='utf-8'))
+    except (OSError,json.JSONDecodeError):
+        return {'version':VERSION,'strategies':{}}
+    if not isinstance(data,dict): return {'version':VERSION,'strategies':{}}
+    if not isinstance(data.get('strategies'),dict): data['strategies']={}
+    data.setdefault('version',VERSION)
+    return data
 def _write(path:Path,data:Mapping[str,Any]):
     path=Path(path); path.parent.mkdir(parents=True,exist_ok=True); fd,tmp=tempfile.mkstemp(prefix=path.name+'.',dir=str(path.parent)); os.close(fd)
     try: Path(tmp).write_text(json.dumps(data,indent=2,sort_keys=True,default=str),encoding='utf-8'); os.replace(tmp,path)
