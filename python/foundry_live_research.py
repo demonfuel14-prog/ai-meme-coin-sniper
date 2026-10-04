@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import asdict, is_dataclass
+from dataclasses import asdict, is_dataclass, replace
 from collections import deque
 from datetime import datetime, timedelta, timezone
 import hashlib
@@ -1460,6 +1460,61 @@ def run_live_research_cycle(
             + ", ".join(errors)
         )
 
+    # Keep at most five proven leaderboard strategies alive across generation
+    # rollover. Current-generation search remains unchanged; these elites only
+    # receive new, previously unseen forward opportunities. If an elite drops
+    # out of the Top 5 on a later cycle it is no longer evaluated, while its
+    # persisted history remains intact.
+    current_candidates = tuple(plan.candidates)
+    store_snapshot = load_store(store_path).get("strategies", {})
+    measured = []
+    for record in store_snapshot.values():
+        if not isinstance(record, dict):
+            continue
+        performance = record.get("performance") or {}
+        executed = int(performance.get("executed_trades") or 0)
+        if executed <= 0:
+            continue
+        wins = int(performance.get("wins") or 0)
+        losses = int(performance.get("losses") or 0)
+        decided = wins + losses
+        measured.append((
+            float(performance.get("total_net_pnl_usd") or 0.0),
+            (wins / decided * 100.0) if decided else 0.0,
+            float(performance.get("expectancy_usd") or 0.0),
+            float(performance.get("profit_factor") or 0.0),
+            str(record.get("strategy_id") or ""),
+        ))
+    measured.sort(reverse=True)
+    elite_ids = [row[-1] for row in measured[:5] if row[-1]]
+    current_ids = {candidate.candidate_id for candidate in current_candidates}
+    elite_candidates = []
+    generations = set()
+    for candidate_id in elite_ids:
+        if candidate_id in current_ids:
+            continue
+        try:
+            marker = candidate_id.split("_", 2)[1]
+            generations.add(int(marker[1:]))
+        except (IndexError, ValueError):
+            continue
+    for elite_generation in sorted(generations):
+        historical_plan = build_research_swarm(
+            generation=elite_generation,
+            target_active_population=target_active_population,
+        )
+        by_id = {candidate.candidate_id: candidate for candidate in historical_plan.candidates}
+        for candidate_id in elite_ids:
+            candidate = by_id.get(candidate_id)
+            if candidate is not None and candidate_id not in current_ids:
+                elite_candidates.append(candidate)
+    if elite_candidates:
+        plan = replace(
+            plan,
+            candidates=current_candidates + tuple(elite_candidates[:5]),
+            target_active_population=len(current_candidates) + min(5, len(elite_candidates)),
+        )
+
     state = _load_json(
         runtime_state_path,
         _empty_state(),
@@ -2420,7 +2475,7 @@ def run_live_research_cycle(
     # 20-candidate swarm. Require a majority of the current generation instead.
     rejection_quorum = max(
         1,
-        (len(plan.candidates) + 1) // 2,
+        (len(current_candidates) + 1) // 2,
     )
 
     generation_advance_ready = (
