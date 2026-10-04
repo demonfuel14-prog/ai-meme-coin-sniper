@@ -2067,6 +2067,43 @@ def run_live_research_cycle(
             == "training"
         ]
 
+        # Keep a leakage-safe rolling sealed holdout while allowing older
+        # forward evidence to mature into the walk-forward development set.
+        # The newest 10 distinct forward opportunities are never used by
+        # walk-forward validation in the same cycle.
+        forward_rows = [
+            row
+            for row in outcomes
+            if row.get("scope")
+            == "forward"
+        ]
+        ordered_forward_ids = []
+        seen_forward_ids = set()
+        for row in sorted(
+            forward_rows,
+            key=lambda item: (
+                str(item.get("timestamp") or item.get("observed_at") or ""),
+                str(item.get("opportunity_id") or ""),
+            ),
+        ):
+            opportunity_id = str(row.get("opportunity_id") or "")
+            if opportunity_id and opportunity_id not in seen_forward_ids:
+                seen_forward_ids.add(opportunity_id)
+                ordered_forward_ids.append(opportunity_id)
+
+        sealed_ids = set(ordered_forward_ids[-10:])
+        sealed_forward_rows = [
+            row
+            for row in forward_rows
+            if str(row.get("opportunity_id") or "") in sealed_ids
+        ]
+        matured_forward_rows = [
+            row
+            for row in forward_rows
+            if str(row.get("opportunity_id") or "") not in sealed_ids
+        ]
+        walk_forward_rows = training_rows + matured_forward_rows
+
         performance = _performance(
             training_rows,
             candidate.candidate_id,
@@ -2083,19 +2120,14 @@ def run_live_research_cycle(
         candidate_state[
             "walk_forward_pass_rate"
         ] = _walk_forward_pass_rate(
-            training_rows,
+            walk_forward_rows,
             candidate.candidate_id,
         )
 
         sealed_pass, sealed_count = (
             _sealed_forward_pass(
-                training_rows,
-                [
-                    row
-                    for row in outcomes
-                    if row.get("scope")
-                    == "forward"
-                ],
+                walk_forward_rows,
+                sealed_forward_rows,
                 candidate.candidate_id,
             )
         )
@@ -2114,12 +2146,39 @@ def run_live_research_cycle(
             candidate,
         )
 
+        # Robustness needs same-island neighbors, but carried Top-5
+        # strategies intentionally do not keep every historical neighbor live.
+        # Reconstruct the candidate's generation only for this bounded scoring
+        # calculation and use persisted qualification evidence for neighbors.
+        robustness_plan = plan
+        robustness_performance = dict(performance_by_id)
+        try:
+            marker = candidate.candidate_id.split("_", 2)[1]
+            candidate_generation = int(marker[1:])
+            robustness_plan = build_research_swarm(
+                generation=candidate_generation,
+                target_active_population=target_active_population,
+            )
+            for neighbor in robustness_plan.candidates:
+                if neighbor.candidate_id in robustness_performance:
+                    continue
+                stored = store_snapshot.get(neighbor.candidate_id) or {}
+                evidence = stored.get("qualification") or {}
+                if evidence:
+                    robustness_performance[neighbor.candidate_id] = {
+                        "expectancy_usd": evidence.get("expectancy_usd"),
+                        "profit_factor": evidence.get("profit_factor"),
+                        "max_drawdown_pct": evidence.get("max_drawdown_pct"),
+                    }
+        except (IndexError, ValueError):
+            pass
+
         candidate_state[
             "parameter_robustness"
         ] = _parameter_robustness(
             candidate,
-            plan,
-            performance_by_id,
+            robustness_plan,
+            robustness_performance,
         )
 
     store = load_store(
