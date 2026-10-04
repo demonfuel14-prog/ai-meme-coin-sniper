@@ -163,6 +163,7 @@ def normalize_outcome(outcome: Any, *, strategy_id: str | None = None) -> Perfor
         _get(
             outcome,
             "return_pct",
+            "realized_return_pct",
             "realized_pnl_pct",
             "net_return_pct",
             "pnl_pct",

@@ -225,6 +225,15 @@ def run_foundry_cycle(
         "generation_advance_ready": bool(
             research.get("generation_advance_ready", False)
         ),
+        # Persist the exact leaderboard contract used by Strategy HQ so
+        # production telemetry can prove strategy-level attribution instead
+        # of inferring it from aggregate closed-trade counts.
+        "leaderboard_top_candidates": hq.get("top_candidates", []),
+        "leaderboard_top_strategy": (
+            hq.get("top_candidates", [])[0]
+            if hq.get("top_candidates")
+            else None
+        ),
         "research": research,
     }
     _atomic_write(state_path, state)
@@ -275,7 +284,8 @@ def _worker_loop(interval_seconds: int) -> None:
                     f"selected_times={cycle_state.get('research', {}).get('selected_opportunity_times_this_cycle')} "
                     f"actions={cycle_state.get('candidate_actions_this_cycle')} "
                     f"missing={cycle_state.get('missing_features_this_cycle')} "
-                    f"reasons={cycle_state.get('rejection_reasons_this_cycle')}"
+                    f"reasons={cycle_state.get('rejection_reasons_this_cycle')} "
+                    f"leaderboard_top1={cycle_state.get('leaderboard_top_strategy')}"
                 )
         except Exception as exc:
             path = _data_path("foundry_orchestrator_state.json")
