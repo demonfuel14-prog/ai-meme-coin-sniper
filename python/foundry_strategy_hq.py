@@ -7,7 +7,7 @@ from typing import Any
 from python.foundry_strategy_store import load_store
 from python.foundry_strategy_genome import build_search_space_registry
 
-VERSION = "phase24_foundry_strategy_hq_v4"
+VERSION = "phase24_foundry_strategy_hq_v5"
 
 _STAGE_RANK = {
     "QUALIFIED": 4,
@@ -62,6 +62,21 @@ def build_strategy_hq_snapshot(store_path: Path | str | None = None) -> dict[str
     ]
     measured.sort(key=_candidate_rank, reverse=True)
     top_candidates = measured[:5]
+
+    # Publish one explicit display contract so the dashboard cannot silently
+    # fall back to zero because a presentation field name differs from the
+    # canonical performance schema.
+    for row in top_candidates:
+        performance = row.get("performance") or {}
+        row["leaderboard_metrics"] = {
+            "executed_trades": int(performance.get("executed_trades") or 0),
+            "wins": int(performance.get("wins") or 0),
+            "win_rate_pct": float(performance.get("win_rate_pct") or 0.0),
+            "fees_paid_usd": float(performance.get("total_fees_usd") or 0.0),
+            "realized_pnl_usd": float(performance.get("total_net_pnl_usd") or 0.0),
+            "profit_factor": performance.get("profit_factor"),
+            "expectancy_usd": float(performance.get("expectancy_usd") or 0.0),
+        }
 
     qualified = [
         x for x in strategies
