@@ -285,7 +285,7 @@ def _worker_loop(interval_seconds: int) -> None:
                     f"actions={cycle_state.get('candidate_actions_this_cycle')} "
                     f"missing={cycle_state.get('missing_features_this_cycle')} "
                     f"reasons={cycle_state.get('rejection_reasons_this_cycle')} "
-                    f"leaderboard_top5_summary={[(row.get('strategy_id'), (row.get('genome') or {}).get('family'), row.get('status'), row.get('leaderboard_metrics') or {}) for row in (cycle_state.get('leaderboard_top_candidates') or [])[:5]]}"
+                    f"leaderboard_top5_summary={[(row.get('strategy_id'), (row.get('genome') or {}).get('family'), row.get('status'), row.get('leaderboard_metrics') or {}, row.get('qualification_metrics') or {}) for row in (cycle_state.get('leaderboard_top_candidates') or [])[:5]]}"
                 )
         except Exception as exc:
             path = _data_path("foundry_orchestrator_state.json")

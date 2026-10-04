@@ -109,6 +109,22 @@ def build_strategy_hq_snapshot(store_path: Path | str | None = None) -> dict[str
             "profit_factor": performance.get("profit_factor"),
             "expectancy_usd": float(performance.get("expectancy_usd") or 0.0),
         }
+        qualification = row.get("qualification") or {}
+        row["qualification_metrics"] = {
+            "independent_opportunities": int(qualification.get("independent_opportunities") or 0),
+            "executed_trades": int(qualification.get("executed_trades") or 0),
+            "expectancy_usd": float(qualification.get("expectancy_usd") or 0.0),
+            "profit_factor": qualification.get("profit_factor"),
+            "max_drawdown_pct": float(qualification.get("max_drawdown_pct") or 0.0),
+            "consistency_score": float(qualification.get("consistency_score") or 0.0),
+            "walk_forward_pass_rate": float(qualification.get("walk_forward_pass_rate") or 0.0),
+            "sealed_forward_opportunities": int(qualification.get("sealed_forward_opportunities") or 0),
+            "sealed_forward_pass": bool(qualification.get("sealed_forward_pass", False)),
+            "stress_pass_rate": float(qualification.get("stress_pass_rate") or 0.0),
+            "parameter_robustness": float(qualification.get("parameter_robustness") or 0.0),
+            "failures": list(qualification.get("failures") or []),
+            "qualified": bool(qualification.get("qualified", False)),
+        }
 
     qualified = [
         x for x in strategies
