@@ -2450,7 +2450,7 @@ def run_live_research_cycle(
     )
 
     all_current_have_mature_evidence = (
-        bool(plan.candidates)
+        bool(current_candidates)
         and all(
             len(
                 set(
@@ -2465,7 +2465,7 @@ def run_live_research_cycle(
             )
             >= 60
             for candidate
-            in plan.candidates
+            in current_candidates
         )
     )
 
@@ -2478,9 +2478,15 @@ def run_live_research_cycle(
         (len(current_candidates) + 1) // 2,
     )
 
+    current_rejected_count = sum(
+        1
+        for candidate in current_candidates
+        if str((strategies.get(candidate.candidate_id) or {}).get("status") or "") == "REJECTED"
+    )
+
     generation_advance_ready = (
         all_current_have_mature_evidence
-        and rejected_count >= rejection_quorum
+        and current_rejected_count >= rejection_quorum
     )
 
     lifecycle_counts: dict[str, int] = {}
