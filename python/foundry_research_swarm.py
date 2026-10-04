@@ -762,16 +762,23 @@ def _base_changes(
                 ordinal // 3,
             ),
 
+        # Keep the deterministic evidence-compatible cohort executable
+        # when decision-time edge estimates are unavailable. Specialist
+        # candidates still explore positive edge thresholds.
         "execution.min_after_cost_edge_pct":
-            _pick(
-                (
-                    0.0,
-                    0.005,
-                    0.01,
-                    0.02,
-                    0.03,
-                ),
-                ordinal // 4,
+            (
+                0.0
+                if evidence_compatible
+                else _pick(
+                    (
+                        0.0,
+                        0.005,
+                        0.01,
+                        0.02,
+                        0.03,
+                    ),
+                    ordinal // 4,
+                )
             ),
     }
 
