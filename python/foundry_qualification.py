@@ -14,5 +14,11 @@ def qualify_strategy(strategy_id:str, evidence:Mapping[str,Any])->Qualification:
         try: ok=fn(evidence.get(key))
         except Exception: ok=False
         if not ok: failures.append(label)
-    score=(float(evidence.get('expectancy_usd') or 0)*2 + float(evidence.get('profit_factor') or 0) + float(evidence.get('consistency_score') or 0) - float(evidence.get('max_drawdown_pct') or 0)/100)
+    # Profit factor can be infinite when no measured losses exist. Persisted
+    # JSON normalizes that to a large sentinel (999999), which must not
+    # dominate the human-facing qualification score. The actual PF gate above
+    # remains unchanged; only the score contribution is bounded.
+    pf_for_score=float(evidence.get('profit_factor') or 0)
+    if pf_for_score > 10.0: pf_for_score=10.0
+    score=(float(evidence.get('expectancy_usd') or 0)*2 + pf_for_score + float(evidence.get('consistency_score') or 0) - float(evidence.get('max_drawdown_pct') or 0)/100)
     return Qualification(strategy_id,not failures,tuple(failures),score)
