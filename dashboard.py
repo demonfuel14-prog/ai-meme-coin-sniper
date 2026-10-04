@@ -7829,7 +7829,9 @@ function renderFoundryChampion(championData, portfolioData) {
     foundrySetText("foundryChampionParams", parameterText || "Canonical paper Champion parameters unavailable.");
 }
 
-async function updateFoundryStrategyHQ() {
+let foundryStrategyHQRefreshPromise = null;
+
+async function updateFoundryStrategyHQOnce() {
     const [runtimeResponse, hqResponse, championResponse, portfolioResponse] = await Promise.all([
         fetch("/phase24/foundry", {cache:"no-store"}),
         fetch("/api/foundry/strategy-hq", {cache:"no-store"}),
@@ -7872,8 +7874,26 @@ async function updateFoundryStrategyHQ() {
     renderFoundryProgress(runtime, hq);
     renderFoundryChampion(championData, portfolioData);
 }
+
+async function updateFoundryStrategyHQ() {
+    if (foundryStrategyHQRefreshPromise) {
+        return foundryStrategyHQRefreshPromise;
+    }
+
+    foundryStrategyHQRefreshPromise = updateFoundryStrategyHQOnce()
+        .finally(() => {
+            foundryStrategyHQRefreshPromise = null;
+        });
+
+    return foundryStrategyHQRefreshPromise;
+}
+
 updateFoundryStrategyHQ().catch(error => { console.error(error); foundrySetText("foundryHQStatus", "ERROR"); foundrySetText("foundrySystemHealth", "CHECK"); });
-setInterval(() => updateFoundryStrategyHQ().catch(console.error), 15000);
+setInterval(() => {
+    if (document.visibilityState === "visible") {
+        updateFoundryStrategyHQ().catch(console.error);
+    }
+}, 30000);
 
         const DASHBOARD_PAGE_INFO = {
             overview: {
