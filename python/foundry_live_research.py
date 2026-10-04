@@ -229,6 +229,61 @@ def _safe_value(value: Any) -> Any:
     return value
 
 
+def _dump_safe_json(value: Any, handle: Any, level: int = 0) -> None:
+    """Stream JSON without cloning the complete Foundry state in memory."""
+    indent = "  " * level
+    child_indent = "  " * (level + 1)
+
+    if isinstance(value, float):
+        if math.isnan(value):
+            handle.write("null")
+        elif math.isinf(value):
+            handle.write("999999.0" if value > 0 else "-999999.0")
+        else:
+            handle.write(json.dumps(value))
+        return
+
+    if value is None or isinstance(value, (bool, int, str)):
+        handle.write(json.dumps(value, ensure_ascii=False))
+        return
+
+    if isinstance(value, Mapping):
+        items = sorted(
+            ((str(key), item) for key, item in value.items()),
+            key=lambda item: item[0],
+        )
+        handle.write("{")
+        if items:
+            handle.write("\n")
+            for index, (key, item) in enumerate(items):
+                handle.write(child_indent)
+                handle.write(json.dumps(key, ensure_ascii=False))
+                handle.write(": ")
+                _dump_safe_json(item, handle, level + 1)
+                if index + 1 < len(items):
+                    handle.write(",")
+                handle.write("\n")
+            handle.write(indent)
+        handle.write("}")
+        return
+
+    if isinstance(value, (list, tuple)):
+        handle.write("[")
+        if value:
+            handle.write("\n")
+            for index, item in enumerate(value):
+                handle.write(child_indent)
+                _dump_safe_json(item, handle, level + 1)
+                if index + 1 < len(value):
+                    handle.write(",")
+                handle.write("\n")
+            handle.write(indent)
+        handle.write("]")
+        return
+
+    handle.write(json.dumps(str(value), ensure_ascii=False))
+
+
 def _atomic_write(path: Path, payload: Mapping[str, Any]) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -247,13 +302,7 @@ def _atomic_write(path: Path, payload: Mapping[str, Any]) -> None:
             encoding="utf-8",
             newline="\n",
         ) as handle:
-            json.dump(
-                _safe_value(payload),
-                handle,
-                indent=2,
-                sort_keys=True,
-                default=str,
-            )
+            _dump_safe_json(payload, handle)
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
