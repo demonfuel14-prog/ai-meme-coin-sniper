@@ -20,11 +20,16 @@ REAL_MONEY_EXECUTION_AUTHORITY = False
 
 
 def _get(obj: Any, *names: str, default: Any = None) -> Any:
+    """Return the first populated alias instead of letting None mask fallbacks."""
     for name in names:
         if isinstance(obj, Mapping) and name in obj:
-            return obj[name]
+            value = obj[name]
+            if value is not None:
+                return value
         if hasattr(obj, name):
-            return getattr(obj, name)
+            value = getattr(obj, name)
+            if value is not None:
+                return value
     return default
 
 

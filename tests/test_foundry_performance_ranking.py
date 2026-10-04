@@ -246,3 +246,35 @@ def test_nonentry_decisions_do_not_fabricate_profit(decision):
     assert p.executed_trades == 0
     assert p.total_net_pnl_usd == 0
     assert p.expectancy_usd == 0
+
+
+def test_counterfactual_aliases_skip_null_primary_fields():
+    row = {
+        "strategy_id": "candidate_live",
+        "opportunity_id": "opp_live",
+        "outcome_id": "out_live",
+        "decision": "ENTER",
+        "status": "closed",
+        "net_pnl_usd": None,
+        "return_pct": None,
+        "realized_pnl_usd": 12.5,
+        "realized_return_pct": 10.0,
+        "total_fees_usd": 1.25,
+    }
+
+    perf = calculate_strategy_performance(
+        [row],
+        strategy_id="candidate_live",
+        config=RankingConfig(
+            min_independent_opportunities=1,
+            min_executed_trades=1,
+        ),
+    )
+
+    assert perf.executed_trades == 1
+    assert perf.wins == 1
+    assert perf.losses == 0
+    assert perf.total_net_pnl_usd == 12.5
+    assert perf.win_rate_pct == 100.0
+    assert perf.mean_return_pct == 10.0
+    assert perf.gross_profit_usd == 12.5
