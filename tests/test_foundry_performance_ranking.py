@@ -278,3 +278,34 @@ def test_counterfactual_aliases_skip_null_primary_fields():
     assert perf.win_rate_pct == 100.0
     assert perf.mean_return_pct == 10.0
     assert perf.gross_profit_usd == 12.5
+
+
+def test_not_entered_legacy_outcomes_are_not_counted_as_trades():
+    rows = [
+        {
+            "strategy_id": "s",
+            "opportunity_id": "reject-1",
+            "outcome_id": "o-reject",
+            "status": "not_entered",
+            "exit_reason": "reject",
+            "realized_pnl_usd": 0.0,
+            "realized_return_pct": 0.0,
+            "total_fees_usd": 0.0,
+        },
+        {
+            "strategy_id": "s",
+            "opportunity_id": "enter-1",
+            "outcome_id": "o-enter",
+            "status": "closed",
+            "exit_reason": "take_profit",
+            "realized_pnl_usd": 5.0,
+            "realized_return_pct": 5.0,
+            "total_fees_usd": 0.2,
+        },
+    ]
+    perf = calculate_strategy_performance(rows, strategy_id="s")
+    assert perf.independent_opportunities == 2
+    assert perf.executed_trades == 1
+    assert perf.wins == 1
+    assert perf.breakeven == 0
+    assert perf.total_net_pnl_usd == pytest.approx(5.0)
