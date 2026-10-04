@@ -870,6 +870,7 @@ def _walk_forward_pass_rate(
         return 0.0
 
     passed = 0
+    diagnostics = []
 
     for fold in folds:
         try:
@@ -878,18 +879,37 @@ def _walk_forward_pass_rate(
                 strategy_id=candidate_id,
             )
 
-        except Exception:
+        except Exception as exc:
+            diagnostics.append((fold.fold, "error", type(exc).__name__))
             continue
 
         pf = perf.profit_factor
-
-        if (
+        fold_passed = (
             perf.expectancy_usd > 0
             and pf is not None
             and pf >= 1.0
             and perf.max_drawdown_pct <= 30.0
-        ):
+        )
+        diagnostics.append((
+            fold.fold,
+            perf.executed_trades,
+            round(perf.expectancy_usd, 6),
+            None if pf is None else round(float(pf), 6),
+            round(perf.max_drawdown_pct, 6),
+            fold_passed,
+        ))
+
+        if fold_passed:
             passed += 1
+
+    if candidate_id == "candidate_g000004_fixed_vs_trailing_0000_157e4f21111a":
+        print(
+            "Foundry walk-forward diagnostics: "
+            f"candidate={candidate_id} "
+            f"folds={len(folds)} passed={passed} "
+            f"details={diagnostics}",
+            flush=True,
+        )
 
     return passed / len(folds)
 
