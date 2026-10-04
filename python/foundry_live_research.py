@@ -1833,6 +1833,17 @@ def run_live_research_cycle(
     counterfactual_outcomes = 0
     closed_counterfactual_trades = 0
     cycle_action_counts = {"ENTER": 0, "WAIT": 0, "REJECT": 0}
+    candidate_cycle_stats = {
+        candidate.candidate_id: {
+            "evaluations": 0,
+            "ENTER": 0,
+            "WAIT": 0,
+            "REJECT": 0,
+            "outcomes": 0,
+            "closed_trades": 0,
+        }
+        for candidate in plan.candidates
+    }
     cycle_missing_features: dict[str, int] = {}
     cycle_rejection_reasons: dict[str, int] = {}
 
@@ -1974,6 +1985,9 @@ def run_live_research_cycle(
             cycle_action_counts[evaluation.action] = (
                 cycle_action_counts.get(evaluation.action, 0) + 1
             )
+            per_candidate = candidate_cycle_stats[evaluation.candidate_id]
+            per_candidate["evaluations"] += 1
+            per_candidate[evaluation.action] += 1
             for feature_name in evaluation.missing_required_features:
                 cycle_missing_features[feature_name] = (
                     cycle_missing_features.get(feature_name, 0) + 1
@@ -2025,6 +2039,12 @@ def run_live_research_cycle(
                     cycle_action_counts[evaluation.action] = max(
                         0,
                         int(cycle_action_counts.get(evaluation.action, 0)) - 1,
+                    )
+                    per_candidate = candidate_cycle_stats[evaluation.candidate_id]
+                    per_candidate["evaluations"] = max(0, per_candidate["evaluations"] - 1)
+                    per_candidate[evaluation.action] = max(
+                        0,
+                        per_candidate[evaluation.action] - 1,
                     )
                     evaluation_map.pop(evaluation.candidate_id, None)
                     candidate_evaluations = max(0, candidate_evaluations - 1)
@@ -2085,8 +2105,11 @@ def run_live_research_cycle(
             )
 
             counterfactual_outcomes += 1
+            per_candidate = candidate_cycle_stats[evaluation.candidate_id]
+            per_candidate["outcomes"] += 1
             if getattr(outcome, "status", None) == "closed":
                 closed_counterfactual_trades += 1
+                per_candidate["closed_trades"] += 1
 
         state.setdefault(
             "opportunities",
@@ -2710,6 +2733,8 @@ def run_live_research_cycle(
             closed_counterfactual_trades,
         "candidate_actions_this_cycle":
             cycle_action_counts,
+        "candidate_cycle_stats":
+            candidate_cycle_stats,
         "missing_features_this_cycle":
             dict(sorted(cycle_missing_features.items())),
         "rejection_reasons_this_cycle":
