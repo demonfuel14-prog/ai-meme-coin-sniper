@@ -20,11 +20,17 @@ _STAGE_RANK = {
 def _candidate_rank(strategy: dict[str, Any]) -> tuple:
     qualification = strategy.get("qualification") or {}
     performance = strategy.get("performance") or {}
+    wins = int(performance.get("wins") or 0)
+    losses = int(performance.get("losses") or 0)
+    decided = wins + losses
+    decided_win_rate = (wins / decided * 100.0) if decided else 0.0
     return (
-        _STAGE_RANK.get(str(strategy.get("status") or ""), 0),
-        int(performance.get("executed_trades") or 0),
+        float(performance.get("total_net_pnl_usd") or 0.0),
+        decided_win_rate,
         float(performance.get("expectancy_usd") or 0),
         float(performance.get("profit_factor") or 0),
+        int(performance.get("executed_trades") or 0),
+        _STAGE_RANK.get(str(strategy.get("status") or ""), 0),
         int(performance.get("independent_opportunities") or qualification.get("independent_opportunities") or 0),
         float(qualification.get("score") or 0),
         str(strategy.get("strategy_id") or ""),
@@ -87,10 +93,17 @@ def build_strategy_hq_snapshot(store_path: Path | str | None = None) -> dict[str
     # canonical performance schema.
     for row in top_candidates:
         performance = row.get("performance") or {}
+        wins = int(performance.get("wins") or 0)
+        losses = int(performance.get("losses") or 0)
+        breakeven = int(performance.get("breakeven") or 0)
+        decided = wins + losses
+        decided_win_rate = (wins / decided * 100.0) if decided else 0.0
         row["leaderboard_metrics"] = {
             "executed_trades": int(performance.get("executed_trades") or 0),
-            "wins": int(performance.get("wins") or 0),
-            "win_rate_pct": float(performance.get("win_rate_pct") or 0.0),
+            "wins": wins,
+            "losses": losses,
+            "breakeven": breakeven,
+            "win_rate_pct": decided_win_rate,
             "fees_paid_usd": float(performance.get("total_fees_usd") or 0.0),
             "realized_pnl_usd": float(performance.get("total_net_pnl_usd") or 0.0),
             "profit_factor": performance.get("profit_factor"),
