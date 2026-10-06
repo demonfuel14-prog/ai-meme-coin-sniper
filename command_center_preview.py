@@ -460,6 +460,16 @@ def _railway_hq_snapshot() -> dict[str, Any]:
     }
 
 
+@app.after_request
+def no_store_preview(response):
+    # This is an operations dashboard; stale HTML/control state is worse than
+    # a tiny cache saving. Keep browser refreshes deterministic during review.
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
+    return response
+
+
 @app.get("/")
 def index():
     return send_file(ROOT / "command_center" / "index.html")
