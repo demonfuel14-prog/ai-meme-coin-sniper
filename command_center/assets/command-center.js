@@ -34,7 +34,9 @@
   const esc=s=>String(s??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
 
   function fit(){
-    const s=Math.min(window.innerWidth/W,window.innerHeight/H);
+    // Fill the entire browser viewport. The reference exterior is a cinematic
+    // full-bleed scene; letterboxing/black side bars are intentionally avoided.
+    const s=Math.max(window.innerWidth/W,window.innerHeight/H);
     stage.style.transform=`scale(${s})`;
     stage.style.left=`${Math.round((window.innerWidth-W*s)/2)}px`;
     stage.style.top=`${Math.round((window.innerHeight-H*s)/2)}px`;
@@ -55,6 +57,10 @@
   document.addEventListener("click",e=>{
     const nav=e.target.closest("[data-nav]");
     if(nav){openView(nav.dataset.nav);return}
+  });
+  document.addEventListener("keydown",e=>{
+    const nav=e.target.closest?.("[data-nav]");
+    if(nav&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openView(nav.dataset.nav)}
   });
   window.addEventListener("keydown",e=>{if(e.key==="Escape")openView("campus")});
   openView(location.hash.slice(1)||"campus",false);
