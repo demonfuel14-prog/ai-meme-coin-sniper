@@ -1,0 +1,23 @@
+name: Command Center Preview CI
+on:
+  pull_request:
+    paths:
+      - "command_center/**"
+      - "command_center_preview.py"
+      - "tests/test_command_center_preview.py"
+      - ".github/workflows/command-center-preview.yml"
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip
+      - run: pip install Flask pytest
+      - name: Compile preview server
+        run: python -m py_compile command_center_preview.py
+      - name: Run Command Center tests
+        run: pytest -q tests/test_command_center_preview.py
