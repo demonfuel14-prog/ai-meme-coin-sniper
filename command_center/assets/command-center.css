@@ -874,3 +874,25 @@ html,body,#app{background:
   radial-gradient(ellipse at 21% 59%,rgba(255,173,79,.05),transparent 18%),
   radial-gradient(ellipse at 71% 60%,rgba(255,161,60,.04),transparent 19%)
 }
+
+
+/* textured architectural finish for the final campus */
+#campus .svg-facility{
+  filter:url(#buildingFinish)!important;
+}
+#campus:has(.hotspot-command:hover) .svg-command,
+#campus:has(.hotspot-command:focus-visible) .svg-command,
+#campus:has(.hotspot-market:hover) .svg-market,
+#campus:has(.hotspot-market:focus-visible) .svg-market,
+#campus:has(.hotspot-trading:hover) .svg-trading,
+#campus:has(.hotspot-trading:focus-visible) .svg-trading,
+#campus:has(.hotspot-strategy:hover) .svg-strategy,
+#campus:has(.hotspot-strategy:focus-visible) .svg-strategy,
+#campus:has(.hotspot-research:hover) .svg-research,
+#campus:has(.hotspot-research:focus-visible) .svg-research,
+#campus:has(.hotspot-risk:hover) .svg-risk,
+#campus:has(.hotspot-risk:focus-visible) .svg-risk,
+#campus:has(.hotspot-vault:hover) .svg-vault,
+#campus:has(.hotspot-vault:focus-visible) .svg-vault{
+  filter:url(#buildingFinish) brightness(1.10) saturate(1.08)!important;
+}
