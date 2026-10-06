@@ -175,6 +175,34 @@
     if(b.textContent!=="Performance")showToast(`${b.textContent} panel is reserved for the production data adapter.`);
   }));
 
+  function equitySeries(portfolio){
+    const closed=Array.isArray(portfolio?.closed_trades)?portfolio.closed_trades:[];
+    const start=num(portfolio?.starting_balance,0);
+    if(!closed.length||start<=0)return {points:"0,350 900,350",area:"M0 380 L0 350 L900 350 L900 380 Z",maxdd:0};
+    let equity=start,peak=start,maxdd=0;
+    const values=[start];
+    for(const t of closed){
+      equity+=num(t.realized_pnl_usd??t.pnl_usd,0);
+      peak=Math.max(peak,equity);
+      if(peak>0)maxdd=Math.min(maxdd,(equity-peak)/peak*100);
+      values.push(equity);
+    }
+    const lo=Math.min(...values),hi=Math.max(...values),span=Math.max(1e-9,hi-lo);
+    const pts=values.map((v,i)=>{
+      const x=values.length===1?0:(i/(values.length-1))*900;
+      const y=350-((v-lo)/span)*300;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    });
+    return {points:pts.join(" "),area:`M0 380 L${pts.join(" L")} L900 380 Z`,maxdd};
+  }
+
+  function renderEquity(portfolio){
+    const s=equitySeries(portfolio);
+    $("equity-line")?.setAttribute("points",s.points);
+    $("equity-area")?.setAttribute("d",s.area);
+    return s.maxdd;
+  }
+
   function updateCore(data,exec,champion){
     const portfolio=data?.portfolio||{};
     const positions=Array.isArray(portfolio.open_positions)
@@ -208,6 +236,7 @@
     const change=((bal-base)/base)*100;
     const bestDerived=closed.length?Math.max(...closed.map(t=>num(t.realized_pnl_usd??t.pnl_usd,0))):0;
     const worstDerived=closed.length?Math.min(...closed.map(t=>num(t.realized_pnl_usd??t.pnl_usd,0))):0;
+    const derivedMaxDD=renderEquity(portfolio);
 
     text("campus-balance",money(bal));text("campus-balance-delta",`${change>=0?"+":""}${change.toFixed(1)}%`,change>=0?"positive":"negative");
     text("campus-pnl",signedMoney(realized),realized>=0?"positive":"negative");text("campus-unrealized",signedMoney(unrealized),unrealized>=0?"positive":"negative");
@@ -225,8 +254,9 @@
     text("hq-current-name",champName);text("hq-current-ver",pick(champ,["version","strategy_version"],""));
     text("hq-current-win",pct(win));text("hq-current-pf",pf.toFixed(2));text("hq-current-pnl",signedMoney(realized),realized>=0?"positive":"negative");
     text("hq-current-trades",tradeCount);text("hq-current-avg",signedMoney(avg),avg>=0?"positive":"negative");
-    const dd=pick(champ,["max_drawdown_pct"],pick(exec,["max_drawdown_pct"],pick(data,["risk.max_drawdown_pct"],null)));
-    text("hq-current-dd",dd===null?"—":pct(dd),dd!==null&&num(dd)<0?"negative":"");
+    const dd=pick(champ,["max_drawdown_pct"],pick(exec,["max_drawdown_pct"],pick(data,["risk.max_drawdown_pct"],derivedMaxDD)));
+    text("hq-current-dd",pct(dd),num(dd)<0?"negative":"");
+    text("risk-maxdd",pct(dd),num(dd)<0?"negative":"positive");
   }
 
   function renderOpportunities(data,risk){
@@ -334,8 +364,8 @@
     const starting=num(portfolio.starting_balance,0);
     const dailyPct=pick(rp,["daily_drawdown_pct"],starting?num(daily?.daily_pnl,0)/starting*100:0);
     text("risk-daily",pct(dailyPct),num(dailyPct)<0?"negative":"positive");
-    const maxdd=pick(rp,["max_drawdown_pct"],0);
-    text("risk-maxdd",pct(maxdd),num(maxdd)<0?"negative":"positive");
+    const explicitMaxDD=pick(rp,["max_drawdown_pct"],null);
+    if(explicitMaxDD!==null)text("risk-maxdd",pct(explicitMaxDD),num(explicitMaxDD)<0?"negative":"positive");
     const blocks=num(pick(risk,["classification_counts.BLOCK","block_count"],0));
     text("risk-level",emergencyActive?"LOCKED":(blocks>35?"ELEVATED":"LOW"),emergencyActive||blocks>35?"negative":"positive");
   }
