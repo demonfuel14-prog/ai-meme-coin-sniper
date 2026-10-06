@@ -46,8 +46,7 @@ def test_selected_campus_concept_and_navigation_contract():
     for text in (
         "AI SNIPER", "COMMAND CENTER", "MARKET RADAR", "STRATEGY HQ",
         "AI RESEARCH LAB", "LIVE TRADING FLOOR", "RISK & SECURITY",
-        "PERFORMANCE VAULT", "Overview", "Paper Trading", "Positions",
-        "Trades", "Market Intelligence", "Settings",
+        "PERFORMANCE VAULT", "ONE BOT. ONE MISSION. FIND. TRADE. PROFIT.",
     ):
         assert text in PAGE
 
@@ -91,3 +90,18 @@ def test_facility_deep_links_and_escape_navigation():
     assert 'history.replaceState(null,"","#"+room)' in PAGE
     assert 'location.hash.slice(1)' in PAGE
     assert 'e.key==="Escape"' in PAGE
+
+
+def test_landing_page_is_fixed_campus_not_scroll_dashboard():
+    assert 'class="campus-only"' in PAGE
+    assert 'position:fixed;inset:0' in PAGE
+    assert 'overflow:hidden' in PAGE
+    assert 'class="room-overlay"' in PAGE
+    assert 'class="back-campus"' in PAGE
+
+def test_buildings_open_facility_overlays_instead_of_scrolling():
+    assert 'document.querySelectorAll(".hotspot")' in PAGE
+    assert 'openFacility(x.dataset.room)' in PAGE
+    assert 'scrollIntoView' not in PAGE
+    assert 'overlay.classList.add("open")' in PAGE
+    assert 'overlay.classList.remove("open")' in PAGE
