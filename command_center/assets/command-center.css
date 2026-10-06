@@ -494,3 +494,190 @@ body.paused *{animation-play-state:paused!important}
   from{transform:translate(-50%,-50%) rotate(0deg)}
   to{transform:translate(-50%,-50%) rotate(360deg)}
 }
+
+
+/* ========================================================================
+   CAMPUS ARCHITECTURE PASS 2
+   Adds physical mass, wings, towers, roads, terraces and landscaping while
+   preserving a low-cost CSS/SVG implementation.
+   ======================================================================== */
+#campus{isolation:isolate}
+.campus-terraces,.campus-roads,.campus-trees{position:absolute;inset:0;pointer-events:none;z-index:7}
+.campus-terraces i{
+  position:absolute;border-radius:50%;border:2px solid rgba(42,121,164,.34);
+  background:radial-gradient(ellipse at 50% 35%,rgba(14,60,85,.44),rgba(2,10,16,.15) 58%,transparent 60%);
+  box-shadow:inset 0 0 34px rgba(0,0,0,.62),0 12px 22px rgba(0,0,0,.48)
+}
+.campus-terraces i:nth-child(1){left:25px;top:385px;width:610px;height:390px;transform:rotate(-8deg)}
+.campus-terraces i:nth-child(2){right:25px;top:385px;width:610px;height:390px;transform:rotate(8deg)}
+.campus-terraces i:nth-child(3){left:30px;top:660px;width:680px;height:330px;transform:rotate(5deg)}
+.campus-terraces i:nth-child(4){right:30px;top:660px;width:680px;height:330px;transform:rotate(-5deg)}
+.campus-terraces i:nth-child(5){left:610px;top:410px;width:700px;height:360px}
+.campus-terraces i:nth-child(6){left:555px;top:705px;width:810px;height:330px}
+
+.campus-roads i{
+  position:absolute;height:13px;border-radius:999px;
+  background:linear-gradient(180deg,#0d1a24,#172c3a 45%,#06111a 46% 100%);
+  border-top:1px solid rgba(83,187,235,.42);
+  border-bottom:1px solid rgba(0,0,0,.75);
+  box-shadow:0 0 0 1px rgba(0,0,0,.5),0 0 18px rgba(0,144,255,.16)
+}
+.campus-roads i:after{
+  content:"";position:absolute;left:3%;right:3%;top:50%;height:1px;transform:translateY(-50%);
+  background:repeating-linear-gradient(90deg,transparent 0 24px,#2abaff 25px 34px,transparent 35px 58px);
+  opacity:.68;filter:drop-shadow(0 0 4px #0af)
+}
+.campus-roads i:nth-child(1){left:330px;top:585px;width:500px;transform:rotate(8deg)}
+.campus-roads i:nth-child(2){right:330px;top:585px;width:500px;transform:rotate(-8deg)}
+.campus-roads i:nth-child(3){left:330px;top:770px;width:520px;transform:rotate(-11deg)}
+.campus-roads i:nth-child(4){right:330px;top:770px;width:520px;transform:rotate(11deg)}
+
+.campus-trees i{
+  position:absolute;width:16px;height:28px;border-radius:55% 55% 35% 35%;
+  background:linear-gradient(90deg,#06100c,#173023 48%,#07110d);
+  box-shadow:0 10px 5px -7px #000,0 0 6px rgba(49,114,74,.16)
+}
+.campus-trees i:after{content:"";position:absolute;left:7px;bottom:-10px;width:2px;height:12px;background:#15100b}
+.campus-trees i:nth-child(1){left:235px;top:536px}.campus-trees i:nth-child(2){left:620px;top:604px}
+.campus-trees i:nth-child(3){left:325px;top:826px}.campus-trees i:nth-child(4){left:710px;top:835px}
+.campus-trees i:nth-child(5){left:1005px;top:693px}.campus-trees i:nth-child(6){left:1260px;top:590px}
+.campus-trees i:nth-child(7){right:250px;top:548px}.campus-trees i:nth-child(8){right:585px;top:615px}
+.campus-trees i:nth-child(9){right:350px;top:836px}.campus-trees i:nth-child(10){right:690px;top:835px}
+.campus-trees i:nth-child(11){left:870px;top:786px}.campus-trees i:nth-child(12){right:870px;top:786px}
+
+.building-depth{
+  position:absolute;z-index:-2;left:4%;right:4%;bottom:-18px;height:52%;
+  background:linear-gradient(90deg,#03070b,#102332 15%,#07131c 50%,#102332 85%,#03070b);
+  border:2px solid #203a4b;border-radius:20% 20% 12px 12px;
+  box-shadow:0 25px 26px #000e,inset 0 1px 0 rgba(125,202,235,.12)
+}
+.building-depth:after{
+  content:"";position:absolute;left:8%;right:8%;top:18%;height:9px;
+  background:linear-gradient(90deg,transparent,#1589ba,#36cfff,#1589ba,transparent);
+  opacity:.45;filter:blur(1px)
+}
+
+/* central tower massing */
+.command-center{clip-path:polygon(8% 11%,22% 5%,38% 5%,43% 0,57% 0,62% 5%,78% 5%,92% 11%,98% 100%,2% 100%)}
+.command-depth{left:-8%;right:-8%;height:58%;bottom:-14px;border-radius:14px;background:
+  linear-gradient(90deg,#02060b 0 8%,#132b3b 9% 18%,#07111a 19% 81%,#132b3b 82% 91%,#02060b 92%)}
+.command-wing{
+  position:absolute;z-index:-1;bottom:24px;width:115px;height:260px;
+  background:linear-gradient(120deg,#172d3e,#061019 52%,#02060b);
+  border:2px solid #28495e;box-shadow:0 16px 24px #000d,inset 0 0 0 1px #102b3c;
+  clip-path:polygon(14% 17%,86% 0,100% 100%,0 100%)
+}
+.command-wing:after{content:"";position:absolute;inset:22px 17px;background:repeating-linear-gradient(0deg,transparent 0 21px,#18a9e64a 22px 24px)}
+.command-wing.wing-left{left:-76px;transform:skewY(-4deg)}
+.command-wing.wing-right{right:-76px;transform:scaleX(-1) skewY(-4deg)}
+.command-tier{
+  position:absolute;z-index:0;left:50%;transform:translateX(-50%);
+  border:2px solid #284c64;background:linear-gradient(#163047,#030914);
+  box-shadow:0 10px 22px #000a,inset 0 0 18px #0a76a422
+}
+.command-tier.tier-a{top:85px;width:300px;height:75px;clip-path:polygon(9% 0,91% 0,100% 100%,0 100%)}
+.command-tier.tier-b{top:132px;width:340px;height:74px;clip-path:polygon(5% 0,95% 0,100% 100%,0 100%)}
+.command-tier:after{content:"";position:absolute;left:8%;right:8%;bottom:10px;height:4px;background:linear-gradient(90deg,transparent,#2ad3ff,#136dff,#2ad3ff,transparent);box-shadow:0 0 10px #0af}
+
+/* radar complex */
+.market-radar{
+  border-radius:90px 90px 24px 24px;
+  clip-path:polygon(7% 17%,18% 6%,82% 6%,93% 17%,100% 82%,92% 100%,8% 100%,0 82%);
+}
+.circular-wing{
+  position:absolute;z-index:-1;bottom:28px;width:175px;height:112px;border-radius:50%;
+  background:radial-gradient(ellipse at 50% 30%,#173d55,#07121d 55%,#02070c 72%);
+  border:3px solid #224b63;box-shadow:0 12px 20px #000b,inset 0 0 18px #0b5f8c33
+}
+.circular-wing.cw-left{left:-75px;transform:rotate(-8deg)}.circular-wing.cw-right{right:-75px;transform:rotate(8deg)}
+.antenna{position:absolute;z-index:1;top:-72px;width:5px;height:80px;background:linear-gradient(#81eaff,#187fc3 55%,#173141);box-shadow:0 0 10px #0cf}
+.antenna:before{content:"";position:absolute;left:-10px;top:-8px;width:24px;height:24px;border:2px solid #48dfff;border-radius:50%;box-shadow:0 0 12px #0cf}
+.antenna.mast-left{left:85px}.antenna.mast-right{right:85px}
+.radar-dome{top:-122px;width:250px;height:196px}
+
+/* trading arena */
+.trading-floor{
+  border-radius:34px 34px 100px 100px;
+  clip-path:polygon(4% 5%,96% 5%,100% 68%,88% 100%,12% 100%,0 68%)
+}
+.arena-ring{
+  position:absolute;z-index:-1;left:4%;right:4%;bottom:-26px;height:78px;border-radius:50%;
+  border:7px solid #17384b;background:radial-gradient(ellipse,#10ffc576 0 2%,#073b4d 8%,#041019 48%,#010305 66%);
+  box-shadow:0 0 24px #08dfff55,inset 0 0 18px #000
+}
+.arena-side{
+  position:absolute;z-index:-1;top:70px;width:120px;height:120px;border-radius:18px;
+  background:linear-gradient(145deg,#173043,#06111c);border:2px solid #274b60
+}
+.arena-side.left{left:-70px;transform:skewY(-8deg)}.arena-side.right{right:-70px;transform:skewY(8deg)}
+.trade-screen{clip-path:polygon(3% 0,97% 0,100% 88%,92% 100%,8% 100%,0 88%)}
+
+/* strategy HQ building */
+.strategy-hq{
+  border-radius:46px 46px 22px 22px;
+  clip-path:polygon(10% 10%,25% 4%,75% 4%,90% 10%,100% 86%,92% 100%,8% 100%,0 86%)
+}
+.hq-wing{
+  position:absolute;z-index:-1;bottom:38px;width:122px;height:146px;
+  background:linear-gradient(145deg,#182c3f,#07111b 58%,#02050a);border:2px solid #2c4960
+}
+.hq-wing.hq-left{left:-64px;clip-path:polygon(28% 0,100% 10%,100% 100%,0 100%,0 28%)}
+.hq-wing.hq-right{right:-64px;clip-path:polygon(0 10%,72% 0,100% 28%,100% 100%,0 100%)}
+.hq-crown{
+  position:absolute;left:50%;top:-32px;width:210px;height:64px;transform:translateX(-50%);
+  background:linear-gradient(#1a3750,#07101a);border:2px solid #2d637f;clip-path:polygon(16% 100%,25% 22%,40% 22%,46% 0,54% 0,60% 22%,75% 22%,84% 100%);
+  box-shadow:0 0 17px #006eff42
+}
+.brain-core{top:32px;width:165px;height:126px}
+
+/* research laboratory */
+.research-lab{
+  border-radius:84px 84px 28px 28px;
+  clip-path:polygon(8% 14%,19% 4%,81% 4%,92% 14%,100% 78%,91% 100%,9% 100%,0 78%)
+}
+.lab-ring{
+  position:absolute;z-index:-1;left:7%;right:7%;bottom:-20px;height:72px;border:6px solid #283e59;border-radius:50%;
+  background:radial-gradient(ellipse,#a052ff6b,#102b50 30%,#050c16 60%);box-shadow:0 0 24px #6d3bff4b
+}
+.lab-wing{
+  position:absolute;z-index:-1;bottom:42px;width:130px;height:130px;border-radius:24px;background:linear-gradient(#172d42,#060f1b);border:2px solid #29475e
+}
+.lab-wing.left{left:-68px;transform:rotate(-5deg)}.lab-wing.right{right:-68px;transform:rotate(5deg)}
+.lab-core{top:22px;width:150px;height:132px}
+
+/* risk bunker */
+.risk-center{
+  border-radius:20px;
+  clip-path:polygon(7% 14%,22% 4%,78% 4%,93% 14%,100% 82%,91% 100%,9% 100%,0 82%)
+}
+.risk-bastion{
+  position:absolute;z-index:-1;bottom:18px;width:94px;height:132px;background:linear-gradient(#142b3c,#050d15);border:2px solid #294b60
+}
+.risk-bastion.left{left:-55px;clip-path:polygon(20% 0,100% 12%,100% 100%,0 100%,0 23%)}
+.risk-bastion.right{right:-55px;clip-path:polygon(0 12%,80% 0,100% 23%,100% 100%,0 100%)}
+.risk-roof{
+  position:absolute;z-index:-1;left:20%;right:20%;top:-22px;height:50px;background:linear-gradient(#1a394d,#07121b);border:2px solid #2d6079;clip-path:polygon(12% 100%,24% 20%,76% 20%,88% 100%)
+}
+.shield-icon{top:13px}
+
+/* vault drum */
+.performance-vault{
+  border-radius:52px 52px 30px 30px;
+  clip-path:polygon(10% 11%,25% 4%,75% 4%,90% 11%,100% 79%,88% 100%,12% 100%,0 79%)
+}
+.vault-drum{
+  position:absolute;z-index:-1;left:7%;right:7%;bottom:-18px;height:76px;border-radius:50%;
+  background:radial-gradient(ellipse,#6d4e1d 0 3%,#253747 14%,#061019 54%,#010305 68%);
+  border:6px solid #233e50;box-shadow:0 0 22px #f8aa3140
+}
+.vault-wing{
+  position:absolute;z-index:-1;bottom:32px;width:100px;height:120px;background:linear-gradient(#172b3b,#060e16);border:2px solid #2a4557
+}
+.vault-wing.left{left:-52px;transform:skewY(-6deg)}.vault-wing.right{right:-52px;transform:skewY(6deg)}
+.vault-door{top:17px}
+
+/* increase legibility without making the campus look like flat cards */
+.facility-label{transform:translateX(-50%) perspective(500px) rotateX(1deg)}
+.facility-label b{letter-spacing:.35px}
+.brand{filter:drop-shadow(0 6px 12px rgba(0,0,0,.38))}
+.live-status{box-shadow:0 0 0 1px #0b4260 inset,0 16px 34px #0009,0 0 28px #008cff26}
