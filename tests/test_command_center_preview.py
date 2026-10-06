@@ -66,6 +66,7 @@ def test_all_room_data_sources_are_live_linked():
         "/api/experiment-database",
         "/api/emergency-stop/status",
         "/api/historical-data",
+        "/api/daily-limits",
     ):
         assert endpoint in JS
 
@@ -128,7 +129,7 @@ def test_every_visible_dynamic_surface_has_live_renderer():
 def test_preview_supplies_dynamic_room_telemetry():
     client=app.test_client()
     data=client.get("/api/data").get_json()
-    assert len(data["portfolio"]["positions"]) >= 2
+    assert len(data["portfolio"]["open_positions"]) >= 2
     assert len(data["market"]["top_opportunities"]) >= 4
     assert len(data["recent_activity"]) >= 4
     assert data["risk"]["max_exposure_pct"] > 0
@@ -138,6 +139,9 @@ def test_preview_supplies_dynamic_room_telemetry():
     research=client.get("/api/phase21-research").get_json()
     assert research["experiments"]["entry_timing"] > 0
     assert len(research["recent_mutations"]) >= 4
+    daily=client.get("/api/daily-limits").get_json()
+    assert daily["simulation_only"] is True
+    assert "daily_pnl" in daily
 
 def test_no_baked_reference_images_or_mutating_requests():
     assert ".png" not in PAGE.lower()
@@ -151,3 +155,24 @@ def test_no_baked_reference_images_or_mutating_requests():
         "/api/emergency-stop/resume",
     ):
         assert f'fetch("{endpoint}"' not in JS
+
+
+def test_production_schema_adapters_are_present():
+    # Current production paper history stores open_positions as an array and
+    # execution metrics do not own strategy profitability. The frontend must
+    # derive trading performance safely from paper history when needed.
+    assert "Array.isArray(portfolio.open_positions)" in JS
+    assert "portfolio.closed_trades" in JS
+    assert "realizedFromTrades" in JS
+    assert "unrealizedFromPositions" in JS
+    assert "market_summary.bullish" in JS
+    assert "current.current_regime" in JS
+    assert "emergency?.emergency_stop" in JS
+    assert "qualification.score" in JS
+    assert "qualification_metrics.max_drawdown_pct" in JS
+
+def test_strategy_reference_metrics_are_preserved():
+    for heading in ("Version","Max DD","Avg Trade","Realized PnL","Profit Factor","Progress"):
+        assert heading in PAGE
+    assert "Avg Trade<b>" in JS
+    assert "Max DD<b>" in JS
