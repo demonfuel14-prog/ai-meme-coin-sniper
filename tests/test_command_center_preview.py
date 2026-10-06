@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 from command_center_preview import app
 
 PAGE = Path("command_center/index.html").read_text(encoding="utf-8")
@@ -176,3 +177,17 @@ def test_strategy_reference_metrics_are_preserved():
         assert heading in PAGE
     assert "Avg Trade<b>" in JS
     assert "Max DD<b>" in JS
+
+
+def test_dom_ids_are_unique_and_js_literal_targets_exist():
+    ids=re.findall(r'id="([^"]+)"', PAGE)
+    assert len(ids)==len(set(ids)), "Duplicate DOM id in Command Center"
+    id_set=set(ids)
+    literal_targets=set(re.findall(r'\$\("([A-Za-z0-9_-]+)"\)', JS))
+    missing=sorted(x for x in literal_targets if x not in id_set)
+    assert not missing, f"JavaScript targets missing from DOM: {missing}"
+
+def test_every_navigation_target_exists():
+    id_set=set(re.findall(r'id="([^"]+)"', PAGE))
+    nav_targets=set(re.findall(r'data-nav="([^"]+)"', PAGE))
+    assert nav_targets <= id_set
