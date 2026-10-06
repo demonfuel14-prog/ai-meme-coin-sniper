@@ -36,11 +36,24 @@
           <pattern id="amberWindows" width="22" height="19" patternUnits="userSpaceOnUse">
             <rect width="22" height="19" fill="#060a0c"/><rect x="4" y="5" width="5" height="7" fill="#ffc46b" opacity=".85"/><rect x="12" y="5" width="5" height="7" fill="#4dbfff" opacity=".58"/>
           </pattern>
+          <pattern id="facadeRibs" width="20" height="20" patternUnits="userSpaceOnUse">
+            <rect width="20" height="20" fill="#071019"/><rect width="4" height="20" fill="#1a2c3b"/><rect x="5" y="3" width="10" height="12" rx="1.5" fill="#07375a"/><rect x="7" y="4" width="6" height="9" fill="#17a7e6" opacity=".62"/><rect x="16" width="2" height="20" fill="#02070b"/>
+          </pattern>
+          <pattern id="warmFacade" width="25" height="22" patternUnits="userSpaceOnUse">
+            <rect width="25" height="22" fill="#071017"/><rect x="3" y="4" width="8" height="9" rx="1" fill="#e4a551" opacity=".78"/><rect x="14" y="4" width="8" height="9" rx="1" fill="#2aa8d6" opacity=".55"/><path d="M0 18 H25" stroke="#233843" stroke-width="2"/>
+          </pattern>
+          <linearGradient id="edgeBlue" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#0a5a9f"/><stop offset=".5" stop-color="#78efff"/><stop offset="1" stop-color="#0a5a9f"/></linearGradient>
+          <linearGradient id="amberEdge" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#704716"/><stop offset=".5" stop-color="#ffd078"/><stop offset="1" stop-color="#704716"/></linearGradient>
           <filter id="blueGlow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
           <filter id="strongGlow" x="-120%" y="-120%" width="340%" height="340%"><feGaussianBlur stdDeviation="11" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
           <filter id="warmGlow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
           <filter id="drop" x="-30%" y="-30%" width="160%" height="180%"><feDropShadow dx="0" dy="14" stdDeviation="10" flood-color="#000" flood-opacity=".75"/></filter>
           <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="18"/></filter>
+          <filter id="surfaceTexture" x="-10%" y="-10%" width="120%" height="120%">
+            <feTurbulence type="fractalNoise" baseFrequency=".018 .06" numOctaves="2" seed="9" result="n"/>
+            <feColorMatrix in="n" type="matrix" values=".18 0 0 0 0  0 .22 0 0 0  0 0 .28 0 0  0 0 0 .22 0" result="nn"/>
+            <feBlend in="SourceGraphic" in2="nn" mode="soft-light"/>
+          </filter>
           <clipPath id="radarDomeClip"><path d="M235 421 A145 118 0 0 1 525 421 L525 455 L235 455 Z"/></clipPath>
           <clipPath id="researchDomeClip"><path d="M1390 629 A124 83 0 0 1 1638 629 L1638 668 L1390 668 Z"/></clipPath>
           <symbol id="tree" viewBox="0 0 28 52">
@@ -128,6 +141,10 @@
 
         <!-- LIVE TRADING FLOOR -->
         <g class="svg-facility svg-trading" filter="url(#drop)">
+          <path d="M64 654 L94 589 L128 573 L118 812 L89 833 Z" fill="#071018" stroke="#2a495b" stroke-width="3"/>
+          <path d="M620 654 L590 589 L556 573 L567 812 L596 833 Z" fill="#071018" stroke="#2a495b" stroke-width="3"/>
+          <rect x="111" y="629" width="18" height="124" fill="url(#facadeRibs)" opacity=".72"/>
+          <rect x="555" y="629" width="18" height="124" fill="url(#facadeRibs)" opacity=".72"/>
           <path d="M83 606 Q126 555 233 538 H470 Q563 551 609 611 L597 786 Q550 836 461 850 H220 Q127 837 77 786 Z" fill="url(#metal)" stroke="#39586a" stroke-width="4"/>
           <path d="M114 610 Q166 578 242 567 H456 Q525 578 572 613 L564 760 Q519 791 447 802 H234 Q158 790 119 757 Z" fill="#08121a" stroke="#176b90" stroke-width="3"/>
           <path d="M164 606 H523 L517 715 H168 Z" fill="#06111a" stroke="#2ccfff" stroke-width="3"/>
@@ -137,11 +154,17 @@
             <rect x="142" y="741" width="91" height="28" rx="5" fill="#0c2635" stroke="#17aee2"/><rect x="246" y="741" width="91" height="28" rx="5" fill="#0c2635" stroke="#17aee2"/><rect x="350" y="741" width="91" height="28" rx="5" fill="#0c2635" stroke="#17aee2"/><rect x="454" y="741" width="91" height="28" rx="5" fill="#0c2635" stroke="#17aee2"/>
           </g>
           <ellipse cx="342" cy="807" rx="160" ry="32" fill="#07141d" stroke="#2a4c5e" stroke-width="7"/>
+          <ellipse cx="342" cy="807" rx="128" ry="25" fill="none" stroke="#19d7ff" stroke-width="2" opacity=".55"/>
           <ellipse cx="342" cy="807" rx="97" ry="18" fill="url(#greenCore)" opacity=".7" filter="url(#blueGlow)"/>
+          <g fill="#ffcf78" filter="url(#warmGlow)"><circle cx="172" cy="781" r="3"/><circle cx="214" cy="801" r="3"/><circle cx="470" cy="801" r="3"/><circle cx="512" cy="780" r="3"/></g>
         </g>
 
         <!-- MARKET RADAR -->
         <g class="svg-facility svg-market" filter="url(#drop)">
+          <path d="M126 421 Q138 367 180 332 L218 354 L205 487 L164 512 Q126 478 126 421 Z" fill="url(#metal)" stroke="#324e5f" stroke-width="3"/>
+          <path d="M636 421 Q624 367 582 332 L544 354 L557 487 L598 512 Q636 478 636 421 Z" fill="url(#metal)" stroke="#324e5f" stroke-width="3"/>
+          <rect x="149" y="383" width="48" height="86" fill="url(#warmFacade)" opacity=".68"/>
+          <rect x="565" y="383" width="48" height="86" fill="url(#warmFacade)" opacity=".68"/>
           <ellipse cx="382" cy="461" rx="230" ry="80" fill="#09141c" stroke="#3d5d6d" stroke-width="4"/>
           <path d="M170 414 Q194 360 256 337 Q321 312 382 315 Q449 310 512 342 Q567 370 592 419 L574 499 Q515 533 444 540 H305 Q227 532 180 499 Z" fill="url(#metal)" stroke="#405e70" stroke-width="4"/>
           <path d="M207 435 H557 L547 496 Q501 516 444 522 H310 Q249 516 218 497 Z" fill="url(#amberWindows)" stroke="#21465d" stroke-width="2"/>
@@ -154,6 +177,8 @@
             <circle cx="316" cy="381" r="6" fill="#ff4267" filter="url(#blueGlow)"/><circle cx="382" cy="364" r="6" fill="#ffd84b" filter="url(#blueGlow)"/><circle cx="455" cy="356" r="6" fill="#2affbf" filter="url(#blueGlow)"/>
           </g>
           <g>
+            <path d="M238 518 Q382 548 526 518" fill="none" stroke="url(#amberEdge)" stroke-width="4" opacity=".7"/>
+            <g fill="#ffd17a" filter="url(#warmGlow)"><circle cx="238" cy="514" r="3"/><circle cx="287" cy="529" r="3"/><circle cx="337" cy="538" r="3"/><circle cx="386" cy="541" r="3"/><circle cx="436" cy="537" r="3"/><circle cx="486" cy="528" r="3"/><circle cx="526" cy="514" r="3"/></g>
             <line x1="196" y1="343" x2="174" y2="291" stroke="#627c8c" stroke-width="5"/><ellipse cx="170" cy="282" rx="29" ry="13" fill="#2c4555" stroke="#4bbcff" stroke-width="3" transform="rotate(-20 170 282)"/>
             <line x1="559" y1="347" x2="585" y2="295" stroke="#627c8c" stroke-width="5"/><ellipse cx="591" cy="286" rx="29" ry="13" fill="#2c4555" stroke="#4bbcff" stroke-width="3" transform="rotate(20 591 286)"/>
           </g>
@@ -161,6 +186,10 @@
 
         <!-- RISK CENTER -->
         <g class="svg-facility svg-risk" filter="url(#drop)">
+          <path d="M309 817 L346 782 L370 792 L359 925 L323 938 Z" fill="url(#metal)" stroke="#314d5e" stroke-width="3"/>
+          <path d="M763 817 L726 782 L702 792 L713 925 L749 938 Z" fill="url(#metal)" stroke="#314d5e" stroke-width="3"/>
+          <rect x="326" y="828" width="38" height="70" fill="url(#warmFacade)" opacity=".7"/>
+          <rect x="708" y="828" width="38" height="70" fill="url(#warmFacade)" opacity=".7"/>
           <path d="M345 790 Q379 755 435 744 H635 Q692 754 727 790 L716 914 Q686 945 628 954 H438 Q378 944 350 916 Z" fill="url(#metal)" stroke="#3b596b" stroke-width="4"/>
           <path d="M386 809 H688 L680 906 H394 Z" fill="url(#amberWindows)" stroke="#264c62" stroke-width="2"/>
           <ellipse cx="536" cy="797" rx="85" ry="27" fill="#07131d" stroke="#2d5368" stroke-width="5"/>
@@ -170,6 +199,10 @@
 
         <!-- PERFORMANCE VAULT -->
         <g class="svg-facility svg-vault" filter="url(#drop)">
+          <path d="M1128 825 L1165 786 L1190 798 L1179 928 L1142 942 Z" fill="url(#metal)" stroke="#314d5e" stroke-width="3"/>
+          <path d="M1580 825 L1543 786 L1518 798 L1529 928 L1566 942 Z" fill="url(#metal)" stroke="#314d5e" stroke-width="3"/>
+          <rect x="1145" y="837" width="38" height="70" fill="url(#warmFacade)" opacity=".7"/>
+          <rect x="1524" y="837" width="38" height="70" fill="url(#warmFacade)" opacity=".7"/>
           <path d="M1166 798 Q1200 759 1253 748 H1452 Q1506 759 1542 800 L1530 916 Q1495 945 1446 954 H1257 Q1204 945 1173 917 Z" fill="url(#metal)" stroke="#3b596b" stroke-width="4"/>
           <path d="M1203 817 H1508 L1498 907 H1212 Z" fill="url(#amberWindows)" stroke="#264c62" stroke-width="2"/>
           <ellipse cx="1354" cy="799" rx="82" ry="28" fill="#07131d" stroke="#2d5368" stroke-width="5"/>
@@ -181,6 +214,10 @@
 
         <!-- RESEARCH LAB -->
         <g class="svg-facility svg-research" filter="url(#drop)">
+          <path d="M1274 657 L1309 612 L1342 623 L1330 786 L1294 805 Z" fill="url(#metal)" stroke="#33546a" stroke-width="3"/>
+          <path d="M1752 657 L1717 612 L1684 623 L1696 786 L1732 805 Z" fill="url(#metal)" stroke="#33546a" stroke-width="3"/>
+          <rect x="1290" y="668" width="42" height="95" fill="url(#facadeRibs)" opacity=".72"/>
+          <rect x="1694" y="668" width="42" height="95" fill="url(#facadeRibs)" opacity=".72"/>
           <path d="M1311 629 Q1346 585 1410 569 H1616 Q1680 585 1715 632 L1703 777 Q1662 816 1602 824 H1421 Q1352 817 1320 778 Z" fill="url(#metal)" stroke="#3d5c70" stroke-width="4"/>
           <path d="M1351 649 H1675 L1666 766 H1360 Z" fill="url(#windowPattern)" stroke="#254a63" stroke-width="2"/>
           <path d="M1390 629 A124 83 0 0 1 1638 629 L1638 668 L1390 668 Z" fill="url(#purpleCore)" stroke="#6de8ff" stroke-width="4" filter="url(#blueGlow)"/>
@@ -191,6 +228,10 @@
 
         <!-- STRATEGY HQ -->
         <g class="svg-facility svg-strategy" filter="url(#drop)">
+          <path d="M1187 410 L1222 360 L1252 373 L1241 554 L1203 572 Z" fill="url(#metal)" stroke="#33546a" stroke-width="3"/>
+          <path d="M1644 410 L1609 360 L1579 373 L1590 554 L1628 572 Z" fill="url(#metal)" stroke="#33546a" stroke-width="3"/>
+          <rect x="1204" y="421" width="40" height="102" fill="url(#facadeRibs)" opacity=".74"/>
+          <rect x="1588" y="421" width="40" height="102" fill="url(#facadeRibs)" opacity=".74"/>
           <path d="M1222 382 Q1254 337 1315 322 H1515 Q1570 336 1608 382 L1593 543 Q1555 581 1498 593 H1331 Q1265 582 1233 544 Z" fill="url(#metal)" stroke="#405f72" stroke-width="4"/>
           <path d="M1264 405 H1566 L1555 531 H1274 Z" fill="url(#windowPattern)" stroke="#28556f" stroke-width="2"/>
           <ellipse cx="1416" cy="416" rx="102" ry="29" fill="#091421" stroke="#2b5c79" stroke-width="5"/>
@@ -202,6 +243,10 @@
 
         <!-- CENTRAL COMMAND CENTER -->
         <g class="svg-facility svg-command" filter="url(#drop)">
+          <path d="M687 523 L710 274 L748 238 L778 250 L756 552 Z" fill="#0a141e" stroke="#375a70" stroke-width="4"/>
+          <path d="M1233 523 L1210 274 L1172 238 L1142 250 L1164 552 Z" fill="#0a141e" stroke="#375a70" stroke-width="4"/>
+          <rect x="705" y="315" width="42" height="170" fill="url(#facadeRibs)" opacity=".78"/>
+          <rect x="1173" y="315" width="42" height="170" fill="url(#facadeRibs)" opacity=".78"/>
           <!-- side towers -->
           <path d="M720 514 L740 285 L806 250 L833 535 Z" fill="url(#metal)" stroke="#3a5f75" stroke-width="4"/>
           <path d="M1101 535 L1128 250 L1194 285 L1214 514 Z" fill="url(#metal)" stroke="#3a5f75" stroke-width="4"/>
@@ -209,8 +254,18 @@
           <path d="M1128 320 H1192 L1203 497 H1136 Z" fill="url(#windowPattern)" opacity=".78"/>
           <!-- main tower -->
           <path d="M816 548 L828 242 L874 190 L919 174 H1001 L1046 190 L1092 242 L1104 548 Q1071 585 1014 598 H906 Q848 585 816 548 Z" fill="url(#metalLite)" stroke="#43677b" stroke-width="5"/>
+          <path d="M817 545 L827 250 L862 216 L886 226 L867 565 L842 578 Z" fill="#0b1720" stroke="#1d3e55" stroke-width="2"/>
+          <path d="M1103 545 L1093 250 L1058 216 L1034 226 L1053 565 L1078 578 Z" fill="#0b1720" stroke="#1d3e55" stroke-width="2"/>
+          <path d="M900 182 H1020 L1039 212 H881 Z" fill="#243d4c" stroke="#44728d" stroke-width="3"/>
+          <path d="M912 165 H1008 L1020 183 H900 Z" fill="#07131c" stroke="#35b8f0" stroke-width="2"/>
           <path d="M855 513 L865 272 L902 222 H1018 L1055 272 L1065 513 Z" fill="#07111a" stroke="#26516d" stroke-width="3"/>
           <path d="M874 287 H1046 L1043 489 H877 Z" fill="url(#windowPattern)" opacity=".84"/>
+          <g stroke="#2cc8ff" stroke-width="4" opacity=".85">
+            <path d="M890 287 V497"/><path d="M918 273 V511"/><path d="M1002 273 V511"/><path d="M1030 287 V497"/>
+          </g>
+          <g fill="#ffd278" filter="url(#warmGlow)">
+            <circle cx="860" cy="514" r="3"/><circle cx="885" cy="527" r="3"/><circle cx="910" cy="536" r="3"/><circle cx="1010" cy="536" r="3"/><circle cx="1035" cy="527" r="3"/><circle cx="1060" cy="514" r="3"/>
+          </g>
           <path d="M835 549 Q873 525 920 521 H1003 Q1050 525 1086 549 L1075 617 Q1035 641 990 647 H929 Q878 641 846 617 Z" fill="url(#metal)" stroke="#3f6072" stroke-width="4"/>
           <rect x="883" y="362" width="154" height="112" rx="9" fill="#04101e" stroke="#2dd7ff" stroke-width="3"/>
           <circle cx="960" cy="397" r="18" fill="none" stroke="#95f8ff" stroke-width="3" filter="url(#blueGlow)"/>
@@ -228,6 +283,31 @@
           <rect x="924" y="552" width="72" height="72" rx="7" fill="#06121a" stroke="#34c9ff" stroke-width="3"/>
           <rect x="940" y="569" width="40" height="55" fill="#0d6d99" opacity=".7"/>
           <path d="M903 621 H1019 L1007 649 H916 Z" fill="#bc7b39" opacity=".5" filter="url(#warmGlow)"/>
+        </g>
+
+        <!-- auxiliary campus architecture -->
+        <g filter="url(#drop)" opacity=".96">
+          <g transform="translate(612 650)">
+            <path d="M0 75 L18 20 L72 0 L126 20 L144 75 L132 126 H14 Z" fill="url(#metal)" stroke="#315166" stroke-width="3"/>
+            <rect x="28" y="47" width="88" height="58" fill="url(#warmFacade)" opacity=".82"/><path d="M60 14 H84 L89 46 H55 Z" fill="#173a4d" stroke="#28b4e7" stroke-width="2"/>
+          </g>
+          <g transform="translate(1164 649)">
+            <path d="M0 75 L18 20 L72 0 L126 20 L144 75 L132 126 H14 Z" fill="url(#metal)" stroke="#315166" stroke-width="3"/>
+            <rect x="28" y="47" width="88" height="58" fill="url(#warmFacade)" opacity=".82"/><path d="M60 14 H84 L89 46 H55 Z" fill="#173a4d" stroke="#28b4e7" stroke-width="2"/>
+          </g>
+          <g transform="translate(745 820) scale(.82)">
+            <path d="M0 75 L18 20 L72 0 L126 20 L144 75 L132 126 H14 Z" fill="url(#metal)" stroke="#315166" stroke-width="3"/>
+            <rect x="28" y="47" width="88" height="58" fill="url(#warmFacade)" opacity=".75"/>
+          </g>
+          <g transform="translate(1054 820) scale(.82)">
+            <path d="M0 75 L18 20 L72 0 L126 20 L144 75 L132 126 H14 Z" fill="url(#metal)" stroke="#315166" stroke-width="3"/>
+            <rect x="28" y="47" width="88" height="58" fill="url(#warmFacade)" opacity=".75"/>
+          </g>
+        </g>
+        <g fill="#ffd17e" filter="url(#warmGlow)" opacity=".96">
+          <circle cx="150" cy="694" r="3"/><circle cx="205" cy="666" r="3"/><circle cx="262" cy="640" r="3"/><circle cx="320" cy="621" r="3"/><circle cx="378" cy="605" r="3"/><circle cx="438" cy="592" r="3"/>
+          <circle cx="1480" cy="594" r="3"/><circle cx="1540" cy="607" r="3"/><circle cx="1600" cy="625" r="3"/><circle cx="1660" cy="646" r="3"/><circle cx="1717" cy="672" r="3"/><circle cx="1770" cy="703" r="3"/>
+          <circle cx="314" cy="870" r="3"/><circle cx="392" cy="885" r="3"/><circle cx="470" cy="894" r="3"/><circle cx="550" cy="902" r="3"/><circle cx="1370" cy="899" r="3"/><circle cx="1450" cy="891" r="3"/><circle cx="1530" cy="880" r="3"/><circle cx="1608" cy="865" r="3"/>
         </g>
 
         <!-- foreground entry bridge + wall -->
