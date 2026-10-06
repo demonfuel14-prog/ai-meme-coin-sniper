@@ -106,3 +106,48 @@ def test_navigation_and_escape():
     assert 'history.replaceState' in JS
     assert 'location.hash.slice(1)' in JS
     assert 'e.key==="Escape"' in JS
+
+
+def test_every_visible_dynamic_surface_has_live_renderer():
+    for token in (
+        'id="opportunity-list"',
+        'id="activity-list"',
+        'id="mutation-list"',
+        'id="trade-pod-1-symbol"',
+        'id="trade-pod-2-symbol"',
+        'id="risk-max-exposure"',
+        'id="risk-daily"',
+        'id="risk-maxdd"',
+        'id="vault-best"',
+        'id="vault-worst"',
+    ):
+        assert token in PAGE
+    for renderer in ("renderOpportunities","renderPositions","renderActivity","renderMutations","updateRisk","updateVault"):
+        assert renderer in JS
+
+def test_preview_supplies_dynamic_room_telemetry():
+    client=app.test_client()
+    data=client.get("/api/data").get_json()
+    assert len(data["portfolio"]["positions"]) >= 2
+    assert len(data["market"]["top_opportunities"]) >= 4
+    assert len(data["recent_activity"]) >= 4
+    assert data["risk"]["max_exposure_pct"] > 0
+    execution=client.get("/api/execution-metrics").get_json()
+    for key in ("today_trades","best_trade_usd","worst_trade_usd","max_drawdown_pct"):
+        assert key in execution
+    research=client.get("/api/phase21-research").get_json()
+    assert research["experiments"]["entry_timing"] > 0
+    assert len(research["recent_mutations"]) >= 4
+
+def test_no_baked_reference_images_or_mutating_requests():
+    assert ".png" not in PAGE.lower()
+    assert ".jpg" not in PAGE.lower()
+    assert ".webp" not in PAGE.lower()
+    for endpoint in (
+        "/api/foundry/activate",
+        "/api/foundry/rollback",
+        "/phase23/evolution/promote",
+        "/api/emergency-stop/activate",
+        "/api/emergency-stop/resume",
+    ):
+        assert f'fetch("{endpoint}"' not in JS
