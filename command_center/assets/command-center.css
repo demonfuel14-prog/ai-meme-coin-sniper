@@ -681,3 +681,111 @@ body.paused *{animation-play-state:paused!important}
 .facility-label b{letter-spacing:.35px}
 .brand{filter:drop-shadow(0 6px 12px rgba(0,0,0,.38))}
 .live-status{box-shadow:0 0 0 1px #0b4260 inset,0 16px 34px #0009,0 0 28px #008cff26}
+
+
+/* ========================================================================
+   FINAL FULL-BLEED CODED CAMPUS
+   The exterior is an inline SVG/HTML composition, not a raster reference
+   image. This block intentionally overrides the earlier prototype campus.
+   ======================================================================== */
+#app{background:#02060d}
+#stage{box-shadow:none;background:#02060d}
+#campus{
+  background:#02060d;
+  isolation:isolate;
+}
+.campus-scene{
+  position:absolute;inset:0;width:100%;height:100%;z-index:1;
+  display:block;overflow:visible;
+}
+.campus-brand{z-index:20;left:54px;top:30px;gap:22px;filter:drop-shadow(0 8px 18px rgba(0,0,0,.72))}
+.campus-brand .reticle-logo{width:100px;height:100px;border-width:4px}
+.campus-brand .reticle-logo:before{height:140px;top:-20px}
+.campus-brand .reticle-logo:after{width:140px;left:-20px}
+.campus-brand h1{font-size:68px;letter-spacing:6px}
+.campus-brand h2{font-size:27px;letter-spacing:14px;margin-top:11px}
+.campus-brand p{font-size:13px;letter-spacing:6px;margin-top:15px;color:#e1edf6;text-shadow:0 2px 6px #000}
+.campus-live{
+  z-index:24;right:35px;top:18px;width:520px;padding:8px 12px 13px;
+  border-color:#18b8f1;background:linear-gradient(180deg,rgba(4,20,38,.96),rgba(1,8,18,.96));
+  box-shadow:0 0 0 1px #0b4e72 inset,0 14px 35px #000b,0 0 24px #009dff3c
+}
+.campus-live .panel-head{height:34px;font-size:17px}
+.campus-live .panel-head strong{max-width:215px;text-align:right;white-space:nowrap}
+.campus-live .status-grid{grid-template-columns:1.15fr 1fr 1.1fr 1fr}
+.campus-live .status-grid>div{min-height:58px}
+.campus-live .status-grid small{font-size:10px}
+.campus-live .status-grid b{font-size:20px}
+.history-chip{
+  position:absolute;right:12px;bottom:-21px;padding:4px 10px;
+  border:1px solid #7258db;border-radius:4px;background:#120b29e8;color:#b9a7ff;
+  font-size:8px;font-weight:900;letter-spacing:1px;box-shadow:0 0 12px #654bff3b
+}
+
+/* transparent interactive overlays: visible labels, no flat building cards */
+.campus-hotspot{
+  position:absolute;z-index:18;appearance:none;border:0;background:transparent;padding:0;margin:0;
+  cursor:pointer;color:#fff;outline:none
+}
+.campus-hotspot:focus-visible{outline:3px solid #70eaff;outline-offset:6px;border-radius:18px}
+.campus-hotspot .facility-label{
+  z-index:2;left:50%;top:auto;transform:translateX(-50%);
+  border:2px solid #21b9ef;background:linear-gradient(180deg,rgba(6,36,62,.97),rgba(2,13,24,.98));
+  box-shadow:0 0 0 2px #020a11,0 0 20px #00a8ff5e,inset 0 1px 0 rgba(186,238,255,.20);
+  border-radius:7px;padding:8px 15px 7px;transition:filter .18s ease,transform .18s ease,box-shadow .18s ease
+}
+.campus-hotspot .facility-label b{font-size:17px;letter-spacing:.3px}
+.campus-hotspot .facility-label small{font-size:11px;color:#bfeaff}
+.campus-hotspot:hover .facility-label,.campus-hotspot:focus-visible .facility-label{
+  filter:brightness(1.18);
+  transform:translateX(-50%) translateY(-3px);
+  box-shadow:0 0 0 2px #03101b,0 0 30px #00b8ff8a,inset 0 1px 0 rgba(220,249,255,.3)
+}
+
+/* Click target geometry follows the rendered facilities. */
+.hotspot-command{left:720px;top:170px;width:490px;height:500px}
+.hotspot-command .facility-label{top:174px}
+.hotspot-market{left:145px;top:285px;width:480px;height:270px}
+.hotspot-market .facility-label{top:-45px;left:53%}
+.hotspot-trading{left:60px;top:545px;width:590px;height:330px}
+.hotspot-trading .facility-label{top:-45px;left:40%}
+.hotspot-strategy{left:1200px;top:300px;width:430px;height:320px}
+.hotspot-strategy .facility-label{top:-50px;left:55%}
+.hotspot-research{left:1290px;top:560px;width:460px;height:300px}
+.hotspot-research .facility-label{top:-50px;left:66%}
+.hotspot-risk{left:330px;top:715px;width:420px;height:260px}
+.hotspot-risk .facility-label{top:205px;left:50%}
+.hotspot-vault{left:1150px;top:725px;width:420px;height:250px}
+.hotspot-vault .facility-label{top:202px;left:50%}
+
+/* Hover the actual coded architecture rather than a CSS card. */
+.svg-facility{transform-box:fill-box;transform-origin:center;transition:filter .18s ease,transform .18s ease}
+#campus:has(.hotspot-command:hover) .svg-command,
+#campus:has(.hotspot-command:focus-visible) .svg-command,
+#campus:has(.hotspot-market:hover) .svg-market,
+#campus:has(.hotspot-market:focus-visible) .svg-market,
+#campus:has(.hotspot-trading:hover) .svg-trading,
+#campus:has(.hotspot-trading:focus-visible) .svg-trading,
+#campus:has(.hotspot-strategy:hover) .svg-strategy,
+#campus:has(.hotspot-strategy:focus-visible) .svg-strategy,
+#campus:has(.hotspot-research:hover) .svg-research,
+#campus:has(.hotspot-research:focus-visible) .svg-research,
+#campus:has(.hotspot-risk:hover) .svg-risk,
+#campus:has(.hotspot-risk:focus-visible) .svg-risk,
+#campus:has(.hotspot-vault:hover) .svg-vault,
+#campus:has(.hotspot-vault:focus-visible) .svg-vault{
+  transform:translateY(-4px) scale(1.012);filter:brightness(1.10) saturate(1.08)
+}
+
+/* Kill old prototype campus layers if an older browser restores them from DOM. */
+#campus>.campus-ground,#campus>.campus-terraces,#campus>.campus-roads,#campus>.campus-trees,
+#campus>.waterfalls,#campus>.main-walkway,#campus>.central-plaza,#campus>.facility{display:none!important}
+
+/* Cinematic practical-light pulse. Only opacity/filters, browser-side and cheap. */
+.campus-scene [filter="url(#blueGlow)"]{animation:campusGlow 4.8s ease-in-out infinite}
+.campus-scene [filter="url(#strongGlow)"]{animation:campusStrongGlow 4.1s ease-in-out infinite}
+@keyframes campusGlow{0%,100%{opacity:.86}50%{opacity:1}}
+@keyframes campusStrongGlow{0%,100%{opacity:.88}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){
+  .campus-scene [filter="url(#blueGlow)"],.campus-scene [filter="url(#strongGlow)"]{animation:none!important}
+}
