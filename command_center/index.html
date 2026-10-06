@@ -10,19 +10,246 @@
 <div id="app" aria-live="polite">
   <div id="stage">
     <section id="campus" class="view active" aria-label="AI Sniper Command Center campus">
-      <div class="sky">
-        <div class="aurora"></div><div class="stars"></div><div class="horizon-city"></div>
-        <div class="mountains m1"></div><div class="mountains m2"></div>
-      </div>
-      <div class="brand">
+      <svg class="campus-scene" viewBox="0 0 1920 1080" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#071020"/><stop offset=".35" stop-color="#13223c"/><stop offset=".62" stop-color="#0a1625"/><stop offset="1" stop-color="#02060d"/>
+          </linearGradient>
+          <radialGradient id="sunsetGlow" cx=".39" cy=".2" r=".48">
+            <stop offset="0" stop-color="#ffb36b" stop-opacity=".88"/><stop offset=".16" stop-color="#ff694e" stop-opacity=".42"/><stop offset=".45" stop-color="#7f3657" stop-opacity=".18"/><stop offset="1" stop-color="#08152a" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="mountainNear" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#15283f"/><stop offset="1" stop-color="#030912"/></linearGradient>
+          <linearGradient id="mountainFar" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#263752"/><stop offset="1" stop-color="#08101d"/></linearGradient>
+          <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#253c4e"/><stop offset=".22" stop-color="#0c1824"/><stop offset=".55" stop-color="#050a10"/><stop offset=".78" stop-color="#172a3a"/><stop offset="1" stop-color="#02060b"/></linearGradient>
+          <linearGradient id="metalLite" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#3b5263"/><stop offset=".18" stop-color="#182634"/><stop offset=".62" stop-color="#071018"/><stop offset="1" stop-color="#02050a"/></linearGradient>
+          <linearGradient id="warmMetal" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#2d3b45"/><stop offset=".5" stop-color="#111a20"/><stop offset="1" stop-color="#03070a"/></linearGradient>
+          <linearGradient id="waterGrad" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#071d31"/><stop offset=".55" stop-color="#03111e"/><stop offset="1" stop-color="#01050a"/></linearGradient>
+          <linearGradient id="cliffGrad" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#1a2021"/><stop offset=".45" stop-color="#090d0e"/><stop offset="1" stop-color="#020304"/></linearGradient>
+          <linearGradient id="roadGrad" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#26343d"/><stop offset=".45" stop-color="#111a20"/><stop offset="1" stop-color="#05080b"/></linearGradient>
+          <linearGradient id="cyanBeam" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#008cff" stop-opacity="0"/><stop offset=".3" stop-color="#13aaff" stop-opacity=".5"/><stop offset=".5" stop-color="#d9ffff"/><stop offset=".7" stop-color="#13aaff" stop-opacity=".5"/><stop offset="1" stop-color="#008cff" stop-opacity="0"/></linearGradient>
+          <radialGradient id="globeGrad"><stop offset="0" stop-color="#74f7ff"/><stop offset=".18" stop-color="#0bd8ff"/><stop offset=".48" stop-color="#0852db"/><stop offset=".74" stop-color="#051f68"/><stop offset="1" stop-color="#01081b"/></radialGradient>
+          <radialGradient id="purpleCore"><stop offset="0" stop-color="#fff"/><stop offset=".09" stop-color="#7cf5ff"/><stop offset=".28" stop-color="#1676ff"/><stop offset=".56" stop-color="#6f2dff"/><stop offset="1" stop-color="#081128"/></radialGradient>
+          <radialGradient id="greenCore"><stop offset="0" stop-color="#d6fff0"/><stop offset=".12" stop-color="#32ffbc"/><stop offset=".4" stop-color="#04a7a5"/><stop offset="1" stop-color="#061426"/></radialGradient>
+          <pattern id="windowPattern" width="24" height="24" patternUnits="userSpaceOnUse">
+            <rect width="24" height="24" fill="#07111a"/><rect x="4" y="5" width="7" height="11" rx="1" fill="#0b6b9c"/><rect x="13" y="5" width="7" height="11" rx="1" fill="#28d7ff" opacity=".72"/>
+          </pattern>
+          <pattern id="amberWindows" width="22" height="19" patternUnits="userSpaceOnUse">
+            <rect width="22" height="19" fill="#060a0c"/><rect x="4" y="5" width="5" height="7" fill="#ffc46b" opacity=".85"/><rect x="12" y="5" width="5" height="7" fill="#4dbfff" opacity=".58"/>
+          </pattern>
+          <filter id="blueGlow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          <filter id="strongGlow" x="-120%" y="-120%" width="340%" height="340%"><feGaussianBlur stdDeviation="11" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          <filter id="warmGlow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          <filter id="drop" x="-30%" y="-30%" width="160%" height="180%"><feDropShadow dx="0" dy="14" stdDeviation="10" flood-color="#000" flood-opacity=".75"/></filter>
+          <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="18"/></filter>
+          <clipPath id="radarDomeClip"><path d="M235 421 A145 118 0 0 1 525 421 L525 455 L235 455 Z"/></clipPath>
+          <clipPath id="researchDomeClip"><path d="M1390 629 A124 83 0 0 1 1638 629 L1638 668 L1390 668 Z"/></clipPath>
+          <symbol id="tree" viewBox="0 0 28 52">
+            <rect x="12" y="35" width="4" height="17" fill="#3d291a"/>
+            <path d="M14 0 L2 23 H9 L1 36 H27 L19 23 H26 Z" fill="#0b261c"/><path d="M14 4 L7 22 H12 L6 32 H22 L17 22 H22 Z" fill="#173c28"/>
+          </symbol>
+          <symbol id="lamp" viewBox="0 0 18 42">
+            <rect x="8" y="11" width="2" height="28" fill="#354c5d"/><circle cx="9" cy="8" r="4" fill="#ffd98b" filter="url(#warmGlow)"/>
+          </symbol>
+        </defs>
+
+        <rect width="1920" height="1080" fill="url(#skyGrad)"/>
+        <rect width="1920" height="650" fill="url(#sunsetGlow)"/>
+        <g opacity=".56">
+          <circle cx="82" cy="78" r="1.2" fill="#a6e8ff"/><circle cx="192" cy="123" r="1" fill="#fff"/><circle cx="310" cy="63" r="1.1" fill="#9edcff"/><circle cx="475" cy="109" r="1.3" fill="#fff"/><circle cx="620" cy="65" r="1" fill="#7bcfff"/><circle cx="1060" cy="70" r="1" fill="#fff"/><circle cx="1230" cy="110" r="1.1" fill="#91e6ff"/><circle cx="1450" cy="72" r="1" fill="#fff"/><circle cx="1712" cy="121" r="1.3" fill="#8ad8ff"/><circle cx="1810" cy="80" r="1" fill="#fff"/>
+        </g>
+
+        <!-- distant mountain range -->
+        <path d="M0 360 L80 280 L150 328 L240 212 L322 302 L410 230 L500 318 L586 198 L676 300 L760 240 L844 315 L944 188 L1027 292 L1118 218 L1200 318 L1302 205 L1390 310 L1484 240 L1570 326 L1664 207 L1765 310 L1844 248 L1920 332 L1920 540 L0 540 Z" fill="url(#mountainFar)" opacity=".76"/>
+        <path d="M0 438 L94 346 L167 401 L245 318 L320 410 L407 343 L500 427 L612 310 L705 423 L799 354 L890 435 L1000 326 L1090 428 L1187 342 L1278 441 L1391 330 L1485 428 L1590 350 L1690 432 L1791 338 L1920 446 L1920 585 L0 585 Z" fill="url(#mountainNear)"/>
+        <path d="M0 494 Q290 425 565 494 T1135 492 T1920 498 L1920 590 L0 590 Z" fill="#08111a" opacity=".72"/>
+
+        <!-- distant city and lake -->
+        <rect y="493" width="1920" height="174" fill="url(#waterGrad)" opacity=".9"/>
+        <g opacity=".66">
+          <path d="M1280 475 H1810" stroke="#ffb15b" stroke-width="2" opacity=".25"/>
+          <g fill="#101f2a">
+            <rect x="1280" y="432" width="24" height="60"/><rect x="1313" y="452" width="18" height="40"/><rect x="1340" y="421" width="36" height="71"/><rect x="1387" y="447" width="22" height="45"/><rect x="1420" y="408" width="30" height="84"/><rect x="1461" y="438" width="18" height="54"/><rect x="1490" y="425" width="34" height="67"/><rect x="1537" y="453" width="20" height="39"/><rect x="1568" y="412" width="28" height="80"/><rect x="1607" y="440" width="18" height="52"/><rect x="1637" y="423" width="37" height="69"/><rect x="1688" y="444" width="22" height="48"/><rect x="1723" y="410" width="31" height="82"/><rect x="1768" y="441" width="18" height="51"/>
+          </g>
+          <g fill="#ffb15b" filter="url(#warmGlow)">
+            <circle cx="1289" cy="462" r="2"/><circle cx="1350" cy="452" r="2"/><circle cx="1431" cy="438" r="2"/><circle cx="1498" cy="456" r="2"/><circle cx="1578" cy="446" r="2"/><circle cx="1648" cy="451" r="2"/><circle cx="1734" cy="445" r="2"/><circle cx="1780" cy="460" r="2"/>
+          </g>
+        </g>
+
+        <!-- plateau / island -->
+        <path d="M90 696 Q198 612 346 596 Q520 553 670 567 Q802 532 960 542 Q1119 529 1264 568 Q1450 550 1608 602 Q1770 620 1846 710 L1818 879 Q1773 913 1707 927 Q1582 936 1500 948 Q1365 974 1204 967 Q1074 996 942 985 Q782 1000 642 970 Q470 974 330 943 Q199 934 108 882 Z" fill="#061018" stroke="#20394a" stroke-width="4" filter="url(#drop)"/>
+        <path d="M107 705 Q220 635 368 621 Q538 578 683 591 Q825 552 960 565 Q1115 551 1260 590 Q1421 575 1587 624 Q1734 640 1824 716 L1795 845 Q1686 876 1536 881 Q1398 910 1233 901 Q1092 925 953 916 Q789 930 654 905 Q486 910 337 884 Q212 880 128 846 Z" fill="#12201f" stroke="#2b4b50" stroke-width="3"/>
+        <path d="M106 846 Q218 880 337 884 Q486 910 654 905 Q789 930 953 916 Q1092 925 1233 901 Q1398 910 1536 881 Q1686 876 1795 845 L1815 1015 Q1729 1052 1598 1066 Q1452 1083 1270 1070 Q1110 1088 945 1078 Q779 1090 626 1072 Q445 1079 302 1052 Q177 1040 89 1002 Z" fill="url(#cliffGrad)" stroke="#171d1f" stroke-width="3"/>
+        <path d="M91 1002 Q331 1047 584 1049 T1048 1054 T1455 1045 T1814 1015 L1920 1080 H0 Z" fill="#02070b"/>
+        <rect y="1008" width="1920" height="72" fill="url(#waterGrad)" opacity=".9"/>
+
+        <!-- waterfalls -->
+        <g filter="url(#blueGlow)" opacity=".88">
+          <path d="M258 894 C260 946 250 1012 228 1080 H313 C292 1016 294 954 301 903 Z" fill="#67dfff" opacity=".52"/>
+          <path d="M543 934 C548 980 540 1030 528 1080 H593 C580 1025 581 982 586 940 Z" fill="#61dfff" opacity=".44"/>
+          <path d="M1364 930 C1362 984 1373 1032 1384 1080 H1450 C1436 1028 1437 984 1442 934 Z" fill="#5fdfff" opacity=".44"/>
+          <path d="M1640 896 C1635 952 1642 1014 1655 1080 H1743 C1721 1010 1718 950 1724 904 Z" fill="#74e7ff" opacity=".52"/>
+        </g>
+
+        <!-- campus roads -->
+        <g fill="none" stroke-linecap="round">
+          <path d="M959 927 C960 842 959 787 960 700 C960 626 960 548 960 474" stroke="#071018" stroke-width="62"/>
+          <path d="M959 927 C960 842 959 787 960 700 C960 626 960 548 960 474" stroke="url(#roadGrad)" stroke-width="48"/>
+          <path d="M959 927 C960 842 959 787 960 700 C960 626 960 548 960 474" stroke="#0fa4ff" stroke-width="3" filter="url(#blueGlow)"/>
+          <path d="M960 704 C778 721 616 739 450 770 C333 790 235 821 156 860" stroke="#061019" stroke-width="36"/>
+          <path d="M960 704 C778 721 616 739 450 770 C333 790 235 821 156 860" stroke="#23313a" stroke-width="27"/>
+          <path d="M960 704 C1140 720 1312 744 1470 775 C1595 799 1690 830 1785 861" stroke="#061019" stroke-width="36"/>
+          <path d="M960 704 C1140 720 1312 744 1470 775 C1595 799 1690 830 1785 861" stroke="#23313a" stroke-width="27"/>
+          <path d="M960 650 C760 635 602 613 455 574 C351 547 258 520 189 485" stroke="#061019" stroke-width="28"/>
+          <path d="M960 650 C760 635 602 613 455 574 C351 547 258 520 189 485" stroke="#1e2c35" stroke-width="20"/>
+          <path d="M960 650 C1165 635 1324 613 1467 577 C1570 552 1663 523 1746 484" stroke="#061019" stroke-width="28"/>
+          <path d="M960 650 C1165 635 1324 613 1467 577 C1570 552 1663 523 1746 484" stroke="#1e2c35" stroke-width="20"/>
+          <g stroke="#168ed1" stroke-width="1.5" opacity=".65">
+            <path d="M960 704 C778 721 616 739 450 770 C333 790 235 821 156 860"/>
+            <path d="M960 704 C1140 720 1312 744 1470 775 C1595 799 1690 830 1785 861"/>
+            <path d="M960 650 C760 635 602 613 455 574 C351 547 258 520 189 485"/>
+            <path d="M960 650 C1165 635 1324 613 1467 577 C1570 552 1663 523 1746 484"/>
+          </g>
+        </g>
+
+        <!-- plaza -->
+        <ellipse cx="960" cy="766" rx="175" ry="91" fill="#02070b" stroke="#2a4d5f" stroke-width="10"/>
+        <ellipse cx="960" cy="766" rx="137" ry="62" fill="#071827" stroke="#146b99" stroke-width="3"/>
+        <ellipse cx="960" cy="766" rx="96" ry="42" fill="none" stroke="#11b9ff" stroke-width="3" filter="url(#blueGlow)"/>
+        <ellipse cx="960" cy="766" rx="59" ry="25" fill="none" stroke="#6ee9ff" stroke-width="2"/>
+        <ellipse cx="960" cy="766" rx="24" ry="10" fill="#22cfff" filter="url(#strongGlow)"/>
+
+        <!-- landscaping -->
+        <g opacity=".95">
+          <use href="#tree" x="180" y="690" width="30" height="55"/><use href="#tree" x="240" y="655" width="30" height="55"/><use href="#tree" x="314" y="626" width="30" height="55"/><use href="#tree" x="398" y="607" width="30" height="55"/><use href="#tree" x="474" y="592" width="30" height="55"/><use href="#tree" x="550" y="584" width="30" height="55"/><use href="#tree" x="627" y="594" width="30" height="55"/><use href="#tree" x="699" y="579" width="30" height="55"/><use href="#tree" x="749" y="619" width="30" height="55"/><use href="#tree" x="1172" y="591" width="30" height="55"/><use href="#tree" x="1245" y="582" width="30" height="55"/><use href="#tree" x="1320" y="596" width="30" height="55"/><use href="#tree" x="1393" y="607" width="30" height="55"/><use href="#tree" x="1468" y="624" width="30" height="55"/><use href="#tree" x="1548" y="654" width="30" height="55"/><use href="#tree" x="1628" y="684" width="30" height="55"/><use href="#tree" x="1716" y="706" width="30" height="55"/><use href="#tree" x="223" y="820" width="30" height="55"/><use href="#tree" x="298" y="846" width="30" height="55"/><use href="#tree" x="378" y="854" width="30" height="55"/><use href="#tree" x="456" y="835" width="30" height="55"/><use href="#tree" x="548" y="850" width="30" height="55"/><use href="#tree" x="626" y="822" width="30" height="55"/><use href="#tree" x="700" y="865" width="30" height="55"/><use href="#tree" x="1240" y="850" width="30" height="55"/><use href="#tree" x="1325" y="827" width="30" height="55"/><use href="#tree" x="1406" y="855" width="30" height="55"/><use href="#tree" x="1490" y="840" width="30" height="55"/><use href="#tree" x="1575" y="859" width="30" height="55"/><use href="#tree" x="1654" y="828" width="30" height="55"/><use href="#tree" x="1740" y="850" width="30" height="55"/><use href="#tree" x="804" y="611" width="30" height="55"/><use href="#tree" x="1116" y="612" width="30" height="55"/><use href="#tree" x="844" y="860" width="30" height="55"/><use href="#tree" x="1080" y="862" width="30" height="55"/>
+        </g>
+        <g opacity=".94">
+          <use href="#lamp" x="785" y="721" width="18" height="42"/><use href="#lamp" x="833" y="735" width="18" height="42"/><use href="#lamp" x="878" y="746" width="18" height="42"/><use href="#lamp" x="1030" y="744" width="18" height="42"/><use href="#lamp" x="1076" y="734" width="18" height="42"/><use href="#lamp" x="1124" y="719" width="18" height="42"/><use href="#lamp" x="697" y="638" width="18" height="42"/><use href="#lamp" x="1210" y="638" width="18" height="42"/><use href="#lamp" x="566" y="706" width="18" height="42"/><use href="#lamp" x="1354" y="709" width="18" height="42"/><use href="#lamp" x="355" y="741" width="18" height="42"/><use href="#lamp" x="1555" y="744" width="18" height="42"/><use href="#lamp" x="660" y="889" width="18" height="42"/><use href="#lamp" x="1253" y="890" width="18" height="42"/>
+        </g>
+
+        <!-- LIVE TRADING FLOOR -->
+        <g class="svg-facility svg-trading" filter="url(#drop)">
+          <path d="M83 606 Q126 555 233 538 H470 Q563 551 609 611 L597 786 Q550 836 461 850 H220 Q127 837 77 786 Z" fill="url(#metal)" stroke="#39586a" stroke-width="4"/>
+          <path d="M114 610 Q166 578 242 567 H456 Q525 578 572 613 L564 760 Q519 791 447 802 H234 Q158 790 119 757 Z" fill="#08121a" stroke="#176b90" stroke-width="3"/>
+          <path d="M164 606 H523 L517 715 H168 Z" fill="#06111a" stroke="#2ccfff" stroke-width="3"/>
+          <path d="M179 683 L209 650 L238 661 L270 612 L307 635 L340 600 L371 625 L406 582 L445 612 L480 591 L512 620" fill="none" stroke="#34ffbb" stroke-width="5" filter="url(#blueGlow)"/>
+          <path d="M181 703 L208 687 L236 698 L264 662 L292 676 L325 643 L358 660 L392 622 L426 644 L462 628 L500 647" fill="none" stroke="#ff4c76" stroke-width="4"/>
+          <g opacity=".7">
+            <rect x="142" y="741" width="91" height="28" rx="5" fill="#0c2635" stroke="#17aee2"/><rect x="246" y="741" width="91" height="28" rx="5" fill="#0c2635" stroke="#17aee2"/><rect x="350" y="741" width="91" height="28" rx="5" fill="#0c2635" stroke="#17aee2"/><rect x="454" y="741" width="91" height="28" rx="5" fill="#0c2635" stroke="#17aee2"/>
+          </g>
+          <ellipse cx="342" cy="807" rx="160" ry="32" fill="#07141d" stroke="#2a4c5e" stroke-width="7"/>
+          <ellipse cx="342" cy="807" rx="97" ry="18" fill="url(#greenCore)" opacity=".7" filter="url(#blueGlow)"/>
+        </g>
+
+        <!-- MARKET RADAR -->
+        <g class="svg-facility svg-market" filter="url(#drop)">
+          <ellipse cx="382" cy="461" rx="230" ry="80" fill="#09141c" stroke="#3d5d6d" stroke-width="4"/>
+          <path d="M170 414 Q194 360 256 337 Q321 312 382 315 Q449 310 512 342 Q567 370 592 419 L574 499 Q515 533 444 540 H305 Q227 532 180 499 Z" fill="url(#metal)" stroke="#405e70" stroke-width="4"/>
+          <path d="M207 435 H557 L547 496 Q501 516 444 522 H310 Q249 516 218 497 Z" fill="url(#amberWindows)" stroke="#21465d" stroke-width="2"/>
+          <path d="M235 421 A145 118 0 0 1 525 421 L525 455 L235 455 Z" fill="url(#globeGrad)" stroke="#55efff" stroke-width="4" filter="url(#blueGlow)"/>
+          <g clip-path="url(#radarDomeClip)" stroke-linecap="round">
+            <ellipse cx="380" cy="421" rx="119" ry="46" fill="none" stroke="#2cdfff" stroke-width="2" opacity=".82"/>
+            <ellipse cx="380" cy="420" rx="91" ry="79" fill="none" stroke="#33beff" stroke-width="2" opacity=".75"/>
+            <path d="M250 422 Q380 340 510 422 M266 392 Q380 450 500 388 M308 333 Q344 421 320 454 M378 314 V455 M449 334 Q414 420 445 454" fill="none" stroke="#4beaff" stroke-width="2" opacity=".76"/>
+            <path d="M270 403 L315 381 L348 398 L382 364 L421 390 L454 356 L489 387" fill="none" stroke="#26ff9f" stroke-width="4" filter="url(#blueGlow)"/>
+            <circle cx="316" cy="381" r="6" fill="#ff4267" filter="url(#blueGlow)"/><circle cx="382" cy="364" r="6" fill="#ffd84b" filter="url(#blueGlow)"/><circle cx="455" cy="356" r="6" fill="#2affbf" filter="url(#blueGlow)"/>
+          </g>
+          <g>
+            <line x1="196" y1="343" x2="174" y2="291" stroke="#627c8c" stroke-width="5"/><ellipse cx="170" cy="282" rx="29" ry="13" fill="#2c4555" stroke="#4bbcff" stroke-width="3" transform="rotate(-20 170 282)"/>
+            <line x1="559" y1="347" x2="585" y2="295" stroke="#627c8c" stroke-width="5"/><ellipse cx="591" cy="286" rx="29" ry="13" fill="#2c4555" stroke="#4bbcff" stroke-width="3" transform="rotate(20 591 286)"/>
+          </g>
+        </g>
+
+        <!-- RISK CENTER -->
+        <g class="svg-facility svg-risk" filter="url(#drop)">
+          <path d="M345 790 Q379 755 435 744 H635 Q692 754 727 790 L716 914 Q686 945 628 954 H438 Q378 944 350 916 Z" fill="url(#metal)" stroke="#3b596b" stroke-width="4"/>
+          <path d="M386 809 H688 L680 906 H394 Z" fill="url(#amberWindows)" stroke="#264c62" stroke-width="2"/>
+          <ellipse cx="536" cy="797" rx="85" ry="27" fill="#07131d" stroke="#2d5368" stroke-width="5"/>
+          <path d="M536 715 L586 738 L578 794 Q565 832 536 850 Q507 832 494 794 L486 738 Z" fill="#07213a" stroke="#44dfff" stroke-width="4" filter="url(#blueGlow)"/>
+          <rect x="523" y="762" width="27" height="32" rx="5" fill="#6feaff"/><path d="M529 763 V752 Q529 740 536 740 Q543 740 543 752 V763" fill="none" stroke="#6feaff" stroke-width="6"/>
+        </g>
+
+        <!-- PERFORMANCE VAULT -->
+        <g class="svg-facility svg-vault" filter="url(#drop)">
+          <path d="M1166 798 Q1200 759 1253 748 H1452 Q1506 759 1542 800 L1530 916 Q1495 945 1446 954 H1257 Q1204 945 1173 917 Z" fill="url(#metal)" stroke="#3b596b" stroke-width="4"/>
+          <path d="M1203 817 H1508 L1498 907 H1212 Z" fill="url(#amberWindows)" stroke="#264c62" stroke-width="2"/>
+          <ellipse cx="1354" cy="799" rx="82" ry="28" fill="#07131d" stroke="#2d5368" stroke-width="5"/>
+          <circle cx="1354" cy="786" r="54" fill="#191208" stroke="#d59732" stroke-width="7"/>
+          <circle cx="1354" cy="786" r="30" fill="#090807" stroke="#ffb448" stroke-width="5"/>
+          <g stroke="#e9a43f" stroke-width="4"><line x1="1388.0" y1="786.0" x2="1403.0" y2="786.0"/><line x1="1383.4" y1="803.0" x2="1396.4" y2="810.5"/><line x1="1371.0" y1="815.4" x2="1378.5" y2="828.4"/><line x1="1354.0" y1="820.0" x2="1354.0" y2="835.0"/><line x1="1337.0" y1="815.4" x2="1329.5" y2="828.4"/><line x1="1324.6" y1="803.0" x2="1311.6" y2="810.5"/><line x1="1320.0" y1="786.0" x2="1305.0" y2="786.0"/><line x1="1324.6" y1="769.0" x2="1311.6" y2="761.5"/><line x1="1337.0" y1="756.6" x2="1329.5" y2="743.6"/><line x1="1354.0" y1="752.0" x2="1354.0" y2="737.0"/><line x1="1371.0" y1="756.6" x2="1378.5" y2="743.6"/><line x1="1383.4" y1="769.0" x2="1396.4" y2="761.5"/></g>
+          <path d="M1290 887 L1318 867 L1341 877 L1367 843 L1395 854 L1417 829 L1444 844" fill="none" stroke="#35dfff" stroke-width="4" filter="url(#blueGlow)"/>
+        </g>
+
+        <!-- RESEARCH LAB -->
+        <g class="svg-facility svg-research" filter="url(#drop)">
+          <path d="M1311 629 Q1346 585 1410 569 H1616 Q1680 585 1715 632 L1703 777 Q1662 816 1602 824 H1421 Q1352 817 1320 778 Z" fill="url(#metal)" stroke="#3d5c70" stroke-width="4"/>
+          <path d="M1351 649 H1675 L1666 766 H1360 Z" fill="url(#windowPattern)" stroke="#254a63" stroke-width="2"/>
+          <path d="M1390 629 A124 83 0 0 1 1638 629 L1638 668 L1390 668 Z" fill="url(#purpleCore)" stroke="#6de8ff" stroke-width="4" filter="url(#blueGlow)"/>
+          <ellipse cx="1514" cy="688" rx="97" ry="24" fill="#0b1430" stroke="#774cff" stroke-width="5"/>
+          <ellipse cx="1514" cy="688" rx="55" ry="12" fill="#a243ff" opacity=".45" filter="url(#blueGlow)"/>
+          <path d="M1514 598 C1485 610 1476 634 1489 653 C1499 669 1496 681 1484 695 M1514 598 C1542 610 1550 634 1539 653 C1529 669 1531 681 1544 695 M1514 607 C1498 623 1499 642 1514 654 C1529 642 1530 623 1514 607 Z" fill="none" stroke="#baf5ff" stroke-width="3" filter="url(#blueGlow)"/>
+        </g>
+
+        <!-- STRATEGY HQ -->
+        <g class="svg-facility svg-strategy" filter="url(#drop)">
+          <path d="M1222 382 Q1254 337 1315 322 H1515 Q1570 336 1608 382 L1593 543 Q1555 581 1498 593 H1331 Q1265 582 1233 544 Z" fill="url(#metal)" stroke="#405f72" stroke-width="4"/>
+          <path d="M1264 405 H1566 L1555 531 H1274 Z" fill="url(#windowPattern)" stroke="#28556f" stroke-width="2"/>
+          <ellipse cx="1416" cy="416" rx="102" ry="29" fill="#091421" stroke="#2b5c79" stroke-width="5"/>
+          <ellipse cx="1416" cy="416" rx="57" ry="17" fill="url(#purpleCore)" opacity=".65" filter="url(#blueGlow)"/>
+          <path d="M1417 349 C1382 356 1367 380 1377 399 C1385 415 1380 428 1367 440 M1417 349 C1452 357 1467 380 1457 399 C1449 415 1454 428 1467 440 M1417 358 C1399 372 1399 391 1417 404 C1435 391 1435 372 1417 358 M1390 374 C1400 368 1406 369 1417 379 M1444 374 C1434 368 1428 369 1417 379" fill="none" stroke="#7defff" stroke-width="4" filter="url(#blueGlow)"/>
+          <path d="M1399 313 H1433 L1428 255 H1404 Z" fill="url(#metalLite)" stroke="#3ca7dd" stroke-width="3"/>
+          <path d="M1416 255 V210" stroke="#53dfff" stroke-width="5" filter="url(#blueGlow)"/>
+        </g>
+
+        <!-- CENTRAL COMMAND CENTER -->
+        <g class="svg-facility svg-command" filter="url(#drop)">
+          <!-- side towers -->
+          <path d="M720 514 L740 285 L806 250 L833 535 Z" fill="url(#metal)" stroke="#3a5f75" stroke-width="4"/>
+          <path d="M1101 535 L1128 250 L1194 285 L1214 514 Z" fill="url(#metal)" stroke="#3a5f75" stroke-width="4"/>
+          <path d="M749 320 H813 L805 497 H737 Z" fill="url(#windowPattern)" opacity=".78"/>
+          <path d="M1128 320 H1192 L1203 497 H1136 Z" fill="url(#windowPattern)" opacity=".78"/>
+          <!-- main tower -->
+          <path d="M816 548 L828 242 L874 190 L919 174 H1001 L1046 190 L1092 242 L1104 548 Q1071 585 1014 598 H906 Q848 585 816 548 Z" fill="url(#metalLite)" stroke="#43677b" stroke-width="5"/>
+          <path d="M855 513 L865 272 L902 222 H1018 L1055 272 L1065 513 Z" fill="#07111a" stroke="#26516d" stroke-width="3"/>
+          <path d="M874 287 H1046 L1043 489 H877 Z" fill="url(#windowPattern)" opacity=".84"/>
+          <path d="M835 549 Q873 525 920 521 H1003 Q1050 525 1086 549 L1075 617 Q1035 641 990 647 H929 Q878 641 846 617 Z" fill="url(#metal)" stroke="#3f6072" stroke-width="4"/>
+          <rect x="883" y="362" width="154" height="112" rx="9" fill="#04101e" stroke="#2dd7ff" stroke-width="3"/>
+          <circle cx="960" cy="397" r="18" fill="none" stroke="#95f8ff" stroke-width="3" filter="url(#blueGlow)"/>
+          <path d="M960 365 V429 M928 397 H992" stroke="#95f8ff" stroke-width="2"/>
+          <text x="960" y="443" fill="#f3ffff" font-size="24" font-family="Segoe UI,Arial" font-weight="900" text-anchor="middle" letter-spacing="2">AI SNIPER</text>
+          <text x="960" y="464" fill="#d8efff" font-size="10" font-family="Segoe UI,Arial" text-anchor="middle" letter-spacing="1.7">COMMAND CENTER</text>
+          <!-- globe -->
+          <circle cx="960" cy="206" r="78" fill="url(#globeGrad)" stroke="#77f3ff" stroke-width="4" filter="url(#strongGlow)"/>
+          <ellipse cx="960" cy="206" rx="69" ry="24" fill="none" stroke="#6eeeff" stroke-width="2"/>
+          <ellipse cx="960" cy="206" rx="28" ry="72" fill="none" stroke="#5edfff" stroke-width="2"/>
+          <path d="M891 206 H1029 M902 174 Q960 198 1018 174 M903 239 Q960 217 1017 239" fill="none" stroke="#61e8ff" stroke-width="2"/>
+          <path d="M960 0 V315" stroke="url(#cyanBeam)" stroke-width="12" filter="url(#strongGlow)"/>
+          <path d="M960 0 V315" stroke="#d7ffff" stroke-width="2" opacity=".95"/>
+          <!-- door and warm practical light -->
+          <rect x="924" y="552" width="72" height="72" rx="7" fill="#06121a" stroke="#34c9ff" stroke-width="3"/>
+          <rect x="940" y="569" width="40" height="55" fill="#0d6d99" opacity=".7"/>
+          <path d="M903 621 H1019 L1007 649 H916 Z" fill="#bc7b39" opacity=".5" filter="url(#warmGlow)"/>
+        </g>
+
+        <!-- foreground entry bridge + wall -->
+        <path d="M680 951 H1240 L1284 1028 H636 Z" fill="#101a20" stroke="#40505a" stroke-width="3"/>
+        <path d="M848 952 H1072 L1124 1080 H796 Z" fill="url(#roadGrad)" stroke="#253c49" stroke-width="3"/>
+        <path d="M960 952 V1080" stroke="#1fb6ff" stroke-width="5" filter="url(#blueGlow)"/>
+        <path d="M117 924 Q377 964 640 951 H1280 Q1546 966 1807 919 L1811 981 Q1550 1020 1281 1000 H639 Q375 1018 110 981 Z" fill="#0a1014" stroke="#2c3d46" stroke-width="4"/>
+        <g fill="#161f24" stroke="#49565b" stroke-width="2">
+          <rect x="184" y="916" width="30" height="92" rx="6"/><rect x="470" y="948" width="28" height="74" rx="6"/><rect x="692" y="946" width="28" height="66" rx="6"/><rect x="1200" y="946" width="28" height="66" rx="6"/><rect x="1420" y="948" width="28" height="74" rx="6"/><rect x="1710" y="913" width="30" height="92" rx="6"/>
+        </g>
+        <g stroke="#168ec1" stroke-width="2" opacity=".85"><path d="M130 953 Q380 988 640 976"/><path d="M1280 976 Q1545 990 1784 950"/></g>
+      </svg>
+
+      <div class="brand campus-brand">
         <div class="reticle-logo"><span></span><i></i></div>
         <div><h1>AI SNIPER</h1><h2>COMMAND CENTER</h2><p>ONE BOT. ONE MISSION. FIND. TRADE. PROFIT.</p></div>
       </div>
 
-      <div class="live-status glass">
-        <div class="panel-head"><span><b class="live-dot"></b> LIVE BOT STATUS</span><strong id="campus-status">TRADING</strong></div>
+      <div class="live-status glass campus-live">
+        <div class="panel-head"><span><b class="live-dot"></b> BOT STATUS</span><strong id="campus-status">LOADING</strong></div>
         <div class="status-grid">
-          <div><small>TOTAL BALANCE</small><b id="campus-balance">$—</b><em id="campus-balance-delta">LIVE</em></div>
+          <div><small>TOTAL BALANCE</small><b id="campus-balance">$—</b><em id="campus-balance-delta">—</em></div>
           <div><small>REALIZED PnL</small><b id="campus-pnl">$—</b></div>
           <div><small>UNREALIZED PnL</small><b id="campus-unrealized">$—</b></div>
           <div><small>OPEN POSITIONS</small><b id="campus-open">—</b></div>
@@ -30,66 +257,16 @@
           <div><small>WIN RATE</small><b id="campus-win">—</b></div>
           <div><small>PROFIT FACTOR</small><b id="campus-pf">—</b></div>
         </div>
+        <div class="history-chip" id="data-source-chip">RAILWAY HISTORY</div>
       </div>
 
-      <div class="campus-ground"></div>
-      <div class="campus-terraces"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      <div class="campus-roads"><i></i><i></i><i></i><i></i></div>
-      <div class="campus-trees"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      <div class="waterfalls"><i></i><i></i><i></i><i></i></div>
-      <div class="main-walkway"><span></span></div>
-      <div class="central-plaza"><div class="plaza-core"></div></div>
-
-      <button class="facility command-center" data-nav="command" aria-label="Open Main Command Center">
-        <span class="building-depth command-depth"></span>
-        <span class="command-wing wing-left"></span><span class="command-wing wing-right"></span>
-        <span class="command-tier tier-a"></span><span class="command-tier tier-b"></span>
-        <span class="tower-spires"><i></i><i></i><i></i></span>
-        <span class="tower-globe"><i></i><b></b></span>
-        <span class="tower-face"><span class="mini-reticle"></span><b>AI SNIPER</b><small>COMMAND CENTER</small></span>
-        <span class="tower-windows"></span>
-        <span class="facility-label"><b>COMMAND CENTER</b><small>Live Overview · Bot Status · Key Metrics</small></span>
-      </button>
-
-      <button class="facility market-radar" data-nav="market" aria-label="Open Market Radar">
-        <span class="building-depth"></span><span class="circular-wing cw-left"></span><span class="circular-wing cw-right"></span>
-        <span class="antenna mast-left"></span><span class="antenna mast-right"></span>
-        <span class="dish d1"></span><span class="dish d2"></span>
-        <span class="dome radar-dome"><i></i><b></b></span><span class="base-windows"></span>
-        <span class="facility-label"><b>MARKET RADAR</b><small>Scan · Analyze · Find Opportunities</small></span>
-      </button>
-
-      <button class="facility trading-floor" data-nav="trading" aria-label="Open Live Trading Floor">
-        <span class="building-depth"></span><span class="arena-ring"></span><span class="arena-side left"></span><span class="arena-side right"></span>
-        <span class="trade-screen"><i></i><b></b><em></em></span><span class="base-windows"></span>
-        <span class="facility-label"><b>LIVE TRADING FLOOR</b><small>Execute Trades · Monitor Positions</small></span>
-      </button>
-
-      <button class="facility strategy-hq" data-nav="strategy" aria-label="Open Strategy HQ">
-        <span class="building-depth"></span><span class="hq-wing hq-left"></span><span class="hq-wing hq-right"></span><span class="hq-crown"></span>
-        <span class="brain-core"><i></i></span><span class="base-windows"></span><span class="spire"></span>
-        <span class="facility-label"><b>STRATEGY HQ</b><small>Test · Validate · Promote · Evolve</small></span>
-      </button>
-
-      <button class="facility research-lab" data-nav="research" aria-label="Open AI Research Lab">
-        <span class="building-depth"></span><span class="lab-ring"></span><span class="lab-wing left"></span><span class="lab-wing right"></span>
-        <span class="lab-core"><i></i></span><span class="base-windows"></span>
-        <span class="facility-label"><b>AI RESEARCH LAB</b><small>Discover · Experiment · Improve</small></span>
-      </button>
-
-      <button class="facility risk-center" data-nav="risk" aria-label="Open Risk and Security Center">
-        <span class="building-depth"></span><span class="risk-bastion left"></span><span class="risk-bastion right"></span><span class="risk-roof"></span>
-        <span class="shield-icon">◆</span><span class="base-windows"></span>
-        <span class="facility-label"><b>RISK &amp; SECURITY CENTER</b><small>Protect Capital · Minimize Risk</small></span>
-      </button>
-
-      <button class="facility performance-vault" data-nav="vault" aria-label="Open Performance Vault">
-        <span class="building-depth"></span><span class="vault-drum"></span><span class="vault-wing left"></span><span class="vault-wing right"></span>
-        <span class="vault-door"><i></i></span><span class="base-windows"></span>
-        <span class="facility-label"><b>PERFORMANCE VAULT</b><small>Results · Statistics · Long-Term Growth</small></span>
-      </button>
-
-      <div class="campus-footer">PHASE <b id="campus-phase">24</b> <span>•</span> <b id="data-source-chip">RAILWAY HISTORY</b> <span>•</span> PROTECTED CONTROL LINK</div>
+      <button class="campus-hotspot hotspot-command" data-nav="command" aria-label="Open Command Center"><span class="facility-label"><b>COMMAND CENTER</b><small>Live Overview · Bot Status · Key Metrics</small></span></button>
+      <button class="campus-hotspot hotspot-market" data-nav="market" aria-label="Open Market Radar"><span class="facility-label"><b>MARKET RADAR</b><small>Scan · Analyze · Find Opportunities</small></span></button>
+      <button class="campus-hotspot hotspot-trading" data-nav="trading" aria-label="Open Live Trading Floor"><span class="facility-label"><b>LIVE TRADING FLOOR</b><small>Execute Trades · Monitor Positions</small></span></button>
+      <button class="campus-hotspot hotspot-strategy" data-nav="strategy" aria-label="Open Strategy HQ"><span class="facility-label"><b>STRATEGY HQ</b><small>Test · Validate · Promote · Evolve</small></span></button>
+      <button class="campus-hotspot hotspot-research" data-nav="research" aria-label="Open AI Research Lab"><span class="facility-label"><b>AI RESEARCH LAB</b><small>Discover · Experiment · Improve</small></span></button>
+      <button class="campus-hotspot hotspot-risk" data-nav="risk" aria-label="Open Risk and Security Center"><span class="facility-label"><b>RISK &amp; SECURITY CENTER</b><small>Protect Capital · Minimize Risk</small></span></button>
+      <button class="campus-hotspot hotspot-vault" data-nav="vault" aria-label="Open Performance Vault"><span class="facility-label"><b>PERFORMANCE VAULT</b><small>Results · Statistics · Long-Term Growth</small></span></button>
     </section>
 
     <section id="command" class="view room" aria-label="Main Command Center">
