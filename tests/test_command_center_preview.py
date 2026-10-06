@@ -41,3 +41,20 @@ def test_preview_safety_contract():
     champion = client.get("/api/champion-status").get_json()
     assert champion["safety"]["automatic_champion_promotion_allowed"] is False
     assert champion["safety"]["real_money_execution_allowed"] is False
+
+def test_selected_campus_concept_and_navigation_contract():
+    for text in (
+        "AI SNIPER", "COMMAND CENTER", "MARKET RADAR", "STRATEGY HQ",
+        "AI RESEARCH LAB", "LIVE TRADING FLOOR", "RISK & SECURITY",
+        "PERFORMANCE VAULT", "Overview", "Paper Trading", "Positions",
+        "Trades", "Market Intelligence", "Settings",
+    ):
+        assert text in PAGE
+
+def test_preview_excludes_all_mutating_api_calls():
+    for endpoint in (
+        "/api/foundry/activate", "/api/foundry/rollback",
+        "/phase23/evolution/promote", "/api/emergency-stop/activate",
+        "/api/emergency-stop/resume",
+    ):
+        assert f'fetch("{endpoint}"' not in PAGE
