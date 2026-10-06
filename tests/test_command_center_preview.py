@@ -401,8 +401,10 @@ def test_final_campus_is_full_bleed_coded_vector_scene():
     assert 'class="svg-facility svg-risk"' in PAGE
     assert 'class="svg-facility svg-vault"' in PAGE
     assert PAGE.count('class="campus-hotspot') == 7
-    assert "Math.max(window.innerWidth/W,window.innerHeight/H)" in JS
-    assert "black side bars are intentionally avoided" in JS
+    assert "Math.min(window.innerWidth/W,window.innerHeight/H)" in JS
+    assert "scenic bleed, never black letterboxing" in JS
+    assert "#app:before" in CSS
+    assert "#app:after" in CSS
     assert ".campus-scene" in CSS
     assert ".campus-hotspot" in CSS
 
@@ -411,3 +413,19 @@ def test_final_campus_uses_no_reference_raster_artwork():
     for ext in (".jpg", ".jpeg", ".png", ".webp", "storyboard", "strategy-hq"):
         assert ext not in campus.lower()
     assert "<image" not in campus.lower()
+
+
+def test_campus_reference_detail_and_safe_framing():
+    campus = PAGE.split('<section id="campus"',1)[1].split('<section id="command"',1)[0]
+    for token in (
+        'id="facadeRibs"', 'id="warmFacade"', 'id="surfaceTexture"',
+        'auxiliary campus architecture', 'foreground entry bridge + wall',
+        'distant mountain range', 'waterfalls', 'campus roads',
+        'class="svg-facility svg-command"', 'class="svg-facility svg-market"',
+        'class="svg-facility svg-trading"', 'class="svg-facility svg-strategy"',
+        'class="svg-facility svg-research"', 'class="svg-facility svg-risk"',
+        'class="svg-facility svg-vault"',
+    ):
+        assert token in campus
+    assert "overflow:hidden" in CSS
+    assert "Math.min(window.innerWidth/W,window.innerHeight/H)" in JS
