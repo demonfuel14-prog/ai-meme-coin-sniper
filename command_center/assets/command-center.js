@@ -34,12 +34,13 @@
   const esc=s=>String(s??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
 
   function fit(){
-    // Fill the entire browser viewport. The reference exterior is a cinematic
-    // full-bleed scene; letterboxing/black side bars are intentionally avoided.
-    const s=Math.max(window.innerWidth/W,window.innerHeight/H);
+    // Keep the complete 16:9 composition visible at every browser shape.
+    // Extra viewport width/height is scenic bleed, never black letterboxing.
+    const s=Math.min(window.innerWidth/W,window.innerHeight/H);
     stage.style.transform=`scale(${s})`;
     stage.style.left=`${Math.round((window.innerWidth-W*s)/2)}px`;
     stage.style.top=`${Math.round((window.innerHeight-H*s)/2)}px`;
+    document.documentElement.style.setProperty("--scene-scale",String(s));
   }
   window.addEventListener("resize",fit,{passive:true}); fit();
 
