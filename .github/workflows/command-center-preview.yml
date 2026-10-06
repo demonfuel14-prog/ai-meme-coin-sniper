@@ -20,4 +20,4 @@ jobs:
       - name: Compile preview server
         run: python -m py_compile command_center_preview.py
       - name: Run Command Center tests
-        run: pytest -q tests/test_command_center_preview.py
+        run: python -m pytest -q tests/test_command_center_preview.py
