@@ -271,7 +271,7 @@ body.paused *{animation-play-state:paused!important}
   content:"";position:absolute;left:50%;top:50%;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none
 }
 .central-plaza:before{width:245px;height:116px;border:2px solid #1f90c8;box-shadow:0 0 16px #079fe3}
-.central-plaza:after{width:300px;height:143px;border:1px dashed #4ddcff99;animation:spin 22s linear infinite}
+.central-plaza:after{width:300px;height:143px;border:1px dashed #4ddcff99;animation:plazaSpin 22s linear infinite}
 .main-walkway{
   width:340px;height:625px;
   background:
@@ -488,4 +488,9 @@ body.paused *{animation-play-state:paused!important}
 }
 .metric-card,.room-panel{
   box-shadow:0 0 0 1px rgba(47,154,207,.15) inset,0 14px 28px rgba(0,0,0,.25),0 0 20px rgba(0,130,255,.12)
+}
+
+@keyframes plazaSpin{
+  from{transform:translate(-50%,-50%) rotate(0deg)}
+  to{transform:translate(-50%,-50%) rotate(360deg)}
 }
