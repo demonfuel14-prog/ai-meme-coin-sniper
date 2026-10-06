@@ -58,3 +58,15 @@ def test_preview_excludes_all_mutating_api_calls():
         "/api/emergency-stop/resume",
     ):
         assert f'fetch("{endpoint}"' not in PAGE
+
+
+def test_reference_facility_navigation_is_clickable():
+    for room in ("radar","trading","strategy","research","risk","vault"):
+        assert f'data-room="{room}"' in PAGE
+    assert "facility-nav" in PAGE
+    assert "ONE BOT. ONE MISSION. FIND. TRADE. PROFIT." in PAGE
+    assert "LIVE BOT STATUS" in PAGE
+
+def test_each_reference_room_has_immersive_room_class():
+    for room in ("strategy","radar","trading","research","risk","vault"):
+        assert f"room-{room}" in PAGE or '"room-"+room' in PAGE
