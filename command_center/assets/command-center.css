@@ -789,3 +789,88 @@ body.paused *{animation-play-state:paused!important}
 @media (prefers-reduced-motion:reduce){
   .campus-scene [filter="url(#blueGlow)"],.campus-scene [filter="url(#strongGlow)"]{animation:none!important}
 }
+
+
+/* ========================================================================
+   CAMPUS FINAL COMPOSITION FIX
+   Keep the whole 16:9 reference composition visible. Browser aspect-ratio
+   differences are filled with matching scenic bleed rather than black bars.
+   ======================================================================== */
+html,body,#app{background:
+  radial-gradient(ellipse at 18% 18%,rgba(255,113,66,.34),transparent 27%),
+  radial-gradient(ellipse at 78% 24%,rgba(51,87,150,.18),transparent 31%),
+  linear-gradient(180deg,#071020 0%,#101d33 42%,#08121d 59%,#07100f 60%,#03080a 87%,#02101a 100%)!important
+}
+#app:before{
+  content:"";position:fixed;z-index:0;inset:0;pointer-events:none;
+  background:
+    linear-gradient(145deg,transparent 0 37%,rgba(31,47,69,.76) 37.2% 45%,transparent 45.2%) left 0 top 145px/26vw 330px no-repeat,
+    linear-gradient(215deg,transparent 0 37%,rgba(27,45,67,.78) 37.2% 45%,transparent 45.2%) right 0 top 150px/27vw 340px no-repeat,
+    linear-gradient(180deg,transparent 0 74%,rgba(2,12,18,.88) 74% 100%);
+  opacity:.9
+}
+#app:after{
+  content:"";position:fixed;z-index:0;left:0;right:0;bottom:0;height:26vh;pointer-events:none;
+  background:
+    radial-gradient(ellipse at 13% 55%,rgba(27,139,199,.14),transparent 25%),
+    radial-gradient(ellipse at 88% 52%,rgba(34,146,201,.14),transparent 26%),
+    linear-gradient(180deg,rgba(0,0,0,0),rgba(1,8,12,.72) 35%,#02101a 100%)
+}
+#stage{z-index:1;background:transparent!important;box-shadow:0 0 0 1px rgba(24,75,104,.16),0 0 70px rgba(0,0,0,.34)}
+#campus{overflow:hidden;background:#06101b}
+#campus:after{
+  content:"";position:absolute;z-index:17;inset:0;pointer-events:none;
+  background:
+    linear-gradient(90deg,rgba(0,0,0,.22),transparent 7% 93%,rgba(0,0,0,.22)),
+    linear-gradient(180deg,rgba(0,0,0,.12),transparent 13% 83%,rgba(0,0,0,.28));
+  box-shadow:inset 0 0 90px rgba(0,0,0,.38)
+}
+.campus-scene{
+  filter:saturate(1.13) contrast(1.07) brightness(.99);
+  image-rendering:auto;
+  shape-rendering:geometricPrecision
+}
+.campus-scene .svg-facility{
+  vector-effect:non-scaling-stroke
+}
+.campus-scene text{paint-order:stroke fill;stroke:#00101b;stroke-width:.8px}
+
+/* stronger metallic depth and practical lighting */
+.svg-facility path,.svg-facility rect,.svg-facility ellipse,.svg-facility circle{transition:filter .2s ease}
+.svg-command{filter:drop-shadow(0 18px 14px rgba(0,0,0,.72)) drop-shadow(0 0 13px rgba(0,140,255,.16))}
+.svg-market{filter:drop-shadow(0 16px 13px rgba(0,0,0,.70)) drop-shadow(0 0 12px rgba(0,207,255,.13))}
+.svg-trading{filter:drop-shadow(0 18px 14px rgba(0,0,0,.74)) drop-shadow(0 0 12px rgba(0,255,185,.10))}
+.svg-strategy{filter:drop-shadow(0 16px 13px rgba(0,0,0,.72)) drop-shadow(0 0 13px rgba(102,72,255,.14))}
+.svg-research{filter:drop-shadow(0 17px 14px rgba(0,0,0,.72)) drop-shadow(0 0 13px rgba(127,70,255,.14))}
+.svg-risk{filter:drop-shadow(0 16px 12px rgba(0,0,0,.73)) drop-shadow(0 0 11px rgba(0,203,255,.10))}
+.svg-vault{filter:drop-shadow(0 16px 12px rgba(0,0,0,.73)) drop-shadow(0 0 11px rgba(255,177,70,.10))}
+
+/* UI placement mirrors the reference artwork more closely */
+.campus-brand{left:48px;top:24px;transform:scale(.94);transform-origin:top left}
+.campus-brand h1{
+  background:linear-gradient(180deg,#ffffff 2%,#dff7ff 24%,#8dcbff 48%,#2e83da 72%,#d6f5ff 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  text-shadow:0 0 10px #3ab9ff8a,0 3px 3px #00162c
+}
+.campus-brand h2{color:#cfeaff;text-shadow:0 0 7px #139dff7c,0 2px 2px #001226}
+.campus-live{right:28px;top:18px;width:500px}
+.campus-live .panel-head{font-size:15px}
+.campus-live .status-grid b{font-size:18px}
+
+/* Reference label proportions */
+.campus-hotspot .facility-label{min-width:max-content;padding:7px 13px 6px}
+.campus-hotspot .facility-label b{font-size:15px;line-height:1.05}
+.campus-hotspot .facility-label small{font-size:9.5px;margin-top:3px}
+.hotspot-command .facility-label{top:168px}
+.hotspot-market .facility-label{top:-39px;left:54%}
+.hotspot-trading .facility-label{top:-35px;left:38%}
+.hotspot-strategy .facility-label{top:-39px;left:54%}
+.hotspot-research .facility-label{top:-38px;left:63%}
+.hotspot-risk .facility-label{top:210px}
+.hotspot-vault .facility-label{top:205px}
+
+/* subtle warm reflections make the campus less flat */
+#campus .campus-scene{background:
+  radial-gradient(ellipse at 21% 59%,rgba(255,173,79,.05),transparent 18%),
+  radial-gradient(ellipse at 71% 60%,rgba(255,161,60,.04),transparent 19%)
+}
