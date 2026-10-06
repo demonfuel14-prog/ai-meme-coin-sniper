@@ -76,7 +76,7 @@
         <span class="facility-label"><b>PERFORMANCE VAULT</b><small>Results · Statistics · Long-Term Growth</small></span>
       </button>
 
-      <div class="campus-footer">PHASE <b id="campus-phase">24</b> <span>•</span> SECURE PREVIEW <span>•</span> LIVE DATA LINK</div>
+      <div class="campus-footer">PHASE <b id="campus-phase">24</b> <span>•</span> <b id="data-source-chip">RAILWAY HISTORY</b> <span>•</span> PROTECTED CONTROL LINK</div>
     </section>
 
     <section id="command" class="view room" aria-label="Main Command Center">
@@ -100,8 +100,22 @@
           <article class="metric-card"><small>OPEN POSITIONS</small><b id="cmd-open">—</b></article>
           <article class="metric-card"><small>TODAY'S TRADES</small><b id="cmd-trades">—</b></article>
           <article class="metric-card"><small>TOTAL FEES</small><b id="cmd-fees">$—</b></article>
-          <article class="metric-card"><small>UPTIME</small><b class="positive">100%</b></article>
+          <article class="metric-card"><small>UPTIME</small><b id="cmd-uptime" class="positive">ONLINE</b></article>
         </div>
+        <article class="bot-control-console glass" aria-label="Protected bot controls">
+          <div class="control-console-head"><span>BOT CONTROL STATUS</span><b id="runtime-state" class="state-pill">LOADING</b></div>
+          <div class="control-console-grid">
+            <div><small>TODAY PnL</small><b id="control-daily-pnl">—</b></div>
+            <div><small>DAILY TP</small><b id="control-daily-tp">—</b></div>
+            <div><small>DAILY SL</small><b id="control-daily-sl">—</b></div>
+            <div><small>CONTROL LOCK</small><b id="control-lock-state">PASSWORD</b></div>
+          </div>
+          <div class="control-actions">
+            <button id="emergency-stop-btn" class="danger-control">EMERGENCY STOP</button>
+            <button id="resume-trading-btn" class="safe-control">RESUME TRADING</button>
+          </div>
+          <small class="control-note">Protected actions require the existing control password. Daily TP/SL blocks new entries; emergency stop overrides all new entries.</small>
+        </article>
         <nav class="room-nav">
           <button data-nav="market"><span>◉</span>MARKET<br>RADAR</button>
           <button data-nav="trading"><span>⌁</span>LIVE<br>TRADING</button>
@@ -174,7 +188,7 @@
             <div><small>Win Rate</small><b id="hq-current-win">—</b></div><div><small>Profit Factor</small><b id="hq-current-pf">—</b></div><div><small>Realized PnL (After Fees)</small><b id="hq-current-pnl">$—</b></div>
             <div><small>Total Trades</small><b id="hq-current-trades">—</b></div><div><small>Avg Trade</small><b id="hq-current-avg">$—</b></div><div><small>Max Drawdown</small><b id="hq-current-dd">—</b></div>
           </div>
-          <button class="detail-button" id="current-details">VIEW CURRENT STRATEGY DETAILS</button>
+          <div class="current-strategy-actions"><button class="detail-button" id="current-details">VIEW CURRENT STRATEGY DETAILS</button><button class="detail-button rollback-control" id="rollback-champion-btn">ROLLBACK CHAMPION</button></div>
         </article>
 
         <div class="strategy-engine">
@@ -248,6 +262,20 @@
           <h3>SECURITY SYSTEMS</h3>
           <p><i>✓</i><span>Liquidity Check<em>Active</em></span></p><p><i>✓</i><span>Token Risk Scan<em>Active</em></span></p><p><i>✓</i><span>Honeypot Detection<em>Active</em></span></p><p><i>✓</i><span>Stop Loss Protection<em>Active</em></span></p><p><i>✓</i><span>Position Size Control<em>Active</em></span></p><p><i>✓</i><span>Emergency Shutdown<em id="emergency-state">Ready</em></span></p>
         </aside>
+        <article class="daily-limit-editor glass">
+          <div class="daily-limit-title"><div><h3>DAILY TRADING LIMITS</h3><small>Protected paper-bot controls</small></div><span id="daily-limit-runtime" class="state-pill">LOADING</span></div>
+          <div class="daily-live-kpis">
+            <div><small>TODAY REALIZED PnL</small><b id="daily-limit-pnl">—</b></div>
+            <div><small>CURRENT TP</small><b id="daily-limit-tp-display">—</b></div>
+            <div><small>CURRENT SL</small><b id="daily-limit-sl-display">—</b></div>
+          </div>
+          <div class="limit-inputs">
+            <label>Daily Take Profit ($)<input id="daily-tp-input" type="number" min="0.01" step="0.01" inputmode="decimal" autocomplete="off"></label>
+            <label>Daily Stop Loss ($ magnitude)<input id="daily-sl-input" type="number" min="0.01" step="0.01" inputmode="decimal" autocomplete="off"></label>
+            <button id="save-daily-limits-btn">SAVE TP / SL</button>
+          </div>
+          <p id="daily-limit-message">Control password + confirmation required. Changes take effect on the next scanner cycle.</p>
+        </article>
       </div>
     </section>
 
@@ -263,6 +291,19 @@
       </div>
     </section>
 
+    <div id="control-modal" class="control-modal" aria-hidden="true">
+      <div class="control-modal-card glass" role="dialog" aria-modal="true" aria-labelledby="control-modal-title">
+        <button id="control-modal-close" class="modal-close" aria-label="Close">×</button>
+        <div class="modal-lock">⌾</div>
+        <h3 id="control-modal-title">PROTECTED CONTROL</h3>
+        <p id="control-modal-copy">Enter the existing control password to continue.</p>
+        <label class="modal-field">CONTROL PASSWORD<input id="control-password-input" type="password" autocomplete="current-password" spellcheck="false"></label>
+        <label id="control-confirm-wrap" class="modal-field">CONFIRMATION PHRASE<input id="control-confirm-input" type="text" autocomplete="off" spellcheck="false"></label>
+        <div class="modal-confirm-hint" id="control-confirm-hint"></div>
+        <div class="modal-actions"><button id="control-modal-cancel">CANCEL</button><button id="control-modal-submit">CONFIRM</button></div>
+        <div id="control-modal-message" class="modal-message"></div>
+      </div>
+    </div>
     <div id="toast" role="status"></div>
   </div>
 </div>
