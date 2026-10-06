@@ -191,3 +191,11 @@ def test_every_navigation_target_exists():
     id_set=set(re.findall(r'id="([^"]+)"', PAGE))
     nav_targets=set(re.findall(r'data-nav="([^"]+)"', PAGE))
     assert nav_targets <= id_set
+
+
+def test_performance_vault_equity_is_live_not_baked():
+    assert 'id="equity-line"' in PAGE
+    assert 'id="equity-area"' in PAGE
+    assert "equitySeries" in JS
+    assert "renderEquity" in JS
+    assert "closed_trades" in JS
