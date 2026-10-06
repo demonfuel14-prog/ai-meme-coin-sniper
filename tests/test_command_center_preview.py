@@ -62,9 +62,9 @@ def test_preview_excludes_all_mutating_api_calls():
 def test_reference_facility_navigation_is_clickable():
     for room in ("radar","trading","strategy","research","risk","vault"):
         assert f'data-room="{room}"' in PAGE
-    assert "facility-nav" in PAGE
+    assert "campus-only" in PAGE
     assert "ONE BOT. ONE MISSION. FIND. TRADE. PROFIT." in PAGE
-    assert "LIVE BOT STATUS" in PAGE
+    assert "SIMULATION ONLY" in PAGE
 
 def test_each_reference_room_opens_fullscreen_facility_overlay():
     assert 'class="room-overlay"' in PAGE
