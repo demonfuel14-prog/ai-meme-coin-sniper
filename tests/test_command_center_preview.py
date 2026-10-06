@@ -1,13 +1,43 @@
 from pathlib import Path
+from command_center_preview import app
 
-def test_command_center_preview_exists():
-    page = Path("command_center/index.html").read_text(encoding="utf-8")
+PAGE = Path("command_center/index.html").read_text(encoding="utf-8")
+
+def test_all_facilities_exist():
     for name in ("Strategy HQ","Market Radar","Live Trading Floor","AI Research Lab","Risk & Security Center","Performance Vault"):
-        assert name in page
-    assert "SIMULATION ONLY" in page
-    assert "Top 5 Candidates" in page
+        assert name in PAGE
+
+def test_strategy_hq_contract_is_visible():
+    for name in ("Top 5","WIN RATE","FEES","REALIZED PNL","PF / CONTROL","PROMISING","VALIDATION","SEALED_TESTING","QUALIFIED"):
+        assert name in PAGE
 
 def test_preview_has_no_live_activation_request():
-    page = Path("command_center/index.html").read_text(encoding="utf-8")
-    assert 'fetch("/api/foundry/activate"' not in page
-    assert 'disabled title="Preview only' in page
+    assert 'fetch("/api/foundry/activate"' not in PAGE
+    assert "Activation is intentionally disabled in preview" in PAGE
+    assert "No real-money execution" in PAGE
+
+def test_all_facilities_have_api_sources():
+    for endpoint in (
+        "/api/foundry/strategy-hq","/api/multi-timeframe-momentum","/api/liquidity-quality",
+        "/api/market-regime-intelligence","/api/token-risk-intelligence","/api/data",
+        "/api/execution-metrics","/api/phase21-research","/api/learning-engine",
+        "/api/walk-forward-overfitting","/api/experiment-database","/api/emergency-stop/status",
+        "/api/champion-status","/api/historical-data",
+    ):
+        assert endpoint in PAGE
+
+def test_preview_server_routes_are_healthy():
+    client = app.test_client()
+    assert client.get("/").status_code == 200
+    health = client.get("/health").get_json()
+    assert health["simulation_only"] is True
+    hq = client.get("/api/foundry/strategy-hq").get_json()
+    assert len(hq["top_candidates"]) == 5
+    assert hq["automatic_champion_switching"] is False
+    assert any(x["status"] == "QUALIFIED" for x in hq["top_candidates"])
+
+def test_preview_safety_contract():
+    client = app.test_client()
+    champion = client.get("/api/champion-status").get_json()
+    assert champion["safety"]["automatic_champion_promotion_allowed"] is False
+    assert champion["safety"]["real_money_execution_allowed"] is False
