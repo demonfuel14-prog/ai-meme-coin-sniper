@@ -50,10 +50,15 @@ def data():
             "virtual_balance":3064.21,
             "total_realized_pnl":64.21,
             "unrealized_pnl_usd":16.24,
-            "open_positions":2,
-            "positions":[
-                {"symbol":"$FROG","size_usd":124.00,"entry_price":0.0042,"current_price":0.00539,"unrealized_pnl_pct":28.4,"multiple":1.28},
-                {"symbol":"$MEOW","size_usd":52.00,"entry_price":0.0018,"current_price":0.00169,"unrealized_pnl_pct":-6.2,"multiple":0.94},
+            "open_positions":[
+                {"name":"Frog","symbol":"$FROG","invested_usd":124.00,"current_value_usd":159.22,"entry_price":0.0042,"current_price":0.00539,"pnl_usd":35.22,"pnl_pct":28.4,"multiple":1.28},
+                {"name":"Meow","symbol":"$MEOW","invested_usd":52.00,"current_value_usd":48.78,"entry_price":0.0018,"current_price":0.00169,"pnl_usd":-3.22,"pnl_pct":-6.2,"multiple":0.94},
+            ],
+            "closed_trades":[
+                {"symbol":"$PEPE2","exit_time":"2026-10-06T14:12:00-05:00","realized_pnl_usd":18.63},
+                {"symbol":"$BORK","exit_time":"2026-10-06T13:58:00-05:00","realized_pnl_usd":-4.21},
+                {"symbol":"$TURBO","exit_time":"2026-10-05T18:20:00-05:00","realized_pnl_usd":22.48},
+                {"symbol":"$WOJAK","exit_time":"2026-10-05T16:08:00-05:00","realized_pnl_usd":27.31},
             ],
         },
         "market":{"top_opportunities":[
@@ -149,9 +154,20 @@ def experiments():
 def historical():
     return jsonify({"status":"HEALTHY","dataset_count":14,"verified_count":14,"invalid_count":0,"total_observations":28740})
 
+@app.get("/api/daily-limits")
+def daily_limits():
+    return jsonify({
+        "success":True,
+        "daily_pnl":14.42,
+        "take_profit":120.0,
+        "stop_loss":-60.0,
+        "active_limit":None,
+        "simulation_only":True,
+    })
+
 @app.get("/api/emergency-stop/status")
 def emergency():
-    return jsonify({"active":False,"status":"READY"})
+    return jsonify({"active":False,"emergency_stop":False,"status":"READY"})
 
 @app.get("/api/champion-status")
 def champion():
