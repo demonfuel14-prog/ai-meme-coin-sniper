@@ -239,9 +239,12 @@ RAILWAY_SCANNER = {
 }
 
 RAILWAY_DAILY = {
+    # Runtime logs prove the daily stop-loss condition was active at -$211.80,
+    # but they do not expose the persisted configured TP/SL values themselves.
+    # Keep those unknown rather than inventing values from source defaults.
     "daily_pnl": -211.80,
-    "take_profit": 1000.0,
-    "stop_loss": -200.0,
+    "take_profit": None,
+    "stop_loss": None,
     "active_limit": "stop_loss",
     "source_snapshot_at": RAILWAY_SNAPSHOT_AT,
 }
