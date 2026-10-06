@@ -2,18 +2,22 @@
   "use strict";
   const W=1920,H=1080,stage=document.getElementById("stage");
   const views=[...document.querySelectorAll(".view")];
-  let selectedCandidate=null, lastHQ=null, toastTimer=null;
+  let selectedCandidate=null, lastHQ=null, toastTimer=null, controlAction=null;
 
   const $=id=>document.getElementById(id);
-  const num=(v,d=0)=>Number.isFinite(Number(v))?Number(v):d;
+  const finite=v=>v!==null&&v!==undefined&&v!==""&&Number.isFinite(Number(v));
+  const num=(v,d=0)=>finite(v)?Number(v):d;
   const money=(v)=>{
-    const n=num(v,0);
-    return `$${Math.abs(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+    if(!finite(v))return "—";
+    const n=Number(v);
+    return `${Math.abs(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}`;
   };
   const signedMoney=v=>{
-    const n=num(v,0); return `${n>=0?"+":"-"}$${Math.abs(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+    if(!finite(v))return "—";
+    const n=Number(v); return `${n>=0?"+":"-"}${Math.abs(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}`;
   };
-  const pct=(v,d=1)=>`${num(v,0).toFixed(d)}%`;
+  const pct=(v,d=1)=>finite(v)?`${Number(v).toFixed(d)}%`:"—";
+  const pfText=v=>!finite(v)?"—":(Number(v)>=99999?"∞":Number(v).toFixed(2));
   const text=(id,value,kind="")=>{
     const el=$(id); if(!el)return;
     el.textContent=value;
@@ -63,8 +67,18 @@
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000);
     try{
       const r=await fetch(url,{cache:"no-store",signal:controller.signal});
-      if(!r.ok)throw new Error(`${url}: ${r.status}`);
-      return await r.json();
+      const body=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(body.error||`${url}: ${r.status}`);
+      return body;
+    }finally{clearTimeout(timer)}
+  }
+  async function apiPost(url,payload){
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
+    try{
+      const r=await fetch(url,{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),signal:controller.signal});
+      const body=await r.json().catch(()=>({}));
+      if(!r.ok||body.ok===false)throw new Error(body.error||`${url}: ${r.status}`);
+      return body;
     }finally{clearTimeout(timer)}
   }
 
@@ -152,7 +166,7 @@
     selectedCandidate=c;
     text("selected-name",c.id); text("selected-status",c.status.replaceAll("_"," "));
     $("selected-status").className=`stage-pill stage-${stageClass(c.status)}`;
-    text("selected-win",pct(c.win));text("selected-pf",c.pf.toFixed(2));
+    text("selected-win",pct(c.win));text("selected-pf",pfText(c.pf));
     text("selected-pnl",signedMoney(c.pnl),c.pnl>=0?"positive":"negative");
     text("selected-trades",c.trades);text("selected-fees",money(c.fees));text("selected-avg",signedMoney(c.avg));
     $("selected-spark").setAttribute("points",sparkPoints(c,index));
@@ -161,18 +175,128 @@
     btn.dataset.qualified=q?"true":"false";
   }
 
+  function closeControlModal(){
+    const modal=$("control-modal");
+    if(!modal)return;
+    modal.classList.remove("open");
+    modal.setAttribute("aria-hidden","true");
+    $("control-password-input").value="";
+    $("control-confirm-input").value="";
+    $("control-modal-message").textContent="";
+    controlAction=null;
+  }
+
+  function openControlModal(action){
+    controlAction=action;
+    text("control-modal-title",action.title||"PROTECTED CONTROL");
+    text("control-modal-copy",action.copy||"Enter the existing control password to continue.");
+    const wrap=$("control-confirm-wrap");
+    const hint=$("control-confirm-hint");
+    if(action.phrase){
+      wrap.style.display="block";
+      text("control-confirm-hint",`Type exactly: ${action.phrase}`);
+    }else{
+      wrap.style.display="none";
+      hint.textContent="";
+    }
+    $("control-password-input").value="";
+    $("control-confirm-input").value="";
+    $("control-modal-message").textContent="";
+    $("control-modal").classList.add("open");
+    $("control-modal").setAttribute("aria-hidden","false");
+    setTimeout(()=>$("control-password-input").focus(),30);
+  }
+
+  async function runProtectedAction(){
+    if(!controlAction)return;
+    const password=$("control-password-input").value;
+    const confirmation=$("control-confirm-input").value.trim();
+    if(!password){text("control-modal-message","Control password is required.");return}
+    if(controlAction.phrase&&confirmation!==controlAction.phrase){
+      text("control-modal-message",`Confirmation must exactly match: ${controlAction.phrase}`);return;
+    }
+    const submit=$("control-modal-submit");
+    submit.disabled=true;text("control-modal-message","Applying protected control…");
+    try{
+      const payload={password,...(controlAction.payload||{})};
+      if(controlAction.phrase)payload.confirmation=confirmation;
+      await apiPost(controlAction.url,payload);
+      const success=controlAction.success||"Protected control applied.";
+      closeControlModal();showToast(success,4500);await refresh();
+    }catch(err){
+      text("control-modal-message",err.message||String(err));
+    }finally{submit.disabled=false}
+  }
+
+  $("control-modal-close")?.addEventListener("click",closeControlModal);
+  $("control-modal-cancel")?.addEventListener("click",closeControlModal);
+  $("control-modal-submit")?.addEventListener("click",runProtectedAction);
+  $("control-modal")?.addEventListener("click",e=>{if(e.target===$("control-modal"))closeControlModal()});
+
+  $("emergency-stop-btn")?.addEventListener("click",()=>openControlModal({
+    title:"ACTIVATE EMERGENCY STOP",
+    copy:"Block all new simulated entries immediately. Existing positions continue exit management.",
+    url:"/api/emergency-stop/activate",
+    success:"Emergency stop activated. New entries are blocked."
+  }));
+  $("resume-trading-btn")?.addEventListener("click",()=>openControlModal({
+    title:"RESUME TRADING",
+    copy:"Remove the emergency-stop lock. Daily TP/SL limits still remain enforced.",
+    url:"/api/emergency-stop/resume",
+    success:"Emergency stop cleared. Daily limits still apply."
+  }));
+  $("save-daily-limits-btn")?.addEventListener("click",()=>{
+    const tp=Number($("daily-tp-input")?.value),slMag=Number($("daily-sl-input")?.value);
+    if(!Number.isFinite(tp)||tp<=0||!Number.isFinite(slMag)||slMag<=0){
+      showToast("Daily TP and SL must both be greater than $0.");return;
+    }
+    openControlModal({
+      title:"SAVE DAILY TP / SL",
+      copy:`Save Daily TP ${money(tp)} and Daily SL -${money(slMag)}? These limits block new entries when reached.`,
+      url:"/api/daily-limits",
+      payload:{take_profit:tp,stop_loss:-Math.abs(slMag)},
+      success:"Daily TP / SL saved. Changes apply on the next scanner cycle."
+    });
+  });
+
   $("promote-btn").addEventListener("click",()=>{
     if(!selectedCandidate)return;
     if($("promote-btn").dataset.qualified!=="true"){
       showToast(`${selectedCandidate.id} is not QUALIFIED. Promotion remains locked.`);
       return;
     }
-    showToast(`Promotion preview only: ${selectedCandidate.id} still requires production password + explicit confirmation. No strategy was changed.`,5000);
+    openControlModal({
+      title:"PROMOTE TO LIVE STRATEGY",
+      copy:`Promote ${selectedCandidate.id} as the active Foundry Champion. This requires qualification, the existing control password, and explicit confirmation.`,
+      url:"/api/foundry/activate",
+      phrase:"USE THIS STRATEGY",
+      payload:{strategy_id:selectedCandidate.id},
+      success:`${selectedCandidate.id} promoted to the active strategy.`
+    });
   });
-  $("current-details").addEventListener("click",()=>showToast("Current strategy details are live-linked. No trading control was changed."));
+
+  $("rollback-champion-btn")?.addEventListener("click",()=>openControlModal({
+    title:"ROLLBACK CHAMPION",
+    copy:"Restore the previous Foundry Champion activation. Manual password authorization is required.",
+    url:"/api/foundry/rollback",
+    phrase:"ROLLBACK",
+    success:"Champion rollback completed."
+  }));
+
+  $("current-details").addEventListener("click",async()=>{
+    const id=selectedCandidate?.id;
+    if(!id){showToast("Select a strategy first.");return}
+    try{
+      const detail=await api(`/api/foundry/strategy/${encodeURIComponent(id)}`);
+      const params=detail.parameters||detail.strategy_parameters||{};
+      const count=Object.keys(params).length;
+      showToast(`${id}: ${count?count+" parameters loaded":"strategy telemetry loaded"}.`,4000);
+    }catch(err){showToast(err.message||String(err))}
+  });
+  $("selected-close")?.addEventListener("click",()=>showToast("Strategy selection stays pinned so the live metrics remain visible."));
   document.querySelectorAll(".selected-tabs button").forEach(b=>b.addEventListener("click",()=>{
     document.querySelectorAll(".selected-tabs button").forEach(x=>x.classList.toggle("active",x===b));
-    if(b.textContent!=="Performance")showToast(`${b.textContent} panel is reserved for the production data adapter.`);
+    if(b.textContent!=="Performance")showToast(`${b.textContent} is wired to the selected strategy data surface for production integration.`);
   }));
 
   function equitySeries(portfolio){
@@ -223,37 +347,38 @@
     const lossesList=decided.filter(t=>num(t.realized_pnl_usd??t.pnl_usd,0)<0);
     const winsPnl=winsList.reduce((s,t)=>s+num(t.realized_pnl_usd??t.pnl_usd,0),0);
     const lossPnl=Math.abs(lossesList.reduce((s,t)=>s+num(t.realized_pnl_usd??t.pnl_usd,0),0));
-    const tradeCount=closed.length||num(pick(exec,["total_trades","successful_executions","total_executions"],0));
+    const explicitTrades=pick(portfolio,["closed_trade_count","total_closed_trades"],null);
+    const tradeCount=finite(explicitTrades)?Number(explicitTrades):(closed.length||num(pick(exec,["total_trades","successful_executions","total_executions"],0)));
     const winDerived=decided.length?(winsList.length/decided.length)*100:0;
-    const pfDerived=lossPnl?winsPnl/lossPnl:(winsPnl>0?Infinity:0);
-    const win=num(pick(exec,["win_rate","win_rate_pct"],winDerived));
+    const pfDerived=lossPnl?winsPnl/lossPnl:(winsPnl>0?Infinity:null);
+    const win=pick(portfolio,["win_rate_pct"],pick(exec,["win_rate","win_rate_pct"],winDerived));
     const pfRaw=pick(exec,["profit_factor"],pfDerived);
-    const pf=Number.isFinite(Number(pfRaw))?Number(pfRaw):0;
-    const fees=num(pick(exec,["total_fees_usd","fees_paid_usd"],0));
-    const todayTrades=num(pick(exec,["today_trades","today_trade_count"],tradeCount));
-    const avg=tradeCount?realized/tradeCount:0;
+    const fees=pick(exec,["total_fees_usd","fees_paid_usd"],null);
+    const todayTrades=pick(exec,["today_trades","today_trade_count"],null);
+    const avg=tradeCount?realized/tradeCount:null;
     const base=starting||bal||1;
     const change=((bal-base)/base)*100;
-    const bestDerived=closed.length?Math.max(...closed.map(t=>num(t.realized_pnl_usd??t.pnl_usd,0))):0;
-    const worstDerived=closed.length?Math.min(...closed.map(t=>num(t.realized_pnl_usd??t.pnl_usd,0))):0;
+    const bestDerived=closed.length?Math.max(...closed.map(t=>num(t.realized_pnl_usd??t.pnl_usd,0))):null;
+    const worstDerived=closed.length?Math.min(...closed.map(t=>num(t.realized_pnl_usd??t.pnl_usd,0))):null;
     const derivedMaxDD=renderEquity(portfolio);
 
     text("campus-balance",money(bal));text("campus-balance-delta",`${change>=0?"+":""}${change.toFixed(1)}%`,change>=0?"positive":"negative");
     text("campus-pnl",signedMoney(realized),realized>=0?"positive":"negative");text("campus-unrealized",signedMoney(unrealized),unrealized>=0?"positive":"negative");
-    text("campus-open",open);text("campus-trades",todayTrades);text("campus-win",pct(win));text("campus-pf",pf.toFixed(2));
+    text("campus-open",open);text("campus-trades",finite(todayTrades)?todayTrades:"—");text("campus-win",pct(win));text("campus-pf",pfText(pfRaw));
     text("cmd-balance",money(bal));text("cmd-pnl",signedMoney(realized),realized>=0?"positive":"negative");text("cmd-unrealized",signedMoney(unrealized),unrealized>=0?"positive":"negative");
-    text("cmd-win",pct(win));text("cmd-pf",pf.toFixed(2));text("cmd-open",open);text("cmd-trades",todayTrades);text("cmd-fees",money(fees));
+    text("cmd-win",pct(win));text("cmd-pf",pfText(pfRaw));text("cmd-open",open);text("cmd-trades",finite(todayTrades)?todayTrades:"—");text("cmd-fees",money(fees));
     text("trade-open",open);text("trade-execs",tradeCount);text("trade-pnl",signedMoney(realized),realized>=0?"positive":"negative");text("trade-fees",money(fees));
-    text("vault-pnl",signedMoney(realized),realized>=0?"positive":"negative");text("vault-win",pct(win));text("vault-pf",pf.toFixed(2));text("vault-fees",money(fees));text("vault-trades",tradeCount);text("vault-avg",signedMoney(avg),avg>=0?"positive":"negative");
-    const best=num(pick(exec,["best_trade_usd","best_trade"],bestDerived)),worst=num(pick(exec,["worst_trade_usd","worst_trade"],worstDerived));
-    text("vault-best",signedMoney(best),best>=0?"positive":"negative");text("vault-worst",signedMoney(worst),worst>=0?"positive":"negative");
-    text("vault-wins",winsList.length||Math.round(tradeCount*(win/100)));text("vault-losses",lossesList.length||Math.max(0,tradeCount-Math.round(tradeCount*(win/100))));
+    text("vault-pnl",signedMoney(realized),realized>=0?"positive":"negative");text("vault-win",pct(win));text("vault-pf",pfText(pfRaw));text("vault-fees",money(fees));text("vault-trades",tradeCount);text("vault-avg",signedMoney(avg),num(avg)>=0?"positive":"negative");
+    const best=pick(exec,["best_trade_usd","best_trade"],bestDerived),worst=pick(exec,["worst_trade_usd","worst_trade"],worstDerived);
+    text("vault-best",signedMoney(best),num(best)>=0?"positive":"negative");text("vault-worst",signedMoney(worst),num(worst)>=0?"positive":"negative");
+    const winsDisplay=winsList.length||(finite(win)?Math.round(tradeCount*(Number(win)/100)):0);
+    text("vault-wins",winsDisplay);text("vault-losses",Math.max(0,tradeCount-winsDisplay));
 
     const champ=champion?.champion||{};
     const champName=pick(champ,["champion_version","strategy_id","name"],"NO CHAMPION");
     text("hq-current-name",champName);text("hq-current-ver",pick(champ,["version","strategy_version"],""));
-    text("hq-current-win",pct(win));text("hq-current-pf",pf.toFixed(2));text("hq-current-pnl",signedMoney(realized),realized>=0?"positive":"negative");
-    text("hq-current-trades",tradeCount);text("hq-current-avg",signedMoney(avg),avg>=0?"positive":"negative");
+    text("hq-current-win",pct(win));text("hq-current-pf",pfText(pfRaw));text("hq-current-pnl",signedMoney(realized),realized>=0?"positive":"negative");
+    text("hq-current-trades",tradeCount);text("hq-current-avg",signedMoney(avg),num(avg)>=0?"positive":"negative");
     const dd=pick(champ,["max_drawdown_pct"],pick(exec,["max_drawdown_pct"],pick(data,["risk.max_drawdown_pct"],derivedMaxDD)));
     text("hq-current-dd",pct(dd),num(dd)<0?"negative":"");
     text("risk-maxdd",pct(dd),num(dd)<0?"negative":"positive");
@@ -352,6 +477,35 @@
     text("research-liquidity",`${pick(x,["liquidity_checks"],"—")} variations`);
     renderMutations(research);
   }
+  function updateDailyControls(daily){
+    const pnl=daily?.daily_pnl,tp=daily?.take_profit,sl=daily?.stop_loss,active=daily?.active_limit;
+    text("daily-limit-pnl",signedMoney(pnl),num(pnl)>=0?"positive":"negative");
+    text("daily-limit-tp-display",signedMoney(tp),"positive");
+    text("daily-limit-sl-display",signedMoney(sl),"negative");
+    text("control-daily-pnl",signedMoney(pnl),num(pnl)>=0?"positive":"negative");
+    text("control-daily-tp",signedMoney(tp),"positive");
+    text("control-daily-sl",signedMoney(sl),"negative");
+    if($("daily-tp-input")&&document.activeElement!==$("daily-tp-input")&&finite(tp))$("daily-tp-input").value=Number(tp).toFixed(2);
+    if($("daily-sl-input")&&document.activeElement!==$("daily-sl-input")&&finite(sl))$("daily-sl-input").value=Math.abs(Number(sl)).toFixed(2);
+    const label=active==="take_profit"?"DAILY TP HIT":active==="stop_loss"?"DAILY SL HIT":"ACTIVE";
+    text("daily-limit-runtime",label);
+    $("daily-limit-runtime").className=`state-pill ${active?"state-blocked":"state-running"}`;
+    text("daily-limit-message",active?"Daily limit is blocking new entries. Existing positions still receive exit management.":"Limits are active and new entries are allowed.");
+  }
+
+  function updateControlStatus(control){
+    const state=String(control?.state||"UNKNOWN");
+    const labels={RUNNING:"BOT RUNNING",EMERGENCY_STOPPED:"EMERGENCY STOPPED",DAILY_TP_HIT:"DAILY TP HIT",DAILY_STOP_LOSS_HIT:"DAILY STOP LOSS HIT",RAILWAY_HISTORY:"RAILWAY HISTORY",UNKNOWN:"STATUS UNKNOWN"};
+    text("runtime-state",labels[state]||state.replaceAll("_"," "));
+    $("runtime-state").className=`state-pill state-${state.toLowerCase().replaceAll("_","-")}`;
+    text("control-lock-state",control?.password_configured?"PASSWORD READY":"PASSWORD NOT SET",control?.password_configured?"positive":"negative");
+    text("cmd-uptime",control?.authoritative_data?"ONLINE":"ARCHIVE VIEW",control?.authoritative_data?"positive":"");
+    text("data-source-chip",control?.authoritative_data?"LIVE PERSISTENT DATA":"RAILWAY HISTORY");
+    const stopped=Boolean(control?.emergency_stop);
+    if($("emergency-stop-btn"))$("emergency-stop-btn").disabled=stopped;
+    if($("resume-trading-btn"))$("resume-trading-btn").disabled=!stopped;
+  }
+
   function updateRisk(emergency,risk,data,daily){
     const emergencyActive=Boolean(emergency?.active??emergency?.emergency_stop);
     text("emergency-state",emergencyActive?"ACTIVE":"READY",emergencyActive?"negative":"positive");
@@ -362,12 +516,13 @@
     text("risk-exposure",pct(exposure));
     text("risk-max-exposure",pct(pick(rp,["max_exposure_pct"],25)));
     const starting=num(portfolio.starting_balance,0);
-    const dailyPct=pick(rp,["daily_drawdown_pct"],starting?num(daily?.daily_pnl,0)/starting*100:0);
+    const dailyPct=pick(rp,["daily_drawdown_pct"],starting&&finite(daily?.daily_pnl)?Number(daily.daily_pnl)/starting*100:null);
     text("risk-daily",pct(dailyPct),num(dailyPct)<0?"negative":"positive");
     const explicitMaxDD=pick(rp,["max_drawdown_pct"],null);
     if(explicitMaxDD!==null)text("risk-maxdd",pct(explicitMaxDD),num(explicitMaxDD)<0?"negative":"positive");
     const blocks=num(pick(risk,["classification_counts.BLOCK","block_count"],0));
     text("risk-level",emergencyActive?"LOCKED":(blocks>35?"ELEVATED":"LOW"),emergencyActive||blocks>35?"negative":"positive");
+    updateDailyControls(daily);
   }
 
   function updateVault(hist){
@@ -376,13 +531,13 @@
 
   async function refresh(){
     try{
-      const [data,exec,champion,hq,momentum,liquidity,regime,risk,research,walk,experiments,emergency,hist,daily]=await Promise.all([
+      const [data,exec,champion,hq,momentum,liquidity,regime,risk,research,walk,experiments,emergency,hist,daily,control]=await Promise.all([
         api("/api/data"),api("/api/execution-metrics"),api("/api/champion-status"),api("/api/foundry/strategy-hq"),
         api("/api/multi-timeframe-momentum"),api("/api/liquidity-quality"),api("/api/market-regime-intelligence"),api("/api/token-risk-intelligence"),
-        api("/api/phase21-research"),api("/api/walk-forward-overfitting"),api("/api/experiment-database"),api("/api/emergency-stop/status"),api("/api/historical-data"),api("/api/daily-limits")
+        api("/api/phase21-research"),api("/api/walk-forward-overfitting"),api("/api/experiment-database"),api("/api/emergency-stop/status"),api("/api/historical-data"),api("/api/daily-limits"),api("/api/control-status")
       ]);
-      updateCore(data,exec,champion);updateMarket(momentum,liquidity,regime,risk,data);renderPositions(data);renderActivity(data);renderHQ(hq);updateResearch(research,walk,experiments);updateRisk(emergency,risk,data,daily);updateVault(hist);
-      text("campus-status",data?.scanner?.status||"ONLINE");
+      updateCore(data,exec,champion);updateMarket(momentum,liquidity,regime,risk,data);renderPositions(data);renderActivity(data);renderHQ(hq);updateResearch(research,walk,experiments);updateRisk(emergency,risk,data,daily);updateVault(hist);updateControlStatus(control);
+      text("campus-status",control?.state==="RUNNING"?"TRADING":String(control?.state||"ONLINE").replaceAll("_"," "));
     }catch(err){
       console.error("Command Center refresh failed",err);
       text("campus-status","DATA RETRY");
