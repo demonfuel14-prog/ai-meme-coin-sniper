@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Sniper Command Center</title>
+<style>
+:root{color-scheme:dark;--bg:#030814;--panel:#07152a;--line:#123b65;--blue:#29a8ff;--cyan:#6ce8ff;--text:#eaf7ff;--muted:#7e9bb4;--good:#6fffc1;--warn:#ffd166}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,ui-sans-serif,system-ui;background:radial-gradient(circle at 50% -20%,#0a3157 0,#04101f 35%,var(--bg) 70%);color:var(--text);min-height:100vh}
+.shell{max-width:1500px;margin:auto;padding:22px}.top{display:flex;gap:18px;align-items:center;justify-content:space-between;border:1px solid var(--line);background:#061326dd;padding:16px 20px;border-radius:18px;box-shadow:0 0 40px #008cff1a}
+.brand{font-weight:900;letter-spacing:.14em}.brand b{color:var(--cyan)}.status{display:flex;gap:10px;flex-wrap:wrap}.pill{border:1px solid #17527e;border-radius:999px;padding:7px 11px;color:#a9cbe4;font-size:12px}.pill.good{color:var(--good);border-color:#1b725c}
+.hero{padding:40px 4px 22px}.eyebrow{color:var(--blue);font-size:12px;letter-spacing:.22em;font-weight:800}.hero h1{font-size:clamp(34px,6vw,76px);line-height:.95;margin:10px 0}.hero p{max-width:760px;color:var(--muted);font-size:17px}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}.building{grid-column:span 4;min-height:190px;padding:20px;border-radius:20px;border:1px solid var(--line);background:linear-gradient(145deg,#081a31e8,#050d19e8);position:relative;overflow:hidden;cursor:pointer;transition:.2s}
+.building:hover{transform:translateY(-3px);border-color:var(--blue);box-shadow:0 0 30px #008cff22}.building.big{grid-column:span 8}.building:after{content:"";position:absolute;width:170px;height:170px;border:1px solid #168be844;border-radius:50%;right:-70px;top:-70px}
+.num{color:#4e789a;font-size:12px}.building h2{margin:34px 0 6px;font-size:22px}.building p{margin:0;color:var(--muted);font-size:13px}.metrics{display:flex;gap:18px;margin-top:20px;flex-wrap:wrap}.metric b{display:block;font-size:20px}.metric span{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.12em}
+.panel{margin-top:14px;border:1px solid var(--line);background:#061326dd;border-radius:20px;padding:20px}.panelhead{display:flex;justify-content:space-between;align-items:center}.panel h2{margin:0}.top5{display:grid;gap:9px;margin-top:15px}.row{display:grid;grid-template-columns:45px 1.5fr repeat(4,1fr);gap:10px;align-items:center;padding:12px;border:1px solid #0e3153;border-radius:12px;background:#06101e}.rank{color:var(--blue);font-weight:900}.label{font-size:10px;color:var(--muted);display:block}.value{font-weight:750}.button{border:1px solid #168be8;background:#0b3357;color:#dff6ff;border-radius:9px;padding:8px 12px;font-weight:700;cursor:pointer}.button:disabled{opacity:.35;cursor:not-allowed}
+.detail{display:none}.detail.open{display:block}.footer{padding:22px 2px;color:#5f7d96;font-size:12px}
+@media(max-width:900px){.building,.building.big{grid-column:span 12}.row{grid-template-columns:35px 1fr 1fr}.row .hide-mobile{display:none}}
+</style></head>
+<body><main class="shell">
+<header class="top"><div class="brand"><b>AI SNIPER</b> // COMMAND CENTER</div><div class="status"><span class="pill good">● SIMULATION ONLY</span><span class="pill">PHASE 24</span><span class="pill" id="mode">PREVIEW DATA</span></div></header>
+<section class="hero"><div class="eyebrow">AUTONOMOUS RESEARCH CAMPUS</div><h1>COMMAND<br>CENTER</h1><p>A modular operations dashboard for market intelligence, paper execution, strategy research, risk controls and performance. Preview mode is intentionally isolated from production state.</p></section>
+<section class="grid" id="campus">
+<article class="building big" data-room="strategy"><span class="num">01 / CORE FACILITY</span><h2>Strategy HQ</h2><p>Top candidates, qualification pipeline, comparison and guarded Champion activation.</p><div class="metrics"><div class="metric"><b id="cycle">—</b><span>Cycles</span></div><div class="metric"><b id="strategies">—</b><span>Strategies</span></div><div class="metric"><b id="qualified">—</b><span>Qualified</span></div></div></article>
+<article class="building" data-room="radar"><span class="num">02</span><h2>Market Radar</h2><p>Token discovery, momentum, liquidity and market-regime intelligence.</p></article>
+<article class="building" data-room="trading"><span class="num">03</span><h2>Live Trading Floor</h2><p>Paper positions, entries, exits, execution quality and realized performance.</p></article>
+<article class="building" data-room="research"><span class="num">04</span><h2>AI Research Lab</h2><p>Candidate evolution, learning evidence and walk-forward validation.</p></article>
+<article class="building" data-room="risk"><span class="num">05</span><h2>Risk & Security Center</h2><p>Emergency controls, token risk, daily limits and runtime health.</p></article>
+<article class="building" data-room="vault"><span class="num">06</span><h2>Performance Vault</h2><p>Profit factor, win rate, fees, realized PnL and historical evidence.</p></article>
+</section>
+<section class="panel"><div class="panelhead"><div><div class="eyebrow">STRATEGY HQ</div><h2>Top 5 Candidates</h2></div><button class="button" onclick="refresh()">Refresh</button></div><div class="top5" id="top5"></div></section>
+<section class="panel detail" id="detail"><div class="panelhead"><div><div class="eyebrow">FACILITY VIEW</div><h2 id="detailTitle">Facility</h2></div><button class="button" onclick="closeDetail()">Close</button></div><p id="detailBody" style="color:var(--muted)"></p></section>
+<footer class="footer">Command Center preview • No wallet authority • No real-money execution • No automatic production promotion</footer>
+</main>
+<script>
+const mock={cycle_count:24,strategy_count:55,qualified_candidates:2,top_candidates:[
+{strategy_id:"FND-024-17",status:"VALIDATION",leaderboard_metrics:{win_rate:61.4,fees_paid_usd:4.82,total_realized_pnl_usd:38.72,profit_factor:1.42}},
+{strategy_id:"FND-024-09",status:"SEALED_TESTING",leaderboard_metrics:{win_rate:59.8,fees_paid_usd:5.11,total_realized_pnl_usd:31.44,profit_factor:1.31}},
+{strategy_id:"FND-024-31",status:"PROMISING",leaderboard_metrics:{win_rate:57.2,fees_paid_usd:3.92,total_realized_pnl_usd:25.09,profit_factor:1.26}},
+{strategy_id:"FND-024-42",status:"QUALIFIED",leaderboard_metrics:{win_rate:63.1,fees_paid_usd:6.01,total_realized_pnl_usd:43.81,profit_factor:1.51}},
+{strategy_id:"FND-024-05",status:"VALIDATION",leaderboard_metrics:{win_rate:55.9,fees_paid_usd:4.31,total_realized_pnl_usd:19.33,profit_factor:1.18}}]};
+const rooms={strategy:"Strategy HQ coordinates candidate research, qualification and guarded Champion activation.",radar:"Market Radar combines discovery with momentum, liquidity, regime and token-risk research.",trading:"The Trading Floor will show simulation entries, open positions, exits, fees and realized PnL.",research:"AI Research Lab surfaces Foundry generations, evidence coverage, learning and walk-forward results.",risk:"Risk & Security Center centralizes health, limits, emergency stop state and safety authority.",vault:"Performance Vault provides durable historical performance and strategy comparison views."};
+function n(v,d=2){const x=Number(v);return Number.isFinite(x)?x.toFixed(d):"—"}
+function render(d){document.querySelector("#cycle").textContent=d.cycle_count??"—";document.querySelector("#strategies").textContent=d.strategy_count??"—";document.querySelector("#qualified").textContent=d.qualified_candidates??"—";
+const rows=(d.top_candidates||[]).slice(0,5);document.querySelector("#top5").innerHTML=rows.length?rows.map((r,i)=>{const m=r.leaderboard_metrics||{};const qualified=String(r.status).toUpperCase()==="QUALIFIED";return `<div class="row"><div class="rank">#${i+1}</div><div><span class="label">STRATEGY</span><span class="value">${r.strategy_id||"Unknown"}</span><br><span class="label">${r.status||"UNKNOWN"}</span></div><div><span class="label">WIN RATE</span><span class="value">${n(m.win_rate)}%</span></div><div class="hide-mobile"><span class="label">FEES</span><span class="value">$${n(m.fees_paid_usd)}</span></div><div class="hide-mobile"><span class="label">REALIZED PNL</span><span class="value">$${n(m.total_realized_pnl_usd)}</span></div><div><span class="label">PF</span><span class="value">${n(m.profit_factor)}</span> <button class="button" disabled title="Preview only; live activation remains guarded">${qualified?"Activate":"Locked"}</button></div></div>`}).join(""):"<p>No eligible strategies yet.</p>"}
+async function refresh(){try{const r=await fetch("/api/foundry/strategy-hq",{cache:"no-store"});if(!r.ok)throw 0;const d=await r.json();render(d);document.querySelector("#mode").textContent="LIVE READ-ONLY DATA"}catch(e){render(mock);document.querySelector("#mode").textContent="PREVIEW DATA"}}
+document.querySelectorAll(".building").forEach(x=>x.onclick=()=>{const k=x.dataset.room;document.querySelector("#detailTitle").textContent=x.querySelector("h2").textContent;document.querySelector("#detailBody").textContent=rooms[k];document.querySelector("#detail").classList.add("open");document.querySelector("#detail").scrollIntoView({behavior:"smooth"})});
+function closeDetail(){document.querySelector("#detail").classList.remove("open")}refresh();
+</script></body></html>
