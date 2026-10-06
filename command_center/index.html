@@ -1,17 +1,284 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI Sniper Command Center</title><style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#020712;font-family:Arial,sans-serif;color:#fff}.screen{position:fixed;inset:0;background:#020712}.art{position:absolute;inset:0;background-image:url('/command-center/assets/storyboard.jpg');background-size:300% 300%;background-repeat:no-repeat;background-position:0 0;filter:saturate(1.05);}.campus .art{background-position:0 0}.hot{position:absolute;border:1px solid transparent;background:transparent;cursor:pointer;border-radius:16px}.hot:hover{border-color:#35cfff;box-shadow:0 0 28px #00aaffaa,inset 0 0 28px #00aaff33}.command{left:31%;top:8%;width:38%;height:55%}.market{left:3%;top:8%;width:28%;height:35%}.trading{left:3%;top:43%;width:30%;height:33%}.strategy{right:3%;top:8%;width:28%;height:35%}.research{right:3%;top:43%;width:30%;height:33%}.risk{left:10%;bottom:3%;width:28%;height:19%}.vault{right:10%;bottom:3%;width:28%;height:19%}.facility{display:none;z-index:10}.facility.open{display:block}.facility-art{position:absolute;inset:0;background-image:url('/command-center/assets/storyboard.jpg');background-size:300% 300%;background-repeat:no-repeat;background-color:#020712;background-position:center;}.facility[data-room=command] .facility-art{background-position:50% 0}.facility[data-room=market] .facility-art{background-position:100% 0}.facility[data-room=trading] .facility-art{background-position:0 50%}.facility[data-room=research] .facility-art{background-position:100% 50%}.facility[data-room=risk] .facility-art{background-position:0 100%}.facility[data-room=vault] .facility-art{background-position:50% 100%}.facility[data-room=strategy] .facility-art{background-image:url('/command-center/assets/strategy-hq.jpg');background-size:cover;background-position:center}.back{position:absolute;left:20px;top:20px;z-index:20;border:1px solid #35cfff;background:#031323dd;color:#dff8ff;border-radius:10px;padding:11px 17px;font-weight:800;cursor:pointer;box-shadow:0 0 18px #008cff55}.back:hover{background:#0a3558}.live-layer{position:absolute;inset:0;pointer-events:none}.live-chip{position:absolute;right:2%;top:2%;background:#02111cdd;border:1px solid #25a8e8;border-radius:10px;padding:9px 12px;font-size:11px;color:#7fffd1}.strategy-action{position:absolute;left:63.5%;top:86%;width:21%;height:9%;pointer-events:auto;border:1px solid transparent;background:transparent;cursor:pointer;border-radius:12px}.strategy-action:hover{border-color:#53ff9c;box-shadow:0 0 25px #00ff7777}.drawer{position:absolute;right:2%;bottom:2%;width:min(390px,40vw);max-height:36vh;overflow:auto;background:#020d18e8;border:1px solid #168ac8;border-radius:12px;padding:12px;display:none;pointer-events:auto}.drawer.open{display:block}.drawer h3{margin:0 0 8px;color:#70d9ff;font-size:12px}.metric{display:flex;justify-content:space-between;border-bottom:1px solid #12314a;padding:5px;font-size:10px}.metric b{color:#dff8ff}.safe{color:#6effb2}.warn{color:#ffd06e}@media(max-aspect-ratio:1/1){.art,.facility-art{background-size:cover!important;background-position:center!important}.hot{display:none}}
-</style></head><body>
-<main class="screen campus" id="campus"><div class="art"></div>
-<button class="hot command" data-room="command" aria-label="Main Command Center"></button><button class="hot market" data-room="market" aria-label="Market Radar"></button><button class="hot trading" data-room="trading" aria-label="Live Trading Floor"></button><button class="hot strategy" data-room="strategy" aria-label="Strategy HQ"></button><button class="hot research" data-room="research" aria-label="AI Research Lab"></button><button class="hot risk" data-room="risk" aria-label="Risk and Security Center"></button><button class="hot vault" data-room="vault" aria-label="Performance Vault"></button></main>
-<section class="screen facility" id="facility" data-room=""><div class="facility-art"></div><button class="back" id="back">← CAMPUS</button><div class="live-layer"><div class="live-chip"><span class="safe">● SIMULATION ONLY</span> · PHASE 24 · LIVE / PREVIEW API</div><button class="strategy-action" id="strategyAction" aria-label="Strategy promotion control"></button><div class="drawer" id="drawer"><h3 id="drawerTitle">LIVE DATA</h3><div id="drawerBody"></div></div></div></section>
-<script>
-const endpoints={command:["/api/data","/api/execution-metrics","/api/champion-status"],market:["/api/multi-timeframe-momentum","/api/liquidity-quality","/api/market-regime-intelligence","/api/token-risk-intelligence"],trading:["/api/data","/api/execution-metrics"],strategy:["/api/foundry/strategy-hq"],research:["/api/phase21-research","/api/learning-engine","/api/walk-forward-overfitting","/api/experiment-database"],risk:["/api/emergency-stop/status","/api/token-risk-intelligence","/api/champion-status","/health"],vault:["/api/historical-data","/api/experiment-database","/api/execution-metrics"]};
-const names={command:"MAIN COMMAND CENTER",market:"MARKET RADAR",trading:"LIVE TRADING FLOOR",strategy:"STRATEGY HQ",research:"AI RESEARCH LAB",risk:"RISK & SECURITY CENTER",vault:"PERFORMANCE VAULT"};
-const facility=document.querySelector("#facility"),drawer=document.querySelector("#drawer"),body=document.querySelector("#drawerBody"),title=document.querySelector("#drawerTitle"),action=document.querySelector("#strategyAction");
-function esc(x){return String(x??"—").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
-function flatten(o,p="",out=[]){if(out.length>24)return out;for(const [k,v] of Object.entries(o||{})){const n=p?p+" · "+k:k;if(v&&typeof v==="object"&&!Array.isArray(v))flatten(v,n,out);else if(!Array.isArray(v))out.push([n,v])}return out}
-async function loadData(room){body.innerHTML="<div class=metric><span>Loading live preview data…</span></div>";try{const vals=await Promise.all(endpoints[room].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u+" "+r.status);return r.json()}));body.innerHTML=flatten(Object.assign({},...vals)).map(([k,v])=>'<div class=metric><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join("")}catch(e){body.innerHTML='<div class=metric><span>'+esc(e.message)+'</span></div>'}}
-function openRoom(room){facility.dataset.room=room;facility.classList.add("open");title.textContent=names[room]+" · LIVE DATA";drawer.classList.remove("open");action.style.display=room==="strategy"?"block":"none";history.replaceState(null,"","#"+room);loadData(room)}
-function closeRoom(){facility.classList.remove("open");drawer.classList.remove("open");history.replaceState(null,"","#campus")}
-document.querySelectorAll(".hot").forEach(b=>b.onclick=()=>openRoom(b.dataset.room));document.querySelector("#back").onclick=closeRoom;action.onclick=()=>{drawer.classList.toggle("open");drawer.innerHTML='<h3>STRATEGY HQ CONTROL</h3><div class=metric><span>Preview activation</span><b class=warn>LOCKED</b></div><div class=metric><span>QUALIFIED required</span><b>YES</b></div><div class=metric><span>Password gate</span><b>REQUIRED</b></div><div class=metric><span>Explicit confirmation</span><b>REQUIRED</b></div><div class=metric><span>Automatic promotion</span><b class=safe>DISABLED</b></div><div class=metric><span>Real-money execution</span><b class=safe>DISABLED</b></div>'};window.addEventListener("keydown",e=>{if(e.key==="Escape")closeRoom()});const initial=location.hash.slice(1);if(endpoints[initial])openRoom(initial);
-</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AI Sniper Command Center</title>
+<link rel="stylesheet" href="/command-center/assets/command-center.css">
+</head>
+<body>
+<div id="app" aria-live="polite">
+  <div id="stage">
+    <section id="campus" class="view active" aria-label="AI Sniper Command Center campus">
+      <div class="sky">
+        <div class="aurora"></div><div class="stars"></div><div class="horizon-city"></div>
+        <div class="mountains m1"></div><div class="mountains m2"></div>
+      </div>
+      <div class="brand">
+        <div class="reticle-logo"><span></span><i></i></div>
+        <div><h1>AI SNIPER</h1><h2>COMMAND CENTER</h2><p>ONE BOT. ONE MISSION. FIND. TRADE. PROFIT.</p></div>
+      </div>
+
+      <div class="live-status glass">
+        <div class="panel-head"><span><b class="live-dot"></b> LIVE BOT STATUS</span><strong id="campus-status">TRADING</strong></div>
+        <div class="status-grid">
+          <div><small>TOTAL BALANCE</small><b id="campus-balance">$—</b><em id="campus-balance-delta">LIVE</em></div>
+          <div><small>REALIZED PnL</small><b id="campus-pnl">$—</b></div>
+          <div><small>UNREALIZED PnL</small><b id="campus-unrealized">$—</b></div>
+          <div><small>OPEN POSITIONS</small><b id="campus-open">—</b></div>
+          <div><small>TODAY'S TRADES</small><b id="campus-trades">—</b></div>
+          <div><small>WIN RATE</small><b id="campus-win">—</b></div>
+          <div><small>PROFIT FACTOR</small><b id="campus-pf">—</b></div>
+        </div>
+      </div>
+
+      <div class="campus-ground"></div>
+      <div class="waterfalls"><i></i><i></i><i></i><i></i></div>
+      <div class="main-walkway"><span></span></div>
+      <div class="central-plaza"><div class="plaza-core"></div></div>
+
+      <button class="facility command-center" data-nav="command" aria-label="Open Main Command Center">
+        <span class="tower-spires"><i></i><i></i><i></i></span>
+        <span class="tower-globe"><i></i><b></b></span>
+        <span class="tower-face"><span class="mini-reticle"></span><b>AI SNIPER</b><small>COMMAND CENTER</small></span>
+        <span class="tower-windows"></span>
+        <span class="facility-label"><b>COMMAND CENTER</b><small>Live Overview · Bot Status · Key Metrics</small></span>
+      </button>
+
+      <button class="facility market-radar" data-nav="market" aria-label="Open Market Radar">
+        <span class="dish d1"></span><span class="dish d2"></span>
+        <span class="dome radar-dome"><i></i><b></b></span><span class="base-windows"></span>
+        <span class="facility-label"><b>MARKET RADAR</b><small>Scan · Analyze · Find Opportunities</small></span>
+      </button>
+
+      <button class="facility trading-floor" data-nav="trading" aria-label="Open Live Trading Floor">
+        <span class="trade-screen"><i></i><b></b><em></em></span><span class="base-windows"></span>
+        <span class="facility-label"><b>LIVE TRADING FLOOR</b><small>Execute Trades · Monitor Positions</small></span>
+      </button>
+
+      <button class="facility strategy-hq" data-nav="strategy" aria-label="Open Strategy HQ">
+        <span class="brain-core"><i></i></span><span class="base-windows"></span><span class="spire"></span>
+        <span class="facility-label"><b>STRATEGY HQ</b><small>Test · Validate · Promote · Evolve</small></span>
+      </button>
+
+      <button class="facility research-lab" data-nav="research" aria-label="Open AI Research Lab">
+        <span class="lab-core"><i></i></span><span class="base-windows"></span>
+        <span class="facility-label"><b>AI RESEARCH LAB</b><small>Discover · Experiment · Improve</small></span>
+      </button>
+
+      <button class="facility risk-center" data-nav="risk" aria-label="Open Risk and Security Center">
+        <span class="shield-icon">◆</span><span class="base-windows"></span>
+        <span class="facility-label"><b>RISK &amp; SECURITY CENTER</b><small>Protect Capital · Minimize Risk</small></span>
+      </button>
+
+      <button class="facility performance-vault" data-nav="vault" aria-label="Open Performance Vault">
+        <span class="vault-door"><i></i></span><span class="base-windows"></span>
+        <span class="facility-label"><b>PERFORMANCE VAULT</b><small>Results · Statistics · Long-Term Growth</small></span>
+      </button>
+
+      <div class="campus-footer">PHASE <b id="campus-phase">24</b> <span>•</span> SECURE PREVIEW <span>•</span> LIVE DATA LINK</div>
+    </section>
+
+    <section id="command" class="view room" aria-label="Main Command Center">
+      <header class="room-header"><button class="back" data-nav="campus">← CAMPUS</button><div><h2>MAIN COMMAND CENTER</h2><p>LIVE OVERVIEW · BOT STATUS · KEY METRICS</p></div><span class="room-live"><i></i> LIVE</span></header>
+      <div class="room-shell command-room">
+        <div class="wall-grid"></div>
+        <div class="stat-column left">
+          <article class="metric-card cyan"><small>TOTAL BALANCE</small><b id="cmd-balance">$—</b><em>PORTFOLIO</em></article>
+          <article class="metric-card"><small>REALIZED PnL</small><b id="cmd-pnl">$—</b></article>
+          <article class="metric-card"><small>UNREALIZED PnL</small><b id="cmd-unrealized">$—</b></article>
+          <article class="metric-card"><small>WIN RATE</small><b id="cmd-win">—</b></article>
+          <article class="metric-card"><small>PROFIT FACTOR</small><b id="cmd-pf">—</b></article>
+        </div>
+        <div class="holo-chamber">
+          <div class="ceiling-ring"></div>
+          <div class="holo-globe large"><span></span><i></i><b></b></div>
+          <div class="core-label"><span class="mini-reticle"></span><b>AI SNIPER</b><small>COMMAND CENTER</small></div>
+          <div class="holo-pedestal"></div>
+        </div>
+        <div class="stat-column right">
+          <article class="metric-card"><small>OPEN POSITIONS</small><b id="cmd-open">—</b></article>
+          <article class="metric-card"><small>TODAY'S TRADES</small><b id="cmd-trades">—</b></article>
+          <article class="metric-card"><small>TOTAL FEES</small><b id="cmd-fees">$—</b></article>
+          <article class="metric-card"><small>UPTIME</small><b class="positive">100%</b></article>
+        </div>
+        <nav class="room-nav">
+          <button data-nav="market"><span>◉</span>MARKET<br>RADAR</button>
+          <button data-nav="trading"><span>⌁</span>LIVE<br>TRADING</button>
+          <button data-nav="strategy"><span>⬡</span>STRATEGY<br>HQ</button>
+          <button data-nav="research"><span>AI</span>AI<br>RESEARCH</button>
+          <button data-nav="risk"><span>◇</span>RISK<br>CENTER</button>
+          <button data-nav="vault"><span>▥</span>PERFORMANCE<br>VAULT</button>
+        </nav>
+      </div>
+    </section>
+
+    <section id="market" class="view room" aria-label="Market Radar">
+      <header class="room-header"><button class="back" data-nav="campus">← CAMPUS</button><div><h2>MARKET RADAR</h2><p>SCAN · ANALYZE · SCORE · EVALUATE · WAIT FOR ENTRY</p></div><span class="room-live"><i></i> SCANNING</span></header>
+      <div class="room-shell radar-room">
+        <div class="wall-grid"></div>
+        <aside class="radar-stats glass room-panel">
+          <h3>SCANNING MARKETS</h3>
+          <div class="big-number" id="radar-scanned">—</div>
+          <label>TOKENS TRACKED</label><strong id="radar-tracked">—</strong>
+          <label>BULLISH MOMENTUM</label><strong id="radar-bullish">—</strong>
+          <label>LIQUIDITY PASS</label><strong id="radar-liquidity">—</strong>
+          <label>MARKET REGIME</label><strong id="radar-regime">—</strong>
+        </aside>
+        <div class="radar-globe-wrap">
+          <div class="ceiling-ring wide"></div>
+          <div class="holo-globe radar-globe"><span></span><i></i><b></b><em class="radar-sweep"></em></div>
+          <div class="token-pin p1">$FROG</div><div class="token-pin p2">$MEOW</div><div class="token-pin p3">$TURBO</div>
+          <div class="holo-pedestal"></div>
+        </div>
+        <aside class="opportunities glass room-panel">
+          <h3>TOP OPPORTUNITIES</h3>
+          <div class="op-row"><span>$MEOW</span><b>87.1</b><em>HIGH</em></div>
+          <div class="op-row"><span>$PEPE2</span><b>81.3</b><em>MED</em></div>
+          <div class="op-row"><span>$TURBO</span><b>78.6</b><em>MED</em></div>
+          <div class="op-row"><span>$WOJAK</span><b>76.2</b><em>MED</em></div>
+          <div class="op-row"><span>RISK BLOCKS</span><b id="radar-blocks">—</b><em>SAFE</em></div>
+        </aside>
+        <div class="pipeline">
+          <span class="on"><i>1</i>SCANNING</span><span class="on"><i>2</i>ANALYZING</span><span class="on"><i>3</i>SCORING</span><span><i>4</i>EVALUATING</span><span><i>5</i>WAITING FOR ENTRY</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="trading" class="view room" aria-label="Live Trading Floor">
+      <header class="room-header"><button class="back" data-nav="campus">← CAMPUS</button><div><h2>LIVE TRADING FLOOR</h2><p>ACTIVE POSITIONS &amp; RECENT TRADES</p></div><span class="room-live"><i></i> EXECUTION ONLINE</span></header>
+      <div class="room-shell trading-room">
+        <div class="trading-wall"><div class="market-chart c1"></div><div class="market-chart c2"></div><div class="market-chart c3"></div></div>
+        <div class="trade-pod green"><h3>$FROG</h3><b>+28.4%</b><div><span>$1,240</span><span>2.4x</span></div><div><span>9.40</span><span>2.4x</span></div><i></i></div>
+        <div class="trade-pod red"><h3>$MEOW</h3><b>-6.2%</b><div><span>$520</span><span>0.8x</span></div><div><span>1.1x</span><span>1.1x</span></div><i></i></div>
+        <aside class="activity glass room-panel">
+          <h3>RECENT ACTIVITY</h3>
+          <div id="activity-list">
+            <p><time>14:32</time><span>ENTERED $FROG<em>Position: $1,240</em></span></p>
+            <p><time>14:28</time><span>PARTIAL EXIT<em class="positive">+$312.45</em></span></p>
+            <p><time>14:21</time><span>ENTERED $MEOW<em>Position: $520</em></span></p>
+            <p><time>14:12</time><span>CLOSED $PEPE2<em class="positive">+$186.33</em></span></p>
+            <p><time>13:58</time><span>STOP LOSS $BORK<em class="negative">-$42.12</em></span></p>
+          </div>
+        </aside>
+        <div class="trading-kpis">
+          <article><small>OPEN POSITIONS</small><b id="trade-open">—</b></article>
+          <article><small>EXECUTIONS</small><b id="trade-execs">—</b></article>
+          <article><small>REALIZED PnL</small><b id="trade-pnl">$—</b></article>
+          <article><small>FEES</small><b id="trade-fees">$—</b></article>
+        </div>
+      </div>
+    </section>
+
+    <section id="strategy" class="view room strategy-room-view" aria-label="Strategy HQ">
+      <header class="hq-title"><button class="back" data-nav="campus">← CAMPUS</button><div><h2>STRATEGY HQ</h2><p>DISCOVER <span>•</span> TEST <span>•</span> VALIDATE <span>•</span> PROMOTE <span>•</span> EVOLVE</p><small>FINDING BETTER STRATEGIES FOR HIGHER PROFITS</small></div><span class="room-live"><i></i> PHASE <b id="hq-phase">24</b></span></header>
+      <div class="hq-shell">
+        <div class="hq-backdrop"></div>
+        <article class="current-strategy glass neon-green">
+          <h3>CURRENT ACTIVE STRATEGY</h3>
+          <div class="strategy-name"><span class="status-orb"></span><b id="hq-current-name">strategy_14</b><em>LIVE</em><small id="hq-current-ver">v1.24</small></div>
+          <div class="strategy-metrics">
+            <div><small>Win Rate</small><b id="hq-current-win">—</b></div><div><small>Profit Factor</small><b id="hq-current-pf">—</b></div><div><small>Realized PnL (After Fees)</small><b id="hq-current-pnl">$—</b></div>
+            <div><small>Total Trades</small><b id="hq-current-trades">—</b></div><div><small>Avg Trade</small><b id="hq-current-avg">$—</b></div><div><small>Max Drawdown</small><b id="hq-current-dd">—</b></div>
+          </div>
+          <button class="detail-button" id="current-details">VIEW CURRENT STRATEGY DETAILS</button>
+        </article>
+
+        <div class="strategy-engine">
+          <div class="engine-canopy"></div>
+          <div class="brain-hologram"><span></span><i></i><b></b></div>
+          <div class="engine-label"><strong>AI STRATEGY ENGINE</strong><small>TESTING HUNDREDS OF VARIABLE<br>COMBINATIONS TO FIND<br>A BETTER EDGE</small></div>
+          <div class="engine-base"></div>
+        </div>
+
+        <article class="hq-status glass">
+          <h3>STRATEGY HQ STATUS</h3>
+          <p><i class="testing"></i>Testing Candidates <b id="hq-testing">—</b></p>
+          <p><i class="promising"></i>Promising <b id="hq-promising">—</b></p>
+          <p><i class="validation"></i>In Validation <b id="hq-validation">—</b></p>
+          <p><i class="sealed"></i>Sealed Testing <b id="hq-sealed">—</b></p>
+          <p><i class="qualified"></i>Qualified <b id="hq-qualified">—</b></p>
+        </article>
+
+        <article class="hq-search glass">
+          <h3>SEARCH &amp; EVOLUTION</h3>
+          <p><span>Current Phase</span><b id="hq-search-phase">24</b></p>
+          <p><span>Variables Being Tested</span><b id="hq-variables">—</b></p>
+          <p><span>Total Candidates Tested</span><b id="hq-tested">—</b></p>
+          <p><span>New Candidates (24h)</span><b id="hq-new">—</b></p>
+          <p><span>Last New Candidate</span><b id="hq-last">LIVE</b></p>
+          <button class="detail-button">VIEW TESTING PARAMETERS</button>
+        </article>
+
+        <div class="candidate-deck" id="candidate-deck"></div>
+
+        <article class="leaderboard glass">
+          <h3>TOP 5 STRATEGY LEADERBOARD</h3>
+          <table><thead><tr><th>#</th><th>Strategy</th><th>Status</th><th>Score</th><th>Trades</th><th>Win Rate</th><th>Fees</th><th>Realized PnL</th><th>Profit Factor</th><th>Progress</th></tr></thead><tbody id="leaderboard-body"></tbody></table>
+        </article>
+
+        <article class="selected-strategy glass" id="selected-strategy">
+          <div class="selected-head"><h3>SELECTED STRATEGY: <b id="selected-name">—</b></h3><span id="selected-status" class="stage-pill">—</span><button id="selected-close">×</button></div>
+          <div class="selected-tabs"><button class="active">Performance</button><button>Parameters</button><button>Trade History</button><button>Validation</button><button>Logs</button></div>
+          <div class="selected-content">
+            <div class="selected-kpis"><div><small>Win Rate</small><b id="selected-win">—</b></div><div><small>Profit Factor</small><b id="selected-pf">—</b></div><div><small>Realized PnL (After Fees)</small><b id="selected-pnl">$—</b></div></div>
+            <svg class="spark big" viewBox="0 0 320 80" preserveAspectRatio="none"><polyline id="selected-spark" points="0,66 35,62 68,58 100,61 135,48 166,51 198,36 228,39 255,22 286,27 320,10"/></svg>
+            <div class="selected-stats"><span>Total Trades <b id="selected-trades">—</b></span><span>Total Fees <b id="selected-fees">$—</b></span><span>Avg Trade <b id="selected-avg">$—</b></span></div>
+          </div>
+          <div class="selected-actions"><button id="promote-btn" class="promote disabled">↑ <span>PROMOTE TO LIVE STRATEGY<small>QUALIFIED + password + confirmation required</small></span></button><button class="test-longer">◷ TEST LONGER</button></div>
+        </article>
+      </div>
+    </section>
+
+    <section id="research" class="view room" aria-label="AI Research Lab">
+      <header class="room-header"><button class="back" data-nav="campus">← CAMPUS</button><div><h2>AI RESEARCH LAB</h2><p>CONTINUOUSLY DISCOVERING BETTER STRATEGIES</p></div><span class="room-live"><i></i> LEARNING</span></header>
+      <div class="room-shell research-room">
+        <div class="wall-grid"></div>
+        <aside class="experiments glass room-panel"><h3>CURRENT EXPERIMENTS</h3>
+          <p>Entry Timing <b id="research-entry">47 variations</b></p><p>Stop Loss Methods <b>29 variations</b></p><p>Take Profit Strategy <b>31 variations</b></p><p>Volume Filters <b>18 variations</b></p><p>Liquidity Checks <b>26 variations</b></p>
+        </aside>
+        <div class="ai-core"><div class="brain-hologram huge"><span></span><i></i><b></b></div><strong>AI</strong><div class="holo-pedestal"></div></div>
+        <aside class="mutations glass room-panel"><h3>RECENT MUTATIONS</h3>
+          <p><b>v1.24</b><span>Improved entry filter<em class="positive">+12.4% win rate</em></span></p>
+          <p><b>v1.23</b><span>Tighter stop loss<em class="positive">-8.6% drawdown</em></span></p>
+          <p><b>v1.22</b><span>Volume confirmation<em class="positive">+15.2% PF</em></span></p>
+          <p><b>v1.21</b><span>Rejected<em class="negative">Poor performance</em></span></p>
+          <p><b>v1.20</b><span>Rejected<em class="negative">Too many false signals</em></span></p>
+        </aside>
+        <div class="research-kpis"><article><small>OBSERVATIONS</small><b id="research-observations">—</b></article><article><small>RESEARCH CYCLES</small><b id="research-cycles">—</b></article><article><small>WALK-FORWARD PASS</small><b id="research-pass">—</b></article><article><small>EXPERIMENT REVISIONS</small><b id="research-revisions">—</b></article></div>
+      </div>
+    </section>
+
+    <section id="risk" class="view room" aria-label="Risk and Security Center">
+      <header class="room-header"><button class="back" data-nav="campus">← CAMPUS</button><div><h2>RISK &amp; SECURITY CENTER</h2><p>PROTECTING CAPITAL. MINIMIZING RISK.</p></div><span class="room-live"><i></i> PROTECTED</span></header>
+      <div class="room-shell risk-room">
+        <div class="wall-grid"></div>
+        <aside class="risk-metrics glass room-panel">
+          <h3>RISK PROFILE</h3><label>CURRENT EXPOSURE</label><b id="risk-exposure">—</b><label>MAX EXPOSURE</label><b>25.0%</b><label>DAILY DRAWDOWN</label><b class="negative" id="risk-daily">-2.1%</b><label>MAX DRAWDOWN</label><b class="negative" id="risk-maxdd">-8.6%</b><label>RISK LEVEL</label><b class="positive" id="risk-level">LOW</b>
+        </aside>
+        <div class="shield-core"><div class="shield-shape"><span>⌾</span></div><div class="holo-pedestal"></div></div>
+        <aside class="security-checks glass room-panel">
+          <h3>SECURITY SYSTEMS</h3>
+          <p><i>✓</i><span>Liquidity Check<em>Active</em></span></p><p><i>✓</i><span>Token Risk Scan<em>Active</em></span></p><p><i>✓</i><span>Honeypot Detection<em>Active</em></span></p><p><i>✓</i><span>Stop Loss Protection<em>Active</em></span></p><p><i>✓</i><span>Position Size Control<em>Active</em></span></p><p><i>✓</i><span>Emergency Shutdown<em id="emergency-state">Ready</em></span></p>
+        </aside>
+      </div>
+    </section>
+
+    <section id="vault" class="view room" aria-label="Performance Vault">
+      <header class="room-header"><button class="back" data-nav="campus">← CAMPUS</button><div><h2>PERFORMANCE VAULT</h2><p>RESULTS · STATISTICS · LONG-TERM GROWTH</p></div><span class="room-live"><i></i> VERIFIED</span></header>
+      <div class="room-shell vault-room">
+        <div class="wall-grid"></div>
+        <div class="vault-kpis">
+          <article><small>TOTAL PnL</small><b id="vault-pnl">$—</b></article><article><small>WIN RATE</small><b id="vault-win">—</b></article><article><small>PROFIT FACTOR</small><b id="vault-pf">—</b></article><article><small>TOTAL FEES</small><b id="vault-fees">$—</b></article>
+        </div>
+        <article class="equity-panel glass"><h3>EQUITY CURVE (AFTER FEES)</h3><div class="chart-grid"></div><svg viewBox="0 0 900 420" preserveAspectRatio="none"><defs><linearGradient id="eqFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#00ffb0" stop-opacity=".28"/><stop offset="1" stop-color="#00ffb0" stop-opacity="0"/></linearGradient></defs><path class="area" d="M0 380 L0 350 L35 342 L70 348 L105 329 L140 334 L175 300 L210 312 L245 278 L280 284 L315 245 L350 255 L385 220 L420 228 L455 190 L490 205 L525 166 L560 180 L595 138 L630 148 L665 112 L700 126 L735 86 L770 104 L805 66 L840 82 L875 42 L900 52 L900 380 Z"/><polyline points="0,350 35,342 70,348 105,329 140,334 175,300 210,312 245,278 280,284 315,245 350,255 385,220 420,228 455,190 490,205 525,166 560,180 595,138 630,148 665,112 700,126 735,86 770,104 805,66 840,82 875,42 900,52"/></svg><div class="months"><span>JAN</span><span>FEB</span><span>MAR</span><span>APR</span><span>MAY</span><span>JUN</span><span>JUL</span></div></article>
+        <aside class="trade-stats glass"><h3>TRADE STATS</h3><p><span>Total Trades</span><b id="vault-trades">—</b></p><p><span>Winning Trades</span><b id="vault-wins">—</b></p><p><span>Losing Trades</span><b id="vault-losses">—</b></p><p><span>Best Trade</span><b class="positive">+$482.31</b></p><p><span>Worst Trade</span><b class="negative">-$124.22</b></p><p><span>Avg Trade</span><b id="vault-avg">$—</b></p><p><span>Datasets Verified</span><b id="vault-datasets">—</b></p></aside>
+      </div>
+    </section>
+
+    <div id="toast" role="status"></div>
+  </div>
+</div>
+<script src="/command-center/assets/command-center.js"></script>
+</body>
+</html>
