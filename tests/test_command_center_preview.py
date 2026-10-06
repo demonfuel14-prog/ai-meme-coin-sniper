@@ -70,3 +70,18 @@ def test_reference_facility_navigation_is_clickable():
 def test_each_reference_room_has_immersive_room_class():
     for room in ("strategy","radar","trading","research","risk","vault"):
         assert f"room-{room}" in PAGE or '"room-"+room' in PAGE
+
+
+def test_all_six_facility_console_contracts():
+    for text in (
+        "MULTI-TIMEFRAME RADAR", "LIQUIDITY INTELLIGENCE", "BOT CORE",
+        "POSITION MONITOR", "STRATEGY INSPECTION", "QUALIFIED STRATEGIES",
+        "LEARNING ENGINE", "WALK-FORWARD LAB", "SECURITY CORE",
+        "CAPITAL DEFENSE", "PERFORMANCE ARCHIVE", "PROFITABILITY RECORD",
+    ):
+        assert text in PAGE
+
+def test_strategy_upgrade_control_stays_locked_in_preview():
+    assert "UPGRADE BOT STRATEGY — LOCKED" in PAGE
+    assert "Password gate" in PAGE
+    assert "Explicit confirmation" in PAGE
