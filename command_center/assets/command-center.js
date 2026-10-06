@@ -84,9 +84,9 @@
       fees:num(pick(m,["fees_paid_usd","total_fees_usd"],pick(c,["fees_paid_usd"],0))),
       pnl:num(pick(m,["realized_pnl_usd","total_realized_pnl"],pick(c,["realized_pnl_usd"],0))),
       pf:num(pick(m,["profit_factor"],pick(c,["profit_factor"],0))),
-      avg:num(pick(m,["avg_trade_usd","average_trade_usd","expectancy_usd"],pick(c,["avg_trade_usd","expectancy_usd"],0))),
-      maxdd:num(pick(m,["max_drawdown_pct","max_dd_pct"],pick(c,["max_drawdown_pct"],0))),
-      score:num(pick(c,["score","qualification_score","qualification_metrics.qualification_score"],0))
+      avg:num(pick(m,["avg_trade_usd","average_trade_usd","expectancy_usd"],pick(c,["avg_trade_usd","expectancy_usd","performance.expectancy_usd"],0))),
+      maxdd:num(pick(c,["qualification_metrics.max_drawdown_pct","qualification.max_drawdown_pct","max_drawdown_pct"],pick(m,["max_drawdown_pct","max_dd_pct"],0))),
+      score:num(pick(c,["score","qualification_score","qualification.score","qualification_metrics.qualification_score"],0))
     };
   }
   function stageProgress(s){
@@ -132,13 +132,13 @@
         <div class="candidate-head"><b>${esc(c.id)}</b><span class="stage-pill stage-${statusClass}">${esc(c.status.replaceAll("_"," "))}</span><small>${esc(c.version)}</small></div>
         <svg class="spark" viewBox="0 0 320 80" preserveAspectRatio="none"><polyline points="${sparkPoints(c,i)}"/></svg>
         <div class="candidate-metrics"><div><small>Win Rate</small><b>${pct(c.win)}</b></div><div><small>Profit Factor</small><b>${c.pf.toFixed(2)}</b></div><div class="pnl"><small>Realized PnL</small><b>${signedMoney(c.pnl)}</b></div></div>
-        <div class="candidate-foot"><span>Trades<b>${c.trades}</b></span><span>Score<b>${score}</b></span><span>Fees<b>${money(c.fees)}</b></span></div>
+        <div class="candidate-foot"><span>Trades<b>${c.trades}</b></span><span>Avg Trade<b>${signedMoney(c.avg)}</b></span><span>Max DD<b>${pct(c.maxdd)}</b></span></div>
       </article>`;
     }).join("");
 
     $("leaderboard-body").innerHTML=cs.map((c,i)=>{
       const prog=stageProgress(c.status), score=c.score?c.score.toFixed(1):"—";
-      return `<tr data-candidate="${esc(c.id)}"><td>${i+1}</td><td><b>${esc(c.id)}</b></td><td><span class="stage-pill stage-${stageClass(c.status)}">${esc(c.status.replaceAll("_"," "))}</span></td><td>${score}</td><td>${c.trades}</td><td>${pct(c.win)}</td><td>${money(c.fees)}</td><td class="pnl">${signedMoney(c.pnl)}</td><td>${c.pf.toFixed(2)}</td><td><div class="progress"><i style="width:${prog}%"></i></div></td></tr>`;
+      return `<tr data-candidate="${esc(c.id)}"><td>${i+1}</td><td><b>${esc(c.id)}</b></td><td>${esc(c.version||"—")}</td><td><span class="stage-pill stage-${stageClass(c.status)}">${esc(c.status.replaceAll("_"," "))}</span></td><td>${score}</td><td>${c.trades}</td><td>${pct(c.win)}</td><td class="pnl">${signedMoney(c.pnl)}</td><td>${c.pf.toFixed(2)}</td><td>${pct(c.maxdd)}</td><td>${signedMoney(c.avg)}</td><td><div class="progress"><i style="width:${prog}%"></i></div></td></tr>`;
     }).join("");
 
     document.querySelectorAll("[data-candidate]").forEach(el=>el.addEventListener("click",()=>{
@@ -177,41 +177,61 @@
 
   function updateCore(data,exec,champion){
     const portfolio=data?.portfolio||{};
-    const bal=num(pick(portfolio,["virtual_balance","total_balance","balance"],0));
-    const start=num(pick(portfolio,["starting_balance"],bal));
-    const realized=num(pick(exec,["realized_pnl_usd"],pick(portfolio,["total_realized_pnl","realized_pnl_usd"],0)));
-    const unrealized=num(pick(portfolio,["unrealized_pnl","unrealized_pnl_usd"],0));
-    const open=num(pick(portfolio,["open_positions"],0));
-    const trades=num(pick(exec,["total_executions","total_trades"],0));
-    const todayTrades=num(pick(exec,["today_trades","today_trade_count"],trades));
-    const win=num(pick(exec,["win_rate","win_rate_pct"],0));
-    const pf=num(pick(exec,["profit_factor"],0));
+    const positions=Array.isArray(portfolio.open_positions)
+      ? portfolio.open_positions
+      : (Array.isArray(portfolio.positions)?portfolio.positions:[]);
+    const closed=Array.isArray(portfolio.closed_trades)?portfolio.closed_trades:[];
+    const starting=num(pick(portfolio,["starting_balance"],0));
+    const cash=num(pick(portfolio,["virtual_balance","cash_balance","balance"],0));
+    const openValue=positions.reduce((sum,p)=>sum+num(p.current_value_usd??p.value_usd??p.size_usd??p.invested_usd,0),0);
+    const bal=num(pick(portfolio,["total_balance","portfolio_value"],cash+openValue));
+    const realizedFromTrades=closed.reduce((sum,t)=>sum+num(t.realized_pnl_usd??t.pnl_usd,0),0);
+    const unrealizedFromPositions=positions.reduce((sum,p)=>sum+num(p.pnl_usd??p.unrealized_pnl_usd,0),0);
+    const realized=num(pick(exec,["realized_pnl_usd"],pick(portfolio,["total_realized_pnl","realized_pnl_usd"],realizedFromTrades)));
+    const unrealized=num(pick(portfolio,["unrealized_pnl","unrealized_pnl_usd"],unrealizedFromPositions));
+    const open=Array.isArray(portfolio.open_positions)?positions.length:num(pick(portfolio,["open_positions","open_position_count"],positions.length));
+    const decided=closed.filter(t=>num(t.realized_pnl_usd??t.pnl_usd,0)!==0);
+    const winsList=decided.filter(t=>num(t.realized_pnl_usd??t.pnl_usd,0)>0);
+    const lossesList=decided.filter(t=>num(t.realized_pnl_usd??t.pnl_usd,0)<0);
+    const winsPnl=winsList.reduce((s,t)=>s+num(t.realized_pnl_usd??t.pnl_usd,0),0);
+    const lossPnl=Math.abs(lossesList.reduce((s,t)=>s+num(t.realized_pnl_usd??t.pnl_usd,0),0));
+    const tradeCount=closed.length||num(pick(exec,["total_trades","successful_executions","total_executions"],0));
+    const winDerived=decided.length?(winsList.length/decided.length)*100:0;
+    const pfDerived=lossPnl?winsPnl/lossPnl:(winsPnl>0?Infinity:0);
+    const win=num(pick(exec,["win_rate","win_rate_pct"],winDerived));
+    const pfRaw=pick(exec,["profit_factor"],pfDerived);
+    const pf=Number.isFinite(Number(pfRaw))?Number(pfRaw):0;
     const fees=num(pick(exec,["total_fees_usd","fees_paid_usd"],0));
-    const avg=trades?realized/trades:0;
-    const change=start?((bal-start)/start)*100:0;
+    const todayTrades=num(pick(exec,["today_trades","today_trade_count"],tradeCount));
+    const avg=tradeCount?realized/tradeCount:0;
+    const base=starting||bal||1;
+    const change=((bal-base)/base)*100;
+    const bestDerived=closed.length?Math.max(...closed.map(t=>num(t.realized_pnl_usd??t.pnl_usd,0))):0;
+    const worstDerived=closed.length?Math.min(...closed.map(t=>num(t.realized_pnl_usd??t.pnl_usd,0))):0;
 
     text("campus-balance",money(bal));text("campus-balance-delta",`${change>=0?"+":""}${change.toFixed(1)}%`,change>=0?"positive":"negative");
     text("campus-pnl",signedMoney(realized),realized>=0?"positive":"negative");text("campus-unrealized",signedMoney(unrealized),unrealized>=0?"positive":"negative");
     text("campus-open",open);text("campus-trades",todayTrades);text("campus-win",pct(win));text("campus-pf",pf.toFixed(2));
     text("cmd-balance",money(bal));text("cmd-pnl",signedMoney(realized),realized>=0?"positive":"negative");text("cmd-unrealized",signedMoney(unrealized),unrealized>=0?"positive":"negative");
     text("cmd-win",pct(win));text("cmd-pf",pf.toFixed(2));text("cmd-open",open);text("cmd-trades",todayTrades);text("cmd-fees",money(fees));
-    text("trade-open",open);text("trade-execs",trades);text("trade-pnl",signedMoney(realized),realized>=0?"positive":"negative");text("trade-fees",money(fees));
-    text("vault-pnl",signedMoney(realized),realized>=0?"positive":"negative");text("vault-win",pct(win));text("vault-pf",pf.toFixed(2));text("vault-fees",money(fees));text("vault-trades",trades);text("vault-avg",signedMoney(avg),avg>=0?"positive":"negative");
-    text("vault-best",signedMoney(pick(exec,["best_trade_usd","best_trade"],0)),"positive");
-    text("vault-worst",signedMoney(pick(exec,["worst_trade_usd","worst_trade"],0)),"negative");
-    const wins=Math.round(trades*(win/100)); text("vault-wins",wins);text("vault-losses",Math.max(0,trades-wins));
+    text("trade-open",open);text("trade-execs",tradeCount);text("trade-pnl",signedMoney(realized),realized>=0?"positive":"negative");text("trade-fees",money(fees));
+    text("vault-pnl",signedMoney(realized),realized>=0?"positive":"negative");text("vault-win",pct(win));text("vault-pf",pf.toFixed(2));text("vault-fees",money(fees));text("vault-trades",tradeCount);text("vault-avg",signedMoney(avg),avg>=0?"positive":"negative");
+    const best=num(pick(exec,["best_trade_usd","best_trade"],bestDerived)),worst=num(pick(exec,["worst_trade_usd","worst_trade"],worstDerived));
+    text("vault-best",signedMoney(best),best>=0?"positive":"negative");text("vault-worst",signedMoney(worst),worst>=0?"positive":"negative");
+    text("vault-wins",winsList.length||Math.round(tradeCount*(win/100)));text("vault-losses",lossesList.length||Math.max(0,tradeCount-Math.round(tradeCount*(win/100))));
 
     const champ=champion?.champion||{};
-    const champName=pick(champ,["champion_version","strategy_id","name"],"strategy_14");
+    const champName=pick(champ,["champion_version","strategy_id","name"],"NO CHAMPION");
     text("hq-current-name",champName);text("hq-current-ver",pick(champ,["version","strategy_version"],""));
     text("hq-current-win",pct(win));text("hq-current-pf",pf.toFixed(2));text("hq-current-pnl",signedMoney(realized),realized>=0?"positive":"negative");
-    text("hq-current-trades",trades);text("hq-current-avg",signedMoney(avg),avg>=0?"positive":"negative");
-    const dd=pick(champ,["max_drawdown_pct"],pick(exec,["max_drawdown_pct"],null));
+    text("hq-current-trades",tradeCount);text("hq-current-avg",signedMoney(avg),avg>=0?"positive":"negative");
+    const dd=pick(champ,["max_drawdown_pct"],pick(exec,["max_drawdown_pct"],pick(data,["risk.max_drawdown_pct"],null)));
     text("hq-current-dd",dd===null?"—":pct(dd),dd!==null&&num(dd)<0?"negative":"");
   }
 
-  function renderOpportunities(data){
-    const list=pick(data,["market.top_opportunities","top_opportunities"],[]);
+  function renderOpportunities(data,risk){
+    const scannerTokens=Array.isArray(data?.scanner?.tokens)?data.scanner.tokens:[];
+    const list=pick(data,["market.top_opportunities","top_opportunities"],scannerTokens);
     const target=$("opportunity-list"); if(!target)return;
     if(!Array.isArray(list)||!list.length){
       target.innerHTML='<div class="op-row"><span>NO LIVE OPPORTUNITIES</span><b>—</b><em>WAIT</em></div>';return;
@@ -219,14 +239,14 @@
     target.innerHTML=list.slice(0,4).map(o=>{
       const symbol=esc(o.symbol||o.token||o.name||"—");
       const score=num(o.score??o.setup_score??o.rank_score,0).toFixed(1);
-      const risk=esc(String(o.risk||o.risk_level||"LIVE").toUpperCase());
-      return `<div class="op-row"><span>${symbol}</span><b>${score}</b><em>${risk}</em></div>`;
+      const riskLabel=esc(String(o.risk||o.risk_level||o.classification||"LIVE").toUpperCase());
+      return `<div class="op-row"><span>${symbol}</span><b>${score}</b><em>${riskLabel}</em></div>`;
     }).join("");
   }
 
   function renderPositions(data){
     const portfolio=data?.portfolio||{};
-    const list=pick(portfolio,["positions","open_position_details"],pick(data,["positions"],[]));
+    const list=Array.isArray(portfolio.open_positions)?portfolio.open_positions:pick(portfolio,["positions","open_position_details"],pick(data,["positions"],[]));
     const positions=Array.isArray(list)?list.slice(0,2):[];
     for(let i=0;i<2;i++){
       const p=positions[i]||{},n=i+1;
@@ -243,15 +263,26 @@
   }
 
   function renderActivity(data){
-    const list=pick(data,["recent_activity","portfolio.recent_activity","recent_trades"],[]);
+    let list=pick(data,["recent_activity","portfolio.recent_activity","recent_trades"],[]);
+    if(!Array.isArray(list)||!list.length){
+      const closed=Array.isArray(data?.portfolio?.closed_trades)?[...data.portfolio.closed_trades].reverse():[];
+      list=closed.slice(0,5).map(t=>({
+        time:t.exit_time||t.closed_at||t.timestamp||"LIVE",
+        action:`CLOSED ${t.symbol||t.name||"TRADE"}`,
+        realized_pnl_usd:t.realized_pnl_usd??t.pnl_usd
+      }));
+    }
     const target=$("activity-list");if(!target)return;
     if(!Array.isArray(list)||!list.length){target.innerHTML='<p><time>LIVE</time><span>No recent activity<em>Waiting for next event</em></span></p>';return}
     target.innerHTML=list.slice(0,5).map(a=>{
-      const stamp=esc(a.time||a.timestamp||"LIVE"), action=esc(a.action||a.event||a.type||"EVENT"), detail=esc(a.detail||a.description||a.symbol||"");
+      const rawStamp=a.time||a.timestamp||"LIVE";
+      let stamp=String(rawStamp);
+      if(stamp.length>8&&Date.parse(stamp))stamp=new Date(stamp).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+      const action=esc(a.action||a.event||a.type||"EVENT"), detail=esc(a.detail||a.description||a.symbol||"");
       const pnl=a.pnl_usd??a.realized_pnl_usd;
       const extra=pnl===undefined?detail:signedMoney(pnl);
       const cls=pnl===undefined?"":(num(pnl)>=0?"positive":"negative");
-      return `<p><time>${stamp}</time><span>${action}<em class="${cls}">${esc(extra)}</em></span></p>`;
+      return `<p><time>${esc(stamp)}</time><span>${action}<em class="${cls}">${esc(extra)}</em></span></p>`;
     }).join("");
   }
 
@@ -267,17 +298,20 @@
   }
 
   function updateMarket(momentum,liquidity,regime,risk,data){
-    text("radar-scanned",pick(data,["scanner.tokens_scanned"],"—"));
+    text("radar-scanned",pick(data,["scanner.tokens_scanned","scanner.scan_count"],Array.isArray(data?.scanner?.tokens)?data.scanner.tokens.length:"—"));
     text("radar-tracked",pick(momentum,["tracked_tokens"],"—"));
-    text("radar-bullish",pick(momentum,["bullish"],"—"));
-    text("radar-liquidity",pick(liquidity,["pass_count"],"—"));
-    text("radar-regime",pick(regime,["regime"],"—"));
-    text("radar-blocks",pick(risk,["classification_counts.BLOCK"],"—"));
-    renderOpportunities(data);
+    text("radar-bullish",pick(momentum,["bullish","market_summary.bullish"],"—"));
+    const grade=liquidity?.grade_summary||{};
+    const liquidityPass=pick(liquidity,["pass_count"],num(grade.EXCELLENT)+num(grade.GOOD)+num(grade.FAIR));
+    text("radar-liquidity",liquidityPass||"—");
+    text("radar-regime",String(pick(regime,["regime","current.current_regime"],"COLLECTING")).toUpperCase());
+    text("radar-blocks",pick(risk,["classification_counts.BLOCK","block_count"],"—"));
+    renderOpportunities(data,risk);
   }
+
   function updateResearch(research,walk,experiments){
-    text("research-observations",Number(pick(research,["observations"],0)).toLocaleString());
-    text("research-cycles",pick(research,["research_cycles"],"—"));
+    text("research-observations",Number(pick(research,["observations","research_validation_trades","candidates_evaluated"],0)).toLocaleString());
+    text("research-cycles",pick(research,["research_cycles","cycle_count"],"—"));
     text("research-pass",pct(num(pick(walk,["pass_rate"],0))*100));
     text("research-revisions",pick(experiments,["experiment_revision_count"],"—"));
     const x=research?.experiments||{};
@@ -288,29 +322,36 @@
     text("research-liquidity",`${pick(x,["liquidity_checks"],"—")} variations`);
     renderMutations(research);
   }
-  function updateRisk(emergency,risk,data){
-    text("emergency-state",emergency?.active?"ACTIVE":"READY",emergency?.active?"negative":"positive");
-    const open=num(pick(data,["portfolio.open_positions"],0)),rp=data?.risk||{};
+  function updateRisk(emergency,risk,data,daily){
+    const emergencyActive=Boolean(emergency?.active??emergency?.emergency_stop);
+    text("emergency-state",emergencyActive?"ACTIVE":"READY",emergencyActive?"negative":"positive");
+    const portfolio=data?.portfolio||{};
+    const positions=Array.isArray(portfolio.open_positions)?portfolio.open_positions:(Array.isArray(portfolio.positions)?portfolio.positions:[]);
+    const open=positions.length||num(pick(portfolio,["open_position_count","open_positions"],0)),rp=data?.risk||{};
     const exposure=pick(rp,["current_exposure_pct"],Math.min(24.9,open*4.2));
     text("risk-exposure",pct(exposure));
     text("risk-max-exposure",pct(pick(rp,["max_exposure_pct"],25)));
-    text("risk-daily",pct(pick(rp,["daily_drawdown_pct"],0)),num(pick(rp,["daily_drawdown_pct"],0))<0?"negative":"positive");
-    text("risk-maxdd",pct(pick(rp,["max_drawdown_pct"],0)),num(pick(rp,["max_drawdown_pct"],0))<0?"negative":"positive");
-    const blocks=num(pick(risk,["classification_counts.BLOCK"],0));
-    text("risk-level",blocks>35?"ELEVATED":"LOW",blocks>35?"negative":"positive");
+    const starting=num(portfolio.starting_balance,0);
+    const dailyPct=pick(rp,["daily_drawdown_pct"],starting?num(daily?.daily_pnl,0)/starting*100:0);
+    text("risk-daily",pct(dailyPct),num(dailyPct)<0?"negative":"positive");
+    const maxdd=pick(rp,["max_drawdown_pct"],0);
+    text("risk-maxdd",pct(maxdd),num(maxdd)<0?"negative":"positive");
+    const blocks=num(pick(risk,["classification_counts.BLOCK","block_count"],0));
+    text("risk-level",emergencyActive?"LOCKED":(blocks>35?"ELEVATED":"LOW"),emergencyActive||blocks>35?"negative":"positive");
   }
+
   function updateVault(hist){
     text("vault-datasets",pick(hist,["verified_count","dataset_count"],"—"));
   }
 
   async function refresh(){
     try{
-      const [data,exec,champion,hq,momentum,liquidity,regime,risk,research,walk,experiments,emergency,hist]=await Promise.all([
+      const [data,exec,champion,hq,momentum,liquidity,regime,risk,research,walk,experiments,emergency,hist,daily]=await Promise.all([
         api("/api/data"),api("/api/execution-metrics"),api("/api/champion-status"),api("/api/foundry/strategy-hq"),
         api("/api/multi-timeframe-momentum"),api("/api/liquidity-quality"),api("/api/market-regime-intelligence"),api("/api/token-risk-intelligence"),
-        api("/api/phase21-research"),api("/api/walk-forward-overfitting"),api("/api/experiment-database"),api("/api/emergency-stop/status"),api("/api/historical-data")
+        api("/api/phase21-research"),api("/api/walk-forward-overfitting"),api("/api/experiment-database"),api("/api/emergency-stop/status"),api("/api/historical-data"),api("/api/daily-limits")
       ]);
-      updateCore(data,exec,champion);updateMarket(momentum,liquidity,regime,risk,data);renderPositions(data);renderActivity(data);renderHQ(hq);updateResearch(research,walk,experiments);updateRisk(emergency,risk,data);updateVault(hist);
+      updateCore(data,exec,champion);updateMarket(momentum,liquidity,regime,risk,data);renderPositions(data);renderActivity(data);renderHQ(hq);updateResearch(research,walk,experiments);updateRisk(emergency,risk,data,daily);updateVault(hist);
       text("campus-status",data?.scanner?.status||"ONLINE");
     }catch(err){
       console.error("Command Center refresh failed",err);
