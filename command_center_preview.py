@@ -1,5 +1,5 @@
 from pathlib import Path
-from flask import Flask, send_file, jsonify
+from flask import Flask, send_file, send_from_directory, jsonify
 
 app = Flask(__name__)
 ROOT = Path(__file__).resolve().parent
@@ -16,7 +16,7 @@ TOP5 = [
 def index():
     return send_file(ROOT / "command_center" / "index.html")
 
-@app.get("/health")
+@app.get("/command-center/assets/<path:filename>")\ndef command_center_asset(filename):\n    return send_from_directory(ROOT / "command_center" / "assets", filename)\n\n@app.get("/health")
 def health():
     return jsonify({"status":"healthy","mode":"command_center_preview","simulation_only":True})
 
