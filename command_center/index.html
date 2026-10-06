@@ -133,10 +133,9 @@
         </div>
         <aside class="opportunities glass room-panel">
           <h3>TOP OPPORTUNITIES</h3>
-          <div class="op-row"><span>$MEOW</span><b>87.1</b><em>HIGH</em></div>
-          <div class="op-row"><span>$PEPE2</span><b>81.3</b><em>MED</em></div>
-          <div class="op-row"><span>$TURBO</span><b>78.6</b><em>MED</em></div>
-          <div class="op-row"><span>$WOJAK</span><b>76.2</b><em>MED</em></div>
+          <div id="opportunity-list">
+            <div class="op-row"><span>WAITING FOR DATA</span><b>—</b><em>LIVE</em></div>
+          </div>
           <div class="op-row"><span>RISK BLOCKS</span><b id="radar-blocks">—</b><em>SAFE</em></div>
         </aside>
         <div class="pipeline">
@@ -149,17 +148,11 @@
       <header class="room-header"><button class="back" data-nav="campus">← CAMPUS</button><div><h2>LIVE TRADING FLOOR</h2><p>ACTIVE POSITIONS &amp; RECENT TRADES</p></div><span class="room-live"><i></i> EXECUTION ONLINE</span></header>
       <div class="room-shell trading-room">
         <div class="trading-wall"><div class="market-chart c1"></div><div class="market-chart c2"></div><div class="market-chart c3"></div></div>
-        <div class="trade-pod green"><h3>$FROG</h3><b>+28.4%</b><div><span>$1,240</span><span>2.4x</span></div><div><span>9.40</span><span>2.4x</span></div><i></i></div>
-        <div class="trade-pod red"><h3>$MEOW</h3><b>-6.2%</b><div><span>$520</span><span>0.8x</span></div><div><span>1.1x</span><span>1.1x</span></div><i></i></div>
+        <div class="trade-pod green" id="trade-pod-1"><h3 id="trade-pod-1-symbol">POSITION 1</h3><b id="trade-pod-1-pnl">—</b><div><span id="trade-pod-1-size">$—</span><span id="trade-pod-1-mult">—</span></div><div><span id="trade-pod-1-entry">ENTRY —</span><span id="trade-pod-1-price">NOW —</span></div><i></i></div>
+        <div class="trade-pod red" id="trade-pod-2"><h3 id="trade-pod-2-symbol">POSITION 2</h3><b id="trade-pod-2-pnl">—</b><div><span id="trade-pod-2-size">$—</span><span id="trade-pod-2-mult">—</span></div><div><span id="trade-pod-2-entry">ENTRY —</span><span id="trade-pod-2-price">NOW —</span></div><i></i></div>
         <aside class="activity glass room-panel">
           <h3>RECENT ACTIVITY</h3>
-          <div id="activity-list">
-            <p><time>14:32</time><span>ENTERED $FROG<em>Position: $1,240</em></span></p>
-            <p><time>14:28</time><span>PARTIAL EXIT<em class="positive">+$312.45</em></span></p>
-            <p><time>14:21</time><span>ENTERED $MEOW<em>Position: $520</em></span></p>
-            <p><time>14:12</time><span>CLOSED $PEPE2<em class="positive">+$186.33</em></span></p>
-            <p><time>13:58</time><span>STOP LOSS $BORK<em class="negative">-$42.12</em></span></p>
-          </div>
+          <div id="activity-list"><p><time>LIVE</time><span>Waiting for activity telemetry<em>Read-only data link</em></span></p></div>
         </aside>
         <div class="trading-kpis">
           <article><small>OPEN POSITIONS</small><b id="trade-open">—</b></article>
@@ -235,16 +228,10 @@
       <div class="room-shell research-room">
         <div class="wall-grid"></div>
         <aside class="experiments glass room-panel"><h3>CURRENT EXPERIMENTS</h3>
-          <p>Entry Timing <b id="research-entry">47 variations</b></p><p>Stop Loss Methods <b>29 variations</b></p><p>Take Profit Strategy <b>31 variations</b></p><p>Volume Filters <b>18 variations</b></p><p>Liquidity Checks <b>26 variations</b></p>
+          <p>Entry Timing <b id="research-entry">—</b></p><p>Stop Loss Methods <b id="research-stop">—</b></p><p>Take Profit Strategy <b id="research-take">—</b></p><p>Volume Filters <b id="research-volume">—</b></p><p>Liquidity Checks <b id="research-liquidity">—</b></p>
         </aside>
         <div class="ai-core"><div class="brain-hologram huge"><span></span><i></i><b></b></div><strong>AI</strong><div class="holo-pedestal"></div></div>
-        <aside class="mutations glass room-panel"><h3>RECENT MUTATIONS</h3>
-          <p><b>v1.24</b><span>Improved entry filter<em class="positive">+12.4% win rate</em></span></p>
-          <p><b>v1.23</b><span>Tighter stop loss<em class="positive">-8.6% drawdown</em></span></p>
-          <p><b>v1.22</b><span>Volume confirmation<em class="positive">+15.2% PF</em></span></p>
-          <p><b>v1.21</b><span>Rejected<em class="negative">Poor performance</em></span></p>
-          <p><b>v1.20</b><span>Rejected<em class="negative">Too many false signals</em></span></p>
-        </aside>
+        <aside class="mutations glass room-panel"><h3>RECENT MUTATIONS</h3><div id="mutation-list"><p><b>LIVE</b><span>Waiting for research telemetry<em>Read-only data link</em></span></p></div></aside>
         <div class="research-kpis"><article><small>OBSERVATIONS</small><b id="research-observations">—</b></article><article><small>RESEARCH CYCLES</small><b id="research-cycles">—</b></article><article><small>WALK-FORWARD PASS</small><b id="research-pass">—</b></article><article><small>EXPERIMENT REVISIONS</small><b id="research-revisions">—</b></article></div>
       </div>
     </section>
@@ -254,7 +241,7 @@
       <div class="room-shell risk-room">
         <div class="wall-grid"></div>
         <aside class="risk-metrics glass room-panel">
-          <h3>RISK PROFILE</h3><label>CURRENT EXPOSURE</label><b id="risk-exposure">—</b><label>MAX EXPOSURE</label><b>25.0%</b><label>DAILY DRAWDOWN</label><b class="negative" id="risk-daily">-2.1%</b><label>MAX DRAWDOWN</label><b class="negative" id="risk-maxdd">-8.6%</b><label>RISK LEVEL</label><b class="positive" id="risk-level">LOW</b>
+          <h3>RISK PROFILE</h3><label>CURRENT EXPOSURE</label><b id="risk-exposure">—</b><label>MAX EXPOSURE</label><b id="risk-max-exposure">—</b><label>DAILY DRAWDOWN</label><b class="negative" id="risk-daily">—</b><label>MAX DRAWDOWN</label><b class="negative" id="risk-maxdd">—</b><label>RISK LEVEL</label><b class="positive" id="risk-level">LOW</b>
         </aside>
         <div class="shield-core"><div class="shield-shape"><span>⌾</span></div><div class="holo-pedestal"></div></div>
         <aside class="security-checks glass room-panel">
@@ -272,7 +259,7 @@
           <article><small>TOTAL PnL</small><b id="vault-pnl">$—</b></article><article><small>WIN RATE</small><b id="vault-win">—</b></article><article><small>PROFIT FACTOR</small><b id="vault-pf">—</b></article><article><small>TOTAL FEES</small><b id="vault-fees">$—</b></article>
         </div>
         <article class="equity-panel glass"><h3>EQUITY CURVE (AFTER FEES)</h3><div class="chart-grid"></div><svg viewBox="0 0 900 420" preserveAspectRatio="none"><defs><linearGradient id="eqFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#00ffb0" stop-opacity=".28"/><stop offset="1" stop-color="#00ffb0" stop-opacity="0"/></linearGradient></defs><path class="area" d="M0 380 L0 350 L35 342 L70 348 L105 329 L140 334 L175 300 L210 312 L245 278 L280 284 L315 245 L350 255 L385 220 L420 228 L455 190 L490 205 L525 166 L560 180 L595 138 L630 148 L665 112 L700 126 L735 86 L770 104 L805 66 L840 82 L875 42 L900 52 L900 380 Z"/><polyline points="0,350 35,342 70,348 105,329 140,334 175,300 210,312 245,278 280,284 315,245 350,255 385,220 420,228 455,190 490,205 525,166 560,180 595,138 630,148 665,112 700,126 735,86 770,104 805,66 840,82 875,42 900,52"/></svg><div class="months"><span>JAN</span><span>FEB</span><span>MAR</span><span>APR</span><span>MAY</span><span>JUN</span><span>JUL</span></div></article>
-        <aside class="trade-stats glass"><h3>TRADE STATS</h3><p><span>Total Trades</span><b id="vault-trades">—</b></p><p><span>Winning Trades</span><b id="vault-wins">—</b></p><p><span>Losing Trades</span><b id="vault-losses">—</b></p><p><span>Best Trade</span><b class="positive">+$482.31</b></p><p><span>Worst Trade</span><b class="negative">-$124.22</b></p><p><span>Avg Trade</span><b id="vault-avg">$—</b></p><p><span>Datasets Verified</span><b id="vault-datasets">—</b></p></aside>
+        <aside class="trade-stats glass"><h3>TRADE STATS</h3><p><span>Total Trades</span><b id="vault-trades">—</b></p><p><span>Winning Trades</span><b id="vault-wins">—</b></p><p><span>Losing Trades</span><b id="vault-losses">—</b></p><p><span>Best Trade</span><b class="positive" id="vault-best">—</b></p><p><span>Worst Trade</span><b class="negative" id="vault-worst">—</b></p><p><span>Avg Trade</span><b id="vault-avg">$—</b></p><p><span>Datasets Verified</span><b id="vault-datasets">—</b></p></aside>
       </div>
     </section>
 
