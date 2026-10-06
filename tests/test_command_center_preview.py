@@ -85,3 +85,9 @@ def test_strategy_upgrade_control_stays_locked_in_preview():
     assert "UPGRADE BOT STRATEGY — LOCKED" in PAGE
     assert "Password gate" in PAGE
     assert "Explicit confirmation" in PAGE
+
+
+def test_facility_deep_links_and_escape_navigation():
+    assert 'history.replaceState(null,"","#"+room)' in PAGE
+    assert 'location.hash.slice(1)' in PAGE
+    assert 'e.key==="Escape"' in PAGE
