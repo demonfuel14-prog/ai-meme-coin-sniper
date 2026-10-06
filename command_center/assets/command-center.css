@@ -220,3 +220,272 @@ body.paused *{animation-play-state:paused!important}
 @keyframes edgePulse{0%,100%{opacity:.48;transform:scaleX(.96)}50%{opacity:1;transform:scaleX(1)}}
 @keyframes waterShimmer{0%,100%{opacity:.42;transform:scaleY(.98)}50%{opacity:.72;transform:scaleY(1.035)}}
 @keyframes windowPulse{0%,100%{opacity:.68}50%{opacity:1}}
+
+
+/* ========================================================================
+   PREMIUM ARCHITECTURAL + PROTECTED CONTROL PASS
+   Reference images are a design target only: all surfaces remain coded.
+   ======================================================================== */
+
+/* Campus depth: terraced island, concentric road light, denser architecture. */
+#campus{
+  background:
+    radial-gradient(ellipse at 50% 39%,rgba(0,151,255,.12) 0 18%,transparent 42%),
+    radial-gradient(ellipse at 28% 15%,rgba(255,104,54,.17),transparent 25%),
+    linear-gradient(180deg,#07152b 0%,#091831 38%,#06101d 61%,#01040a 100%)
+}
+.campus-ground{
+  background:
+    radial-gradient(ellipse at 50% 34%,rgba(38,156,216,.20) 0 18%,transparent 19% 30%,rgba(7,31,48,.9) 31% 41%,transparent 42%),
+    repeating-radial-gradient(ellipse at 50% 40%,transparent 0 76px,rgba(26,104,150,.24) 78px 80px,transparent 82px 128px),
+    repeating-linear-gradient(90deg,transparent 0 73px,rgba(49,118,155,.08) 74px 76px),
+    linear-gradient(180deg,#091a27 0,#050d14 48%,#010408 100%);
+  filter:drop-shadow(0 -12px 34px rgba(0,0,0,.65))
+}
+.campus-ground:before{
+  inset:112px 155px 34px;
+  border:2px solid rgba(24,171,255,.31);
+  box-shadow:
+    0 0 0 34px rgba(6,29,43,.48),
+    0 0 0 36px rgba(24,132,190,.16),
+    0 0 0 82px rgba(2,11,18,.52),
+    0 0 55px #006eff2e,
+    inset 0 0 90px #008cff18
+}
+.campus-ground:after{
+  content:"";position:absolute;inset:176px 255px 82px;border-radius:50%;
+  border:1px solid rgba(81,203,255,.35);
+  box-shadow:0 0 0 9px rgba(0,73,119,.13),0 0 26px rgba(0,179,255,.18);
+  background:
+    repeating-conic-gradient(from 8deg,transparent 0 7deg,rgba(38,174,235,.12) 7.2deg 7.7deg,transparent 8deg 17deg);
+  mask-image:radial-gradient(ellipse,transparent 0 58%,#000 59% 65%,transparent 66%)
+}
+.central-plaza{
+  width:360px;height:176px;bottom:204px;
+  border:8px solid #17394f;
+  background:
+    radial-gradient(ellipse at center,#b9fbff 0 1%,#28d9ff 2% 4%,#0a78c0 5% 8%,#0a1f31 10% 28%,#0b1721 29% 46%,#02060a 47% 66%);
+  box-shadow:0 0 0 7px #06101a,0 0 0 9px #17688e88,0 0 48px #00aaff63,inset 0 0 60px #0af3
+}
+.central-plaza:before,.central-plaza:after{
+  content:"";position:absolute;left:50%;top:50%;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none
+}
+.central-plaza:before{width:245px;height:116px;border:2px solid #1f90c8;box-shadow:0 0 16px #079fe3}
+.central-plaza:after{width:300px;height:143px;border:1px dashed #4ddcff99;animation:spin 22s linear infinite}
+.main-walkway{
+  width:340px;height:625px;
+  background:
+    linear-gradient(90deg,#03070c 0 5%,#182430 6% 11%,#0b1724 12% 45%,#087cff 48%,#b6f4ff 49.5%,#087cff 51%,#0b1724 54% 88%,#182430 89% 94%,#03070c 95%),
+    repeating-linear-gradient(180deg,transparent 0 31px,#79b3d022 32px 34px);
+  filter:drop-shadow(0 10px 18px #000);
+  box-shadow:0 0 42px #078cff55
+}
+.main-walkway:before{
+  content:"";position:absolute;inset:0;
+  background:repeating-linear-gradient(180deg,transparent 0 38px,rgba(91,188,236,.19) 39px 41px);
+  clip-path:inherit
+}
+.main-walkway:after{background:repeating-linear-gradient(180deg,transparent 0 34px,#7fc8ef32 35px 38px)}
+.facility{
+  border-color:#294b61;
+  background:
+    linear-gradient(145deg,rgba(34,55,70,.96) 0 7%,rgba(10,23,34,.98) 8% 43%,rgba(1,6,13,.99) 72%),
+    repeating-linear-gradient(90deg,transparent 0 27px,rgba(52,175,236,.09) 28px 30px);
+  box-shadow:
+    0 24px 34px #000d,
+    0 5px 0 #02060a,
+    0 0 0 1px #34556a inset,
+    0 0 36px rgba(0,118,255,.18);
+  overflow:visible
+}
+.facility:before{
+  inset:13px;
+  border-color:#28668b88;
+  background:
+    linear-gradient(135deg,rgba(33,70,95,.16),transparent 25% 74%,rgba(0,111,191,.13)),
+    repeating-linear-gradient(90deg,transparent 0 17px,rgba(38,178,255,.12) 18px 20px),
+    repeating-linear-gradient(0deg,transparent 0 26px,rgba(26,110,169,.10) 27px 29px);
+  box-shadow:inset 0 0 38px rgba(0,0,0,.72),inset 0 1px 0 rgba(159,225,255,.11)
+}
+.facility:hover{
+  transform:translateY(-10px) scale(1.018);
+  filter:brightness(1.14) saturate(1.10);
+  box-shadow:0 35px 52px #000e,0 0 48px #008cff66,0 0 0 1px #4ed7ff inset
+}
+.tower-face{
+  background:
+    linear-gradient(180deg,rgba(18,54,85,.96),rgba(1,8,18,.98)),
+    repeating-linear-gradient(90deg,transparent 0 17px,#177eb51f 18px 20px);
+  border-color:#29a8e1;
+  box-shadow:0 0 0 5px #030b13,0 0 32px #0af4,inset 0 0 38px #0483d72d
+}
+.command-center{
+  background:
+    linear-gradient(90deg,#02060c 0 6%,#14293a 7% 13%,#061321 14% 86%,#14293a 87% 93%,#02060c 94%),
+    linear-gradient(#18364d,#02070e)
+}
+.command-center:before{
+  filter:drop-shadow(0 0 10px rgba(21,153,255,.4));
+  background:
+    repeating-linear-gradient(90deg,#050c13 0 15px,#142b3d 16px 23px,#1e77c95e 24px 29px,#06101a 30px 38px);
+}
+.market-radar,.research-lab{box-shadow:0 28px 40px #000d,0 0 40px #00a9ff2b,inset 0 0 0 1px #294c64}
+.strategy-hq{box-shadow:0 28px 40px #000d,0 0 44px #6428ff2e,inset 0 0 0 1px #294c64}
+.trading-floor{box-shadow:0 28px 40px #000d,0 0 44px #13ffaa24,inset 0 0 0 1px #294c64}
+.risk-center{box-shadow:0 28px 40px #000d,0 0 44px #12eaff22,inset 0 0 0 1px #294c64}
+.performance-vault{box-shadow:0 28px 40px #000d,0 0 44px #ffbd4a22,inset 0 0 0 1px #294c64}
+.tower-windows,.base-windows{
+  border-top-color:#2789b9;border-bottom-color:#164a68;
+  background:
+    repeating-linear-gradient(90deg,#030810 0 16px,#0b6d9d66 17px 21px,#41d7ffdd 22px 24px,#07131f 25px 33px),
+    linear-gradient(#0c2e45,#02070d);
+  box-shadow:0 0 16px rgba(0,195,255,.27),inset 0 0 16px #000
+}
+.facility-label{
+  border-color:#28baf5;
+  background:linear-gradient(180deg,rgba(7,38,65,.97),rgba(2,13,25,.98));
+  box-shadow:0 0 0 2px #061522,0 0 22px #0097ff66,inset 0 1px 0 rgba(167,232,255,.20)
+}
+
+/* Command Center protected control console. */
+.bot-control-console{
+  position:absolute;z-index:12;left:50%;bottom:154px;width:790px;height:143px;
+  transform:translateX(-50%);padding:12px 15px;border-radius:10px;
+  border-color:#168ec8;background:linear-gradient(180deg,rgba(4,24,43,.96),rgba(1,9,18,.97))
+}
+.control-console-head,.daily-limit-title{display:flex;align-items:center;justify-content:space-between}
+.control-console-head{font-size:13px;font-weight:900;letter-spacing:1.6px;color:#c8f5ff;margin-bottom:9px}
+.control-console-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:#12405d;border:1px solid #154965}
+.control-console-grid>div{background:#031322;padding:7px 10px;min-height:46px}
+.control-console-grid small,.daily-live-kpis small{display:block;font-size:8px;letter-spacing:.8px;color:#83bad7}
+.control-console-grid b,.daily-live-kpis b{display:block;margin-top:4px;font-size:15px;color:#e7ffff}
+.control-actions{display:flex;gap:8px;margin-top:8px}
+.control-actions button{height:30px;flex:1;border-radius:5px;font-size:10px;font-weight:900;letter-spacing:.8px;cursor:pointer}
+.danger-control{color:#ffdbe1;border:1px solid #ff526c;background:linear-gradient(#611a2a,#2c0912);box-shadow:inset 0 0 12px #ff31552a}
+.safe-control{color:#caffea;border:1px solid #20e99a;background:linear-gradient(#0b5a3c,#052b20);box-shadow:inset 0 0 12px #00ff8c24}
+.control-actions button:disabled{opacity:.35;cursor:not-allowed;filter:grayscale(.55)}
+.control-note{display:block;margin-top:6px;text-align:center;color:#6e9bb3;font-size:8px;letter-spacing:.35px}
+.state-pill{display:inline-flex;align-items:center;justify-content:center;padding:5px 9px;border:1px solid #259cce;border-radius:5px;background:#062136;color:#79dcff;font-size:9px;font-weight:900;letter-spacing:.75px}
+.state-running{border-color:#1ee59a;background:#063222;color:#57ffbb;box-shadow:0 0 11px #00ff8c33}
+.state-emergency-stopped,.state-daily-stop-loss-hit,.state-blocked{border-color:#ff4d67;background:#3a0a14;color:#ff7689;box-shadow:0 0 12px #ff234633}
+.state-daily-tp-hit{border-color:#f2c83d;background:#352a05;color:#ffe66d;box-shadow:0 0 12px #ffca2530}
+.state-railway-history{border-color:#8c65ff;background:#1d1138;color:#c5aaff}
+
+/* Strategy HQ premium interior depth. */
+.hq-shell:before{
+  content:"";position:absolute;z-index:1;left:-8%;right:-8%;bottom:-320px;height:670px;
+  background:
+    repeating-radial-gradient(ellipse at 50% 0,transparent 0 78px,rgba(0,167,255,.12) 80px 82px,transparent 84px 132px),
+    repeating-linear-gradient(90deg,transparent 0 93px,rgba(24,116,178,.13) 94px 96px);
+  transform:perspective(650px) rotateX(62deg);transform-origin:50% 0;
+  mask-image:linear-gradient(#000,transparent 78%)
+}
+.hq-backdrop{
+  background:
+    radial-gradient(circle at 50% 18%,rgba(29,144,255,.29),transparent 20%),
+    linear-gradient(90deg,rgba(5,18,34,.96) 0 8%,transparent 16% 84%,rgba(5,18,34,.96) 92%),
+    repeating-linear-gradient(90deg,transparent 0 109px,#0d3e6429 110px 113px),
+    linear-gradient(#061528,#02060d)
+}
+.hq-backdrop:before{
+  content:"";position:absolute;inset:0;
+  background:
+    linear-gradient(115deg,transparent 0 12%,#0f75c91a 12.2% 12.8%,transparent 13% 27%,#2dbfff10 27.2% 28%,transparent 28.2%),
+    linear-gradient(245deg,transparent 0 12%,#0f75c91a 12.2% 12.8%,transparent 13% 27%,#2dbfff10 27.2% 28%,transparent 28.2%);
+  opacity:.75
+}
+.strategy-engine:before{
+  content:"";position:absolute;left:50%;top:30px;width:308px;height:218px;transform:translateX(-50%);
+  border-left:3px solid #2acbff;border-right:3px solid #2acbff;border-radius:40%;
+  background:linear-gradient(90deg,rgba(23,160,255,.04),rgba(67,212,255,.14) 50%,rgba(23,160,255,.04));
+  box-shadow:inset 0 0 32px #18a8ff33,0 0 26px #008cff2c
+}
+.engine-base{box-shadow:0 0 0 6px #07111a,0 0 0 8px #20516d,0 0 30px #0af8,inset 0 0 55px #0af3}
+.candidate{
+  background:
+    linear-gradient(180deg,rgba(8,34,61,.98),rgba(2,8,16,.98) 54%,rgba(1,5,11,.99)),
+    repeating-linear-gradient(90deg,transparent 0 23px,rgba(0,171,255,.06) 24px 25px);
+  box-shadow:0 22px 30px #000c,0 0 20px rgba(0,150,255,.16),inset 0 1px 0 rgba(129,222,255,.13)
+}
+.candidate:before{
+  content:"";position:absolute;left:7%;right:7%;bottom:-22px;height:34px;border-radius:50%;
+  border:4px solid #12384e;background:radial-gradient(ellipse,#36d9ff9c 0 3%,#0d4774 8%,#06131d 44%,#010305 67%);
+  box-shadow:0 0 17px #00a9ff66;z-index:-1
+}
+.candidate:after{
+  content:"";position:absolute;left:14%;right:14%;bottom:-12px;height:15px;border-radius:50%;
+  background:linear-gradient(90deg,transparent,#35dfff,#1889ff,#35dfff,transparent);filter:blur(3px);opacity:.72
+}
+.candidate.rank1:before{border-color:#786510;box-shadow:0 0 25px #ffd52388;background:radial-gradient(ellipse,#ffe55ca8 0 3%,#815e08 9%,#171205 45%,#020200 67%)}
+.candidate.rank2:before{border-color:#4e388d;box-shadow:0 0 22px #8f73ff77}
+.candidate.rank3:before{border-color:#864014;box-shadow:0 0 22px #ff8b3777}
+.current-strategy-actions{display:grid;grid-template-columns:2fr 1fr;gap:7px;margin-top:1px}
+.current-strategy-actions .detail-button{height:31px}
+.rollback-control{border-color:#ff8f46;background:#4b2108;color:#ffd9bd}
+.rollback-control:hover{background:#6a2d08}
+.leaderboard,.selected-strategy{box-shadow:0 0 0 1px #0b4162 inset,0 -14px 45px #0007,0 0 30px #007bba1b}
+
+/* Risk room daily-limit editor. */
+.risk-metrics,.security-checks{top:92px;height:555px}
+.shield-core{top:52px;height:610px}
+.daily-limit-editor{
+  position:absolute;z-index:8;left:105px;right:105px;bottom:30px;height:190px;padding:15px 18px;border-radius:10px;
+  border-color:#1a91c6;background:linear-gradient(180deg,rgba(5,27,47,.96),rgba(2,10,20,.97))
+}
+.daily-limit-title h3{margin:0;color:#c8f6ff;font-size:15px;letter-spacing:1px}.daily-limit-title small{display:block;margin-top:3px;color:#759db3;font-size:9px;letter-spacing:.6px}
+.daily-live-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;margin-top:10px;background:#17465f;border:1px solid #17445e}
+.daily-live-kpis>div{background:#031421;padding:8px 12px;min-height:45px}
+.limit-inputs{display:grid;grid-template-columns:1fr 1fr 220px;gap:12px;align-items:end;margin-top:10px}
+.limit-inputs label{font-size:9px;color:#8fc2dc;letter-spacing:.5px}
+.limit-inputs input{display:block;width:100%;height:35px;margin-top:5px;padding:0 11px;background:#020b14;border:1px solid #17648e;border-radius:5px;color:#e6fbff;font-weight:800;outline:none}
+.limit-inputs input:focus{border-color:#32caff;box-shadow:0 0 12px #00a7ff45}
+.limit-inputs button{height:35px;border:1px solid #26c7ff;border-radius:5px;background:linear-gradient(#0a5b83,#06304b);color:#d9f8ff;font-size:10px;font-weight:900;letter-spacing:.8px;cursor:pointer}
+.limit-inputs button:hover{background:linear-gradient(#0b78aa,#07405e);box-shadow:0 0 15px #00a9ff38}
+#daily-limit-message{margin:7px 0 0;text-align:center;color:#729db5;font-size:8px;letter-spacing:.35px}
+
+/* Protected control modal. */
+.control-modal{
+  position:absolute;z-index:500;inset:0;display:none;place-items:center;
+  background:radial-gradient(circle at 50% 45%,rgba(7,36,66,.46),rgba(0,2,7,.88));
+  backdrop-filter:blur(7px)
+}
+.control-modal.open{display:grid;animation:modalFade .18s ease-out both}
+.control-modal-card{
+  position:relative;width:520px;padding:26px 30px 24px;border-radius:12px;text-align:center;
+  border-color:#20b8ee;box-shadow:0 0 0 1px #0e5476 inset,0 0 55px #008cff48,0 28px 90px #000c
+}
+.modal-close{position:absolute;right:12px;top:10px;border:0;background:none;color:#8bbbd2;font-size:25px;cursor:pointer}
+.modal-lock{width:58px;height:58px;margin:0 auto 12px;display:grid;place-items:center;border:2px solid #37d5ff;border-radius:50%;color:#70e9ff;font-size:27px;box-shadow:0 0 22px #00b8ff5c,inset 0 0 18px #0075ff2b}
+.control-modal-card h3{margin:0;color:#e1faff;font-size:22px;letter-spacing:2px}.control-modal-card>p{margin:10px auto 16px;max-width:430px;color:#8cb5ca;font-size:11px;line-height:1.5}
+.modal-field{display:block;text-align:left;color:#81b7d3;font-size:9px;font-weight:800;letter-spacing:.8px;margin-top:10px}
+.modal-field input{display:block;width:100%;height:40px;margin-top:6px;padding:0 12px;background:#020912;border:1px solid #155c83;border-radius:5px;color:#f0ffff;outline:none}
+.modal-field input:focus{border-color:#34d2ff;box-shadow:0 0 13px #00aeff4d}
+.modal-confirm-hint{min-height:16px;margin-top:6px;color:#ffce66;font-size:9px}
+.modal-actions{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:14px}
+.modal-actions button{height:40px;border-radius:6px;font-size:10px;font-weight:900;letter-spacing:.8px;cursor:pointer}
+#control-modal-cancel{border:1px solid #3b6074;background:#081622;color:#a3bfd0}
+#control-modal-submit{border:1px solid #37d3ff;background:linear-gradient(#0877a5,#064366);color:#e6fbff;box-shadow:0 0 14px #00a9ff32}
+#control-modal-submit:disabled{opacity:.5;cursor:wait}
+.modal-message{min-height:17px;margin-top:10px;color:#ff8fa1;font-size:9px}
+@keyframes modalFade{from{opacity:0}to{opacity:1}}
+
+/* More physical room framing / glossy floor without expensive rendering. */
+.room-shell:after,.hq-shell:after{
+  content:"";position:absolute;z-index:0;left:-12%;right:-12%;bottom:-255px;height:500px;
+  background:
+    repeating-linear-gradient(90deg,transparent 0 116px,rgba(37,132,190,.11) 117px 119px),
+    repeating-linear-gradient(0deg,transparent 0 61px,rgba(31,116,175,.11) 62px 64px),
+    linear-gradient(180deg,rgba(14,46,68,.18),rgba(0,4,9,.86));
+  transform:perspective(620px) rotateX(65deg);transform-origin:top;pointer-events:none
+}
+.room-shell>*:not(.wall-grid){z-index:2}
+.command-room .bot-control-console{z-index:12}
+.hq-shell>*:not(.hq-backdrop){z-index:2}
+
+/* Fine typography / panel finish. */
+.metric-card,.room-panel,.current-strategy,.hq-status,.hq-search,.leaderboard,.selected-strategy,.daily-limit-editor,.bot-control-console{
+  text-rendering:geometricPrecision
+}
+.metric-card,.room-panel{
+  box-shadow:0 0 0 1px rgba(47,154,207,.15) inset,0 14px 28px rgba(0,0,0,.25),0 0 20px rgba(0,130,255,.12)
+}
