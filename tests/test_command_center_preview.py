@@ -66,9 +66,11 @@ def test_reference_facility_navigation_is_clickable():
     assert "ONE BOT. ONE MISSION. FIND. TRADE. PROFIT." in PAGE
     assert "LIVE BOT STATUS" in PAGE
 
-def test_each_reference_room_has_immersive_room_class():
+def test_each_reference_room_opens_fullscreen_facility_overlay():
+    assert 'class="room-overlay"' in PAGE
+    assert 'class="room-shell"' in PAGE
     for room in ("strategy","radar","trading","research","risk","vault"):
-        assert f"room-{room}" in PAGE or '"room-"+room' in PAGE
+        assert f'data-room="{room}"' in PAGE
 
 
 def test_all_six_facility_console_contracts():
