@@ -387,3 +387,27 @@ def test_no_secret_value_is_baked_into_frontend():
     for value in forbidden:
         assert value not in PAGE
         assert value not in JS
+
+
+def test_final_campus_is_full_bleed_coded_vector_scene():
+    assert 'class="campus-scene"' in PAGE
+    assert '<svg class="campus-scene"' in PAGE
+    assert 'preserveAspectRatio="xMidYMid slice"' in PAGE
+    assert 'class="svg-facility svg-command"' in PAGE
+    assert 'class="svg-facility svg-market"' in PAGE
+    assert 'class="svg-facility svg-trading"' in PAGE
+    assert 'class="svg-facility svg-strategy"' in PAGE
+    assert 'class="svg-facility svg-research"' in PAGE
+    assert 'class="svg-facility svg-risk"' in PAGE
+    assert 'class="svg-facility svg-vault"' in PAGE
+    assert PAGE.count('class="campus-hotspot') == 7
+    assert "Math.max(window.innerWidth/W,window.innerHeight/H)" in JS
+    assert "black side bars are intentionally avoided" in JS
+    assert ".campus-scene" in CSS
+    assert ".campus-hotspot" in CSS
+
+def test_final_campus_uses_no_reference_raster_artwork():
+    campus = PAGE.split('<section id="campus"',1)[1].split('<section id="command"',1)[0]
+    for ext in (".jpg", ".jpeg", ".png", ".webp", "storyboard", "strategy-hq"):
+        assert ext not in campus.lower()
+    assert "<image" not in campus.lower()
