@@ -15,9 +15,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
       - run: python -m pip install --upgrade pip
       - run: pip install Flask pytest
       - name: Compile preview server
         run: python -m py_compile command_center_preview.py
+      - name: Check Command Center JavaScript
+        run: node --check command_center/assets/command-center.js
       - name: Run Command Center tests
         run: python -m pytest -q tests/test_command_center_preview.py
