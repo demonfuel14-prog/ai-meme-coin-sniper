@@ -34,7 +34,7 @@ def strategy_hq():
         "evolvable_variable_count":55,
         "total_candidates_tested":1247,
         "new_candidates_24h":37,
-        "last_new_candidate":"LIVE",
+        "last_new_candidate":"12:43:28",
         "lifecycle_counts":{"TESTING":50,"PROMISING":12,"VALIDATION":3,"SEALED_TESTING":1,"QUALIFIED":2},
         "top_candidates":TOP5,
         "top_discoveries":[TOP5[0]],
@@ -45,17 +45,45 @@ def strategy_hq():
 def data():
     return jsonify({
         "scanner":{"status":"RUNNING","tokens_scanned":1842,"last_scan_success_at":"preview"},
-        "portfolio":{"starting_balance":3000.00,"virtual_balance":3064.21,"total_realized_pnl":64.21,"unrealized_pnl_usd":16.24,"open_positions":3},
+        "portfolio":{
+            "starting_balance":3000.00,
+            "virtual_balance":3064.21,
+            "total_realized_pnl":64.21,
+            "unrealized_pnl_usd":16.24,
+            "open_positions":2,
+            "positions":[
+                {"symbol":"$FROG","size_usd":124.00,"entry_price":0.0042,"current_price":0.00539,"unrealized_pnl_pct":28.4,"multiple":1.28},
+                {"symbol":"$MEOW","size_usd":52.00,"entry_price":0.0018,"current_price":0.00169,"unrealized_pnl_pct":-6.2,"multiple":0.94},
+            ],
+        },
+        "market":{"top_opportunities":[
+            {"symbol":"$MEOW","score":87.1,"risk":"HIGH"},
+            {"symbol":"$PEPE2","score":81.3,"risk":"MED"},
+            {"symbol":"$TURBO","score":78.6,"risk":"MED"},
+            {"symbol":"$WOJAK","score":76.2,"risk":"MED"},
+        ]},
+        "recent_activity":[
+            {"time":"14:32","action":"ENTERED $FROG","detail":"Position: $124.00"},
+            {"time":"14:28","action":"PARTIAL EXIT","realized_pnl_usd":31.24},
+            {"time":"14:21","action":"ENTERED $MEOW","detail":"Position: $52.00"},
+            {"time":"14:12","action":"CLOSED $PEPE2","realized_pnl_usd":18.63},
+            {"time":"13:58","action":"STOP LOSS $BORK","realized_pnl_usd":-4.21},
+        ],
+        "risk":{"current_exposure_pct":12.4,"max_exposure_pct":25.0,"daily_drawdown_pct":-2.1,"max_drawdown_pct":-8.6},
     })
 
 @app.get("/api/execution-metrics")
 def execution():
     return jsonify({
         "total_executions":148,
+        "today_trades":6,
         "total_fees_usd":22.31,
         "realized_pnl_usd":64.21,
         "win_rate":58.7,
         "profit_factor":1.34,
+        "best_trade_usd":48.23,
+        "worst_trade_usd":-12.42,
+        "max_drawdown_pct":-8.6,
     })
 
 @app.get("/api/multi-timeframe-momentum")
@@ -76,7 +104,26 @@ def token_risk():
 
 @app.get("/api/phase21-research")
 def research():
-    return jsonify({"status":"READY","observations":18420,"candidate_count":55,"research_cycles":24})
+    return jsonify({
+        "status":"READY",
+        "observations":18420,
+        "candidate_count":55,
+        "research_cycles":24,
+        "experiments":{
+            "entry_timing":47,
+            "stop_loss_methods":29,
+            "take_profit_strategy":31,
+            "volume_filters":18,
+            "liquidity_checks":26,
+        },
+        "recent_mutations":[
+            {"version":"v1.24","change":"Improved entry filter","result":"+12.4% win-rate lift","outcome":"ACCEPTED"},
+            {"version":"v1.23","change":"Tighter stop loss","result":"-8.6% drawdown","outcome":"ACCEPTED"},
+            {"version":"v1.22","change":"Volume confirmation","result":"+15.2% PF lift","outcome":"ACCEPTED"},
+            {"version":"v1.21","change":"Entry threshold mutation","result":"Poor performance","outcome":"REJECTED"},
+            {"version":"v1.20","change":"Momentum sensitivity","result":"Too many false signals","outcome":"REJECTED"},
+        ],
+    })
 
 @app.get("/api/learning-engine")
 def learning():
@@ -110,7 +157,7 @@ def emergency():
 def champion():
     return jsonify({
         "available":True,
-        "champion":{"configured":True,"champion_version":"strategy_14","version":"v1.24"},
+        "champion":{"configured":True,"champion_version":"strategy_14","version":"v1.24","max_drawdown_pct":-8.6},
         "safety":{"automatic_champion_promotion_allowed":False,"real_money_execution_allowed":False},
     })
 
