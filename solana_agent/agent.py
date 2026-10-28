@@ -236,6 +236,26 @@ def run_once(state: dict[str, Any]) -> None:
             continue
         ranked.append((score, address, pair, reasons))
 
+    # Refresh prices for already-open positions as well; otherwise stop-loss/take-profit
+    # checks would only run when a token happens to reappear in the latest profile feed.
+    for address in list(state["positions"]):
+        if address in prices:
+            continue
+        try:
+            pairs = fetch_pairs(address)
+            time.sleep(0.25)
+            sol_pairs = [
+                pair for pair in pairs
+                if pair.get("chainId") == "solana"
+                and isinstance(pair.get("priceUsd"), str)
+                and float(pair.get("priceUsd") or 0) > 0
+            ]
+            if sol_pairs:
+                pair = max(sol_pairs, key=lambda p: float((p.get("liquidity") or {}).get("usd") or 0))
+                prices[address] = float(pair["priceUsd"])
+        except (requests.RequestException, ValueError) as exc:
+            log.debug("Open-position price refresh failed for %s: %s", address[:8], exc)
+
     mark_positions(state, prices)
     ranked.sort(key=lambda item: item[0], reverse=True)
 
